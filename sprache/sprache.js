@@ -462,5 +462,11 @@ var SPRACHE = {
  "oskar/gast_abend_0": "Alles! Aber am allerschönsten waren die weichen Pferdenasen.",
  "oskar/gast_meins_0": "Jeden Tag? Auch wenn es regnet? Das ist ganz schön viel Arbeit.",
  "oskar/gast_meins_1": "Darf ich? Ich bin auch ganz vorsichtig!",
- "oskar/gast_hallo_0": "Dass man die Pferde überall hört. Sogar nachts im Bett!"
+ "oskar/gast_hallo_0": "Dass man die Pferde überall hört. Sogar nachts im Bett!",
+ "hollmann/hallo_ruhig": "Hallo, ich bin Frau Hollmann, mir gehört das Gestüt Sonnenwiese. Schön, dass ihr da seid! Und wie ruhig dein Pferd aus dem Anhänger gekommen ist.",
+ "hollmann/hallo_aufgeregt": "Hallo, ich bin Frau Hollmann, mir gehört das Gestüt Sonnenwiese. Schön, dass ihr da seid! Puh, dein Pferd ist ja ganz aufgeregt. Fahr nachher schön langsam!",
+ "hollmann/wieder": "Schön, dich wiederzusehen! Möchtest du etwas wissen?",
+ "hollmann/gestuet": "Ein Gestüt ist ein Hof, auf dem Pferde gezüchtet werden. Bei uns kommen jedes Frühjahr Fohlen zur Welt.",
+ "hollmann/hengste": "Das sind unsere Hengste: Nordstern, Feuerfunke und Sandmann. Hengste sind männliche Pferde. Schau sie dir ruhig an, aber bitte nur über den Zaun.",
+ "hollmann/fohlen": "Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt."
 };

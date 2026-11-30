@@ -605,23 +605,26 @@ var FAHRT = (function () {
       '<br><small>Hengste kann man nur über den Zaun ansehen. Sie sind stark und manchmal ungestüm.</small></div>' + lohn,
       [{ text: 'Schön!', aktion: function () { KERN.schliesseKarte(); modus = 'gestuet'; } }]);
   }
+  // Was Frau Hollmann sagt, steht in REDEN.SAETZE.hollmann (js/reden.js) – dort holt das Vorlese-Werkzeug die Sätze ab.
   var GESPRAECH = [
-    { frage: 'Was ist ein Gestüt?', antwort: 'Ein Gestüt ist ein Hof, auf dem Pferde gezüchtet werden. Bei uns kommen jedes Frühjahr Fohlen zur Welt.' },
-    { frage: 'Wer sind die drei Pferde dort drüben?', antwort: 'Das sind unsere Hengste: Nordstern, Feuerfunke und Sandmann. Hengste sind männliche Pferde. Schau sie dir ruhig an, aber bitte nur über den Zaun.' },
-    { frage: 'Kann es bei uns auch ein Fohlen geben?', antwort: 'Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt.' }
+    { frage: 'Was ist ein Gestüt?', name: 'gestuet' },
+    { frage: 'Wer sind die drei Pferde dort drüben?', name: 'hengste' },
+    { frage: 'Kann es bei uns auch ein Fohlen geben?', name: 'fohlen' }
   ];
   function redeLeiterin() {
     var g = daten();
     modus = 'karte';
-    function zeige(text) {
-      var knoepfe = GESPRAECH.map(function (G) { return { text: G.frage, klasse: 'zweit', aktion: function () { zeige(G.antwort); } }; });
-      knoepfe.push({ text: 'Tschüss!', aktion: function () { KERN.schliesseKarte(); modus = 'gestuet'; } });
+    // name = welcher Satz; mit Vorlesen an spricht Frau Hollmann ihn (Lottes Stimme, Aufnahme in sprache/hollmann/)
+    function zeige(name) {
+      var text = REDEN.SAETZE.hollmann[name];
+      REDEN.liesVor(text, name, 'hollmann');
+      var knoepfe = GESPRAECH.map(function (G) { return { text: G.frage, klasse: 'zweit', aktion: function () { zeige(G.name); } }; });
+      knoepfe.push({ text: 'Tschüss!', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } });
       KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><div class="details" style="font-size:1.05em">„' + esc(text) + '“</div>', knoepfe);
     }
     var erst = !g.hollmann;
     g.hollmann = true; STAND.speichere();
-    zeige(erst ? 'Hallo, ich bin ' + LEITERIN + ', mir gehört das ' + GESTUET + '. Schön, dass du ' + name() + ' mitgebracht hast! ' + (sterneVon(ruheTief) >= 2 ? 'Und so ruhig ist ' + name() + ' aus dem Anhänger gekommen.' : 'Puh, ' + name() + ' ist ja ganz aufgeregt. Fahr nachher schön langsam!') :
-      'Schön, dich wiederzusehen! Möchtest du etwas wissen?');
+    zeige(!erst ? 'wieder' : sterneVon(ruheTief) >= 2 ? 'hallo_ruhig' : 'hallo_aufgeregt');
   }
   function heimfahren() {
     richtung = 'heim';
