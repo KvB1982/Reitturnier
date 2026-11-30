@@ -80,6 +80,8 @@ var SPRACHE = {
  "jonas/alle_koppel_0": "Folge einfach dem Wegweiser neben dem Stall.",
  "jonas/alle_hallo_0": "Ich kümmere mich um Sternchen. Es gibt immer etwas zu tun.",
  "jonas/alle_hallo_0~": "Ich kümmere mich um Mücke. Es gibt immer etwas zu tun.",
+ "lotte/geburt_verpasst": "Heute Nacht ist das Fohlen gekommen! Ich habe ganz leise zugeschaut. Es steht schon und trinkt bei seiner Mama.",
+ "lotte/fest": "Morgen feiern wir ein Fest für das Fohlen! Am Pavillon gibt es Kuchen, und dann machen wir ein Gruppenfoto mit der Mama und dem Kleinen.",
  "lotte/lotte_fohlen_0": "Super. Es freut sich immer, wenn du kommst.",
  "lotte/lotte_fohlen_1": "Es steht meistens auf der Weide hinter dem Stall.",
  "lotte/lotte_hof": "Ich wohne hier auf dem Hof. Morgens wecken mich die Pferde mit ihrem Wiehern.",
@@ -468,5 +470,12 @@ var SPRACHE = {
  "hollmann/wieder": "Schön, dich wiederzusehen! Möchtest du etwas wissen?",
  "hollmann/gestuet": "Ein Gestüt ist ein Hof, auf dem Pferde gezüchtet werden. Bei uns kommen jedes Frühjahr Fohlen zur Welt.",
  "hollmann/hengste": "Das sind unsere Hengste: Nordstern, Feuerfunke und Sandmann. Hengste sind männliche Pferde. Schau sie dir ruhig an, aber bitte nur über den Zaun.",
- "hollmann/fohlen": "Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt."
+ "hollmann/fohlen": "Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt.",
+ "hollmann/hengst_wahl": "Ihr kommt wegen eines Fohlens? Wie schön! Welcher Hengst soll der Papa werden? Jeder gibt seinem Fohlen etwas anderes mit.",
+ "hollmann/hengst_gewaehlt": "Eine gute Wahl! Die beiden verstehen sich prima. Bei echten Pferden dauert es fast ein Jahr, bis das Fohlen kommt. Bei euch auf dem Hof geht es schneller: in zwölf Tagen.",
+ "tieraerztin/bereit": "Eine Stute ist ein weibliches Pferd. Deine Stute ist gesund und kräftig, sie kann ein Fohlen bekommen! Fahr mit ihr zum Gestüt Sonnenwiese und such dort mit Frau Hollmann einen Hengst aus.",
+ "tieraerztin/kontrolle1": "Ich schaue mit dem Ultraschall nach. Da! Siehst du das kleine Pünktchen, das klopft? Das ist das Herz von eurem Fohlen.",
+ "tieraerztin/kontrolle2": "Der Bauch ist schon schön rund. Fühl mal hier, das Fohlen strampelt! Bald ist es so weit. Streu die Box ganz dick mit Stroh ein.",
+ "tieraerztin/nicht_jetzt": "Für die nächste Untersuchung ist es noch zu früh. Schau im Stallkalender nach und komm in ein paar Tagen wieder.",
+ "tieraerztin/schonen": "Alles in Ordnung! Eine Stute mit Fohlen im Bauch darf nicht springen und nicht rennen. Spazierengehen und die Weide tun ihr aber gut."
 };

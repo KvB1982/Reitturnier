@@ -566,7 +566,7 @@ var FAHRT = (function () {
     else hengste.forEach(function (H) { if (!aktuell && Math.hypot(I.x - H.tor[0], I.z - H.tor[1]) < VON_ZAUN + 1) aktuell = { text: '🔎 ' + H.def.name + ' ansehen', tun: function () { zeigeHengst(H); } }; });
     KERN.setzeAktion(aktuell ? aktuell.text : null);
     var g = daten(), offen = HENGSTE.filter(function (h) { return !gesehenHeute[h.id]; }).length;
-    setzeHinweis(aktuell ? null : !g.hollmann ? LEITERIN + ' wartet neben dem Wagen. Geh zu ihr und sag Hallo!' : offen ? 'Schau dir die Hengste auf den Koppeln im Westen an. Geh dazu an ein Koppeltor.' : name() + ' steht auf der Gästekoppel im Osten. Hol ' + name() + ', wenn du heimfahren willst.');
+    setzeHinweis(aktuell ? null : opt.pferd && ZUCHT.imGestuet(opt.pferd.id) ? 'Geh zu ' + LEITERIN + ' neben dem Wagen. Mit ihr suchst du einen Hengst für ' + name() + ' aus.' : !g.hollmann ? LEITERIN + ' wartet neben dem Wagen. Geh zu ihr und sag Hallo!' : offen ? 'Schau dir die Hengste auf den Koppeln im Westen an. Geh dazu an ein Koppeltor.' : name() + ' steht auf der Gästekoppel im Osten. Hol ' + name() + ', wenn du heimfahren willst.');
     KERN.setzeHud(REITEN.kachel('Hengste', (HENGSTE.length - offen) + ' / ' + HENGSTE.length + ' angesehen'));
     // Kamera wie beim Ausritt zu Fuß
     var c = Math.cos(0.5), kd = 8;
@@ -619,12 +619,30 @@ var FAHRT = (function () {
       var text = REDEN.SAETZE.hollmann[name];
       REDEN.liesVor(text, name, 'hollmann');
       var knoepfe = GESPRAECH.map(function (G) { return { text: G.frage, klasse: 'zweit', aktion: function () { zeige(G.name); } }; });
+      if (opt.pferd && ZUCHT.imGestuet(opt.pferd.id)) knoepfe.unshift({ text: '🍼 Einen Hengst für ' + opt.pferd.name + ' aussuchen', aktion: waehleHengst });
       knoepfe.push({ text: 'Tschüss!', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } });
       KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><div class="details" style="font-size:1.05em">„' + esc(text) + '“</div>', knoepfe);
     }
     var erst = !g.hollmann;
     g.hollmann = true; STAND.speichere();
     zeige(!erst ? 'wieder' : sterneVon(ruheTief) >= 2 ? 'hallo_ruhig' : 'hallo_aufgeregt');
+  }
+  // Teil 2 (js/zucht.js): Mit einer Stute, die ein Fohlen bekommen soll, sucht man hier den Vater aus.
+  function waehleHengst() {
+    var text = REDEN.SAETZE.hollmann.hengst_wahl;
+    REDEN.liesVor(text, 'hengst_wahl', 'hollmann');
+    KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><div class="details">„' + esc(text) + '“<br><br>' +
+      HENGSTE.map(function (h) { return '<b>' + h.name + '</b> (' + h.farbe + '): Tempo ' + sterne(h.tempo) + ' · Springen ' + sterne(h.sprung) + ' · Ausdauer ' + sterne(h.ausdauer) + '<br><small>' + esc(h.erbe) + '</small>'; }).join('<br>') + '</div>',
+      HENGSTE.map(function (h) {
+        return { text: '🐴 ' + h.name, aktion: function () {
+          ZUCHT.decke(h.id);
+          var t2 = REDEN.SAETZE.hollmann.hengst_gewaehlt;
+          REDEN.liesVor(t2, 'hengst_gewaehlt', 'hollmann');
+          KERN.klang('perfekt');
+          KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><h2>🍼 ' + h.name + ' und ' + esc(name()) + '</h2><div class="details">„' + esc(t2) + '“<br><br><small>Auf dem Hof hängt ab jetzt ein Kalender in der Stallgasse. Dort steht, was du bis zur Geburt tun kannst.</small></div>',
+            [{ text: 'Toll!', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } }]);
+        } };
+      }).concat([{ text: 'Ich überlege noch', klasse: 'zweit', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } }]));
   }
   function heimfahren() {
     richtung = 'heim';
@@ -676,6 +694,7 @@ var FAHRT = (function () {
     if (!P) { vor(x, z, r, null, null, 'Mit dem Pferdeanhänger kannst du ein Pferd zum ' + GESTUET + ' fahren. Führe ein Pferd hierher.'); return; }
     var std = KALENDER.stunde();
     if (typeof HOFLEBEN !== 'undefined' && HOFLEBEN.krank(P)) vor(x, z, r, null, null, P.def.name + ' ist krank und bleibt heute zu Hause. Die Tierärztin steht östlich vom Stall.');
+    else if (ZUCHT.schont(P)) vor(x, z, r, null, null, P.def.name + ' wird geschont und fährt jetzt nicht mit dem Anhänger.');
     else if (WETTER.gewitter()) vor(x, z, r, null, null, 'Bei Gewitter fährt niemand mit dem Anhänger los.');
     else if (std < 8 || std >= 17) vor(x, z, r, null, null, 'Das Gestüt hat von 8 bis 17 Uhr geöffnet. Morgen wieder!');
     else vor(x, z, r, '🚚 Mit ' + P.def.name + ' zum Gestüt fahren', starte);

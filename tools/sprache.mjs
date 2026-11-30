@@ -23,9 +23,11 @@ export const STIMMEN = { emma: 'Laura', jonas: 'Will', lotte: 'Lily', hanna: 'Sa
   // die Ferienkinder (am 27.11.2026 ausgesucht)
   frieda: 'Aria', nele: 'Rachel', carla: 'Alice', jule: 'Charlotte', tom: 'Charlie', oskar: 'River',
   // Frau Hollmann im Gestüt teilt sich die Stimme mit Lotte (Kristian am 30.11.2026)
-  hollmann: 'Lily' };
+  hollmann: 'Lily',
+  // Tierärztin Dr. Sommer teilt sich die Stimme mit Mia (30.11.2026, alle Stimmen waren vergeben)
+  tieraerztin: 'Matilda' };
 // Leute ohne Hof-Gespräche: Sie haben nur feste Sätze (REDEN.SAETZE in js/reden.js)
-const NUR_SAETZE = ['hollmann'];
+const NUR_SAETZE = ['hollmann', 'tieraerztin'];
 // Ferienkinder haben eine eigene gemeinsame Liste (gast) und bekommen die Gespräche für alle (*) nicht
 const GAESTE = ['frieda', 'tom', 'nele', 'carla', 'oskar', 'jule'];
 // Das Pflegepferd jeder Person, so wie es am Anfang heißt

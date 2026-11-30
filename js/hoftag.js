@@ -91,6 +91,7 @@ var HOFTAG = (function () {
         st.schmutz = Math.min(1, st.schmutz + 0.12); st.hufe = Math.min(1, st.hufe + 0.2); st.hafer = 0; st.heu = 0;
         C.zeigeZustand(P, true);
       });
+      var fohlenNacht = ZUCHT.nacht();                       // kommt heute Nacht ein Fohlen? (js/zucht.js)
       d.tag++; d.stunde = 7; d.hofMist = Math.min(HOFMIST_ORTE.length, (d.hofMist || 0) + 2); zeigeHofMist();
       var w = Math.random();
       WETTER.setze(7, w < 0.5 ? 'sonne' : w < 0.72 ? 'wolken' : w < 0.88 ? 'nebel' : 'regen');
@@ -106,7 +107,7 @@ var HOFTAG = (function () {
         C.karte('<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen!</h2>' +
           '<div class="details">' + (art === 'rad' ? 'Du bist wieder auf dem Hof.' : 'Du hast gut geschlafen.') + ' Gestern hast du <b>' + gestern + ' von ' + anzahl + '</b> Aufgaben geschafft.' +
           (heim.length ? '<br>Lotte hat ' + heim.join(' und ') + ' in den Stall gebracht.' : '') + (frueh ? '<br><b>+3 🪙</b> fürs frühe Schlafengehen.' : '') +
-          '<br>Die Pferde haben Hunger, und die Boxen müssen gemistet werden.</div><h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + aufgabenHtml(),
+          '<br>Die Pferde haben Hunger, und die Boxen müssen gemistet werden.' + fohlenNacht + '</div><h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + aufgabenHtml(),
           [{ text: 'Auf geht’s!', aktion: C.frei }], true);
       }, 1300);
     }, 2300);

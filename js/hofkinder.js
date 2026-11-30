@@ -162,7 +162,7 @@ var HOFKINDER = (function () {
   }
   function pferdFrei(K) {
     var P = K.pferd;
-    return P && P.ort === 'box' && !HOFLEBEN.krank(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box;
+    return P && P.ort === 'box' && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box;
   }
   function neuerPlan(K) {
     K.pferd = pferdVon(K); K.platz = null;

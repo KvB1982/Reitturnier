@@ -167,7 +167,7 @@ var AUSREISSER = (function () {
     var st = KALENDER.stunde();
     if (KALENDER.tag() < AB_TAG || KALENDER.tag() - A.zuletzt < PAUSE || st < VON_UHR || st >= BIS_UHR) return null;
     if (WETTER.regnet() || EREIGNISSE.laeuft() || (typeof DIEBSTAHL !== 'undefined' && DIEBSTAHL.laeuft())) return null;
-    var frei = H.pferde.filter(function (P) { return P.ort === 'box' && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box; });
+    var frei = H.pferde.filter(function (P) { return P.ort === 'box' && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box; });
     return frei.length ? frei[Math.floor(Math.random() * frei.length)] : null;
   }
   // Los geht's. Ohne Angaben würfelt das Spiel Pferd und Versteck (zum Testen kann man beides nennen).
