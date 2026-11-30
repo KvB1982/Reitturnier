@@ -119,6 +119,7 @@ WELTEN.hof = (function () {
     DIEBSTAHL.baueHof(ctx);
     NACHT.baueHof(ctx);
     FAHRT.baueHof(ctx);
+    ZUCHT.baueHof(ctx);
     gebaut = true;
   }
 
@@ -764,13 +765,14 @@ WELTEN.hof = (function () {
     return best;
   }
   function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z); }
-  function darfAufsteigen() { return !!aufsteigPferd() && !HOFLEBEN.fuehrtFohlen(); }
+  function darfAufsteigen() { var P = aufsteigPferd(); return !!P && !HOFLEBEN.fuehrtFohlen() && !ZUCHT.schont(P); }
   function steigeAuf() {
     var P = aufsteigPferd();
     if (!P) return;
     if (imStall()) { KERN.meldung('Im Stall wird nicht aufgestiegen. Führe ' + P.def.name + ' erst nach draußen.', 'knapp'); return; }
     if (!S.fuehrt) nimm(P);
     if (HOFLEBEN.krank(P)) { KERN.meldung(P.def.name + ' ist krank und kann nicht geritten werden.', 'knapp'); return; }
+    if (ZUCHT.schont(P)) { KERN.meldung(ZUCHT.schonText(P), 'knapp'); return; }
     var koppel = aufKoppel(P.x, P.z);
     S.fuehrt = null; S.reitet = P; P.ort = 'geritten'; P.tempo = 0; gangWahl = 1;
     // auf der Koppel ohne Sattel, nur mit Halfter und Zügeln
@@ -864,6 +866,7 @@ WELTEN.hof = (function () {
     if (WETTER.gewitter()) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung('⛈️ Bei Gewitter bleibt das Tor zu. Ab in den Stall!', 'knapp'); return; }
     HOFTAG.loslassen(); STURM.loslassen(); trage(null);
     if (P && HOFLEBEN.krank(P)) { S.z = 48.5; KERN.meldung(P.def.name + ' ist krank und bleibt besser auf dem Hof.', 'knapp'); return; }
+    if (P && ZUCHT.schont(P)) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
     if (ritt) steigeAb(true);
     if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt } });
     else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, zurueck: function () { HOFTAG.vergeht(0.5); API.start({ zurueckVon: 'ausritt' }); } });
@@ -987,6 +990,7 @@ WELTEN.hof = (function () {
     frei = pferde.filter(function (p) { return p.ort === 'maschine'; })[0];
     if (frei && !P) vor(ORT.maschine.tor[0], ORT.maschine.tor[1], 3, frei.def.name + ' aus der Schrittmaschine holen', function () { nimm(frei); });
     else if (frei) vor(ORT.maschine.tor[0], ORT.maschine.tor[1], 3, null, null, 'Die Schrittmaschine ist gerade besetzt.');
+    else if (P && ZUCHT.schont(P)) vor(ORT.maschine.tor[0], ORT.maschine.tor[1], 3, null, null, P.def.name + ' wird geschont und geht heute nicht in die Schrittmaschine.');
     else tor(ORT.maschine.tor, 3, 'In die Schrittmaschine stellen', function () { stelleAb(P, 'maschine'); });
     var aufWeide = pferde.filter(function (p) { return p.ort === 'weide'; });
     if (P) vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, '🌿 ' + P.def.name + ' auf die Weide lassen', function () { stelleAb(P, 'weide'); });
@@ -998,6 +1002,7 @@ WELTEN.hof = (function () {
     HOFLEBEN.aktionen(vor, S, P);
     HOFTAG.aktionen(vor, S, P, function () { return beste; });
     FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); });     // mit dem Anhänger zum Gestüt
+    ZUCHT.aktionen(vor, S, P);                         // Stallkalender, Abfohlbox, Geburt, Hoffest
     var EA = !P ? EREIGNISSE.aktion() : null;          // eine Geschichte hat hier etwas zu tun
     if (EA) vor(EA.x, EA.z, EA.r, EA.text, EA.tun);
     var DA = !P ? DIEBSTAHL.aktion() : null;           // im Krimi gibt es hier etwas anzusehen
@@ -1106,6 +1111,10 @@ WELTEN.hof = (function () {
     if (!P) return;
     if (HOFLEBEN.krank(P) && ort !== 'weide') {
       karte('<h2>🤒 ' + P.def.name + ' ist krank</h2><div class="details">' + P.def.name + ' ' + HOFLEBEN.krank(P).zeichen + ' und kann heute nicht arbeiten. Die <b>Tierärztin</b> steht östlich vom Stall.</div>', []);
+      return;
+    }
+    if (ZUCHT.schont(P) && ort !== 'weide') {          // trächtig oder gerade Mama geworden (js/zucht.js)
+      karte('<h2>🍼 ' + P.def.name + ' wird geschont</h2><div class="details">' + ZUCHT.schonText(P) + '</div>', []);
       return;
     }
     if (WETTER.gewitter() && ort !== 'weide') {
@@ -1377,6 +1386,7 @@ WELTEN.hof = (function () {
     HOFTAG.schritt(dt, zeit);
     EREIGNISSE.schritt(dt, 'hof', S.x, S.z);
     if (modus === 'frei') { AUSREISSER.hofSchritt(dt); DIEBSTAHL.hofSchritt(dt, zeit); }
+    ZUCHT.hofSchritt(dt, zeit);                                // Stute, Fohlen, Hoffest (auch während der Geburt)
     if (modus !== 'frei' && REDEN.offen()) REDEN.ende();
     REDEN.schritt(S.x, S.z);
     if (modus === 'longe' && orte.longePferd) {
@@ -1413,10 +1423,10 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? STURM.hinweisHof() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Auf dem Hof geht es nur im Schritt. Auf der Koppel im Westen darfst du traben und galoppieren. Durch das Tor im Süden reitest du ins Grüne.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Auf dem Hof geht es nur im Schritt. Auf der Koppel im Westen darfst du traben und galoppieren. Durch das Tor im Süden reitest du ins Grüne.' : null) : null);
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
-    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || EREIGNISSE.marke() : null;
+    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || ZUCHT.marke() || EREIGNISSE.marke() : null;
     if (EM && !marke) { marke = BAU.schwebeText('❗', 0.55, { schrift: 60, immerSichtbar: true }); marke.renderOrder = 6; szene.add(marke); }
     if (marke) { marke.visible = !!EM; if (EM) marke.position.set(EM.x, (EM.art === 'person' ? 2.75 : 1.1) + Math.sin(zeit * 4) * 0.12, EM.z); }
     orte.zeiger.visible = !!(aktion && aktion.text);
@@ -1510,6 +1520,7 @@ WELTEN.hof = (function () {
       }
       AUSREISSER.hofStart();
       DIEBSTAHL.hofStart();
+      ZUCHT.hofStart();
     },
     schritt: schritt,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },

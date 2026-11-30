@@ -160,7 +160,7 @@ var HOFLEBEN = (function () {
           STAND.zahle(Math.min(5, STAND.daten.muenzen));
           P.st.fit = Math.min(1, (P.st.fit || 0) + 0.12); STAND.merke('arzt', 1); STAND.speichere();
           H.frei(); KERN.meldung(name + ' ist topfit!', 'perfekt'); KERN.klang('perfekt');
-        } }]);
+        } }].concat(ZUCHT.arztKnoepfe(P)));           // Stuten: ein Fohlen bekommen (js/zucht.js)
       return;
     }
     var gefunden = false, fehler = 0;
