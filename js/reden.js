@@ -509,7 +509,21 @@ var REDEN = (function () {
     else if (e.code === 'Escape') ende();
   });
 
+  // Feste Sätze von Leuten, die keine Hof-Gespräche haben (zum Beispiel Frau Hollmann im Gestüt, js/fahrt.js).
+  // Person → Name der Aufnahme → Satz. node tools/sprache.mjs holt sie für die Aufnahmen hier ab.
+  var SAETZE = {
+    hollmann: {
+      hallo_ruhig: 'Hallo, ich bin Frau Hollmann, mir gehört das Gestüt Sonnenwiese. Schön, dass ihr da seid! Und wie ruhig dein Pferd aus dem Anhänger gekommen ist.',
+      hallo_aufgeregt: 'Hallo, ich bin Frau Hollmann, mir gehört das Gestüt Sonnenwiese. Schön, dass ihr da seid! Puh, dein Pferd ist ja ganz aufgeregt. Fahr nachher schön langsam!',
+      wieder: 'Schön, dich wiederzusehen! Möchtest du etwas wissen?',
+      gestuet: 'Ein Gestüt ist ein Hof, auf dem Pferde gezüchtet werden. Bei uns kommen jedes Frühjahr Fohlen zur Welt.',
+      hengste: 'Das sind unsere Hengste: Nordstern, Feuerfunke und Sandmann. Hengste sind männliche Pferde. Schau sie dir ruhig an, aber bitte nur über den Zaun.',
+      fohlen: 'Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt.'
+    }
+  };
+
   return {
+    SAETZE: SAETZE,
     GESPRAECHE: GESPRAECHE, starte: starte, ende: function () { ende(); }, schritt: schritt, passt: passt, fuelle: fuelle, waehle: waehle,
     offen: function () { return !!laeuft; }, mit: function () { return laeuft ? laeuft.wer : null; },
     liesVor: liesVor,

@@ -21,7 +21,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Wer spricht mit welcher Stimme? (von Kristian am 27.11.2026 ausgesucht)
 export const STIMMEN = { emma: 'Laura', jonas: 'Will', lotte: 'Lily', hanna: 'Sarah', lina: 'Jessica', mia: 'Matilda', ben: 'Liam', paul: 'Chris',
   // die Ferienkinder (am 27.11.2026 ausgesucht)
-  frieda: 'Aria', nele: 'Rachel', carla: 'Alice', jule: 'Charlotte', tom: 'Charlie', oskar: 'River' };
+  frieda: 'Aria', nele: 'Rachel', carla: 'Alice', jule: 'Charlotte', tom: 'Charlie', oskar: 'River',
+  // Frau Hollmann im Gestüt teilt sich die Stimme mit Lotte (Kristian am 30.11.2026)
+  hollmann: 'Lily' };
+// Leute ohne Hof-Gespräche: Sie haben nur feste Sätze (REDEN.SAETZE in js/reden.js)
+const NUR_SAETZE = ['hollmann'];
 // Ferienkinder haben eine eigene gemeinsame Liste (gast) und bekommen die Gespräche für alle (*) nicht
 const GAESTE = ['frieda', 'tom', 'nele', 'carla', 'oskar', 'jule'];
 // Das Pflegepferd jeder Person, so wie es am Anfang heißt
@@ -44,6 +48,8 @@ function nimm(wer, name, text) {
   saetze.push({ wer, name: name + '~', text: text.replace(/\{pferd\}/g, OHNE_PFERD) });
 }
 for (const wer of Object.keys(STIMMEN)) {
+  for (const [name, text] of Object.entries((welt.REDEN.SAETZE || {})[wer] || {})) nimm(wer, name, text);
+  if (NUR_SAETZE.includes(wer)) continue;
   for (const g of [...(welt.REDEN.GESPRAECHE[wer] || []), ...welt.REDEN.GESPRAECHE[GAESTE.includes(wer) ? 'gast' : '*']]) {
     nimm(wer, g.id, g.text);
     (g.antworten || []).forEach((a, i) => nimm(wer, g.id + '_' + i, a.dann));

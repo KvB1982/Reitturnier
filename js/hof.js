@@ -118,6 +118,7 @@ WELTEN.hof = (function () {
     AUSREISSER.baueHof(ctx);
     DIEBSTAHL.baueHof(ctx);
     NACHT.baueHof(ctx);
+    FAHRT.baueHof(ctx);
     gebaut = true;
   }
 
@@ -996,6 +997,7 @@ WELTEN.hof = (function () {
     } else vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, null, null, 'Hier wohnt das Fohlen. Führe ein Pferd auf die Koppel: Dort darfst du ohne Sattel aufsteigen und galoppieren.');
     HOFLEBEN.aktionen(vor, S, P);
     HOFTAG.aktionen(vor, S, P, function () { return beste; });
+    FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); });     // mit dem Anhänger zum Gestüt
     var EA = !P ? EREIGNISSE.aktion() : null;          // eine Geschichte hat hier etwas zu tun
     if (EA) vor(EA.x, EA.z, EA.r, EA.text, EA.tun);
     var DA = !P ? DIEBSTAHL.aktion() : null;           // im Krimi gibt es hier etwas anzusehen
