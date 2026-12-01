@@ -1443,6 +1443,7 @@ WELTEN.ausritt = (function () {
     g.font = '24px sans-serif'; g.fillText('🏡', qh[0], qh[1] + 1);
     AUSREISSER.radar(g, punkt, m);
     NACHT.radar(g, punkt, m);
+    if (!nacht) TERMINE.pins().forEach(function (T) { var q = punkt(T.x, T.z); if (Math.hypot(q[0] - m, q[1] - m) > m - 16) return; g.font = '22px sans-serif'; g.fillText(T.bild, q[0], q[1]); });      // heutige Termine (js/termine.js)
     pfeilAuf(g, m, m, o[2], 13, '#2a6fd6');
     var sturm = WETTER.gewitter();
     g.strokeStyle = sturm && Math.sin(zeit * 7) > 0 ? '#e8413c' : '#fffaf0'; g.lineWidth = 7; g.beginPath(); g.arc(m, m, m - 5, 0, 6.2832); g.stroke();
@@ -1455,7 +1456,7 @@ WELTEN.ausritt = (function () {
     M.eigen = 0; M.wunsch = 0;
     var n = Object.keys(gefunden).length, ganz = kartenZoom === 'ganz';
     KERN.zeigeKarte('mitte', '<h2>🗺️ Landkarte</h2><canvas id="landkarte" width="720" height="720" style="width:100%;max-width:min(560px,62vh);border-radius:14px;display:block;margin:0 auto"></canvas>' +
-      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof (durchs Tor oder über die Zufahrt geht es hinein) · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div>',
+      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof (durchs Tor oder über die Zufahrt geht es hinein) · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div><div class="klein" id="landkarteHeute" style="margin-top:4px;font-weight:bold"></div>',
       [{ text: 'Weiter', aktion: function () { KERN.schliesseKarte(); modus = alt; } },
        { text: ganz ? '🔍 Näher ran' : '🌍 Ganzes Land', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); zeigeLandkarte(ganz ? 'nah' : 'ganz', alt); } }]);
     var c = document.getElementById('landkarte'), g = c.getContext('2d'), o = alt === 'fuss' ? [I.x, I.z, kamW + Math.PI] : [M.x, M.z, M.kurs];
@@ -1473,6 +1474,15 @@ WELTEN.ausritt = (function () {
       g.font = (ganz ? 16 : 26) + 'px sans-serif'; g.fillText(da ? teile[0] : '⭐', q[0], q[1]);
       if (!ganz) schrift(da ? teile.slice(1).join(' ').replace(/^(Der|Die|Das) /, '') : '?', Math.max(60, Math.min(660, q[0])), q[1] + 22, da ? 15 : 17);
     });
+    // heutige Termine mit Ort und Uhrzeit (js/termine.js): gelber Kreis, Bild, Name
+    var termine = nacht ? [] : TERMINE.pins();
+    termine.forEach(function (T) {
+      var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return;
+      g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(q[0], q[1], ganz ? 13 : 19, 0, 6.2832); g.fill(); g.strokeStyle = '#e09b10'; g.lineWidth = 3; g.stroke();
+      g.font = (ganz ? 16 : 24) + 'px sans-serif'; g.fillText(T.bild, q[0], q[1] + 1);
+      schrift(T.name + ' · ' + T.uhr, Math.max(90, Math.min(630, q[0])), q[1] + (ganz ? 22 : 30), ganz ? 13 : 15);
+    });
+    if (termine.length) { var leg = document.getElementById('landkarteHeute'); if (leg) leg.innerHTML = '📅 Heute: ' + termine.map(function (T) { return T.bild + ' ' + T.uhr + ' Uhr ' + KERN.esc(T.name); }).join(' · '); }
     var qh = P(HOF_ORT[0], HOF_ORT[1] - 30);
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(qh[0], qh[1], 19, 0, 6.2832); g.fill(); g.strokeStyle = '#e8413c'; g.lineWidth = 3; g.stroke();
     g.font = '26px sans-serif'; g.fillText('🏡', qh[0], qh[1] + 1); schrift('Pferdehof', qh[0] + 68, qh[1], 16);

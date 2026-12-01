@@ -42,6 +42,8 @@ var NACHT = (function () {
 
   // ---------- Zahlen zum Einstellen ----------
   var AB_UHR = 14, BIS_UHR = 21;   // in dieser Zeit lädt Lotte ein und wartet am Tor
+  var TREFF_UHR = 20.5;            // Treffpunkt am Südtor: halb neun (steht so im Kalender und auf dem Schild am Tor)
+  var SPAET_UHR = 21.5;            // bis dahin warten Lotte und die Kinder am Tor
   var NACHT_UHR = 21.3;            // so spät ist es, wenn die Wanderung beginnt
   var HEIM_UHR = 22;               // und so spät, wenn man wieder auf dem Hof ist
   var LOHN = 15;                   // Münzen am Ende
@@ -108,24 +110,63 @@ var NACHT = (function () {
   }
   function belegt() { return (typeof AUSREISSER !== 'undefined' && AUSREISSER.laeuft()) || (typeof DIEBSTAHL !== 'undefined' && DIEBSTAHL.laeuft()) || !!EREIGNISSE.laeuft(); }
   // Passt heute alles? (Ferienkinder da, richtiges Wetter, richtige Uhrzeit, bei diesem Besuch noch nicht gewandert)
-  function moeglich() {
+  function moeglich(bis) {
     var bt = FERIEN.besuchsTag(), h = d.stunde;
-    if (!bt || bt >= 3 || h < AB_UHR || h >= BIS_UHR) return false;
+    if (!bt || bt >= 3 || h < AB_UHR || h >= (bis || BIS_UHR)) return false;
     if (WETTER.regnet() || WETTER.gewitter() || N.besuch === FERIEN.besuchNr()) return false;
     return FERIEN.istDa(gruppe()[0].id);
   }
   function angebot() { return moeglich() && !belegt() && N.bereit !== KALENDER.tag(); }
-  function bereit() { return moeglich() && N.bereit === KALENDER.tag() && !(typeof AUSREISSER !== 'undefined' && AUSREISSER.laeuft()); }
+  function bereit() { return moeglich(SPAET_UHR) && N.bereit === KALENDER.tag() && !(typeof AUSREISSER !== 'undefined' && AUSREISSER.laeuft()); }
 
   // ============================================================
   //  Auf dem Hof: Lotte lädt ein, am Südtor geht es los
   // ============================================================
-  var H = null;
-  function baueHof(ctx) { H = ctx; }
+  var H = null, schild = null, schildText = '';
+  function uhrText(h) { var m = Math.round((h % 1) * 60); return Math.floor(h) + ':' + (m < 10 ? '0' : '') + m; }
+  // Treffpunkt am Südtor: zwei Laternen-Pfähle und ein Schild mit der Uhrzeit (nur an Tagen mit Nachtwanderung)
+  function baueHof(ctx) {
+    H = ctx;
+    var t = H.ORT.ausritt.tor, g = new THREE.Group(), holz = new THREE.MeshLambertMaterial({ color: 0x6b4423 }), glas = new THREE.MeshBasicMaterial({ color: 0xffc04a });
+    [-3.2, 3.2].forEach(function (dx) {
+      var pfahl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.9, 6), holz); pfahl.position.set(t[0] + dx, 0.95, t[1] - 2.2); g.add(pfahl);
+      var arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.4), holz); arm.position.set(t[0] + dx, 1.85, t[1] - 2.0); g.add(arm);
+      var lampe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.2), glas); lampe.position.set(t[0] + dx, 1.62, t[1] - 1.85); g.add(lampe);
+    });
+    g.visible = false; H.szene.add(g);
+    schild = { g: g, text: null, ort: [t[0], t[1] - 2.2] };
+  }
+  // Jedes Bild auf dem Hof: Schild am Tor zeigen und um 20 Uhr einmal erinnern
+  function hofSchritt() {
+    if (!schild) return;
+    var an = (angebot() || bereit()) && !L, h = d.stunde;
+    schild.g.visible = an;
+    if (!an) return;
+    var text = bereit() ? (h >= TREFF_UHR ? '🏮 Nachtwanderung – wir warten hier!' : '🏮 Nachtwanderung ' + uhrText(TREFF_UHR) + ' Uhr') : '🏮 Heute ' + uhrText(TREFF_UHR) + ' Uhr: Nachtwanderung';
+    if (text !== schildText) {
+      if (schild.text) schild.g.remove(schild.text);
+      schild.text = BAU.schwebeText(text, 0.42, { schrift: 40 }); schild.text.position.set(schild.ort[0], 2.6, schild.ort[1]); schild.g.add(schild.text); schildText = text;
+    }
+    if (bereit() && h >= TREFF_UHR - 0.5 && N.erinnert !== KALENDER.tag()) {
+      N.erinnert = KALENDER.tag(); STAND.speichere();
+      KERN.klang('knapp'); KERN.meldung('🏮 Um ' + uhrText(TREFF_UHR) + ' Uhr beginnt die Nachtwanderung! Treffpunkt: das Tor im Süden.', 'knapp');
+    }
+  }
   function hinweis() {
-    if (bereit()) return '🏮 Nachtwanderung: Lotte und die Ferienkinder warten am Tor im Süden. Geh zu Fuß hindurch, dann geht es los.';
-    if (angebot()) { var w = PERSONEN.wo('lotte'); if (w && w.da) return '🏮 Lotte hat eine Idee für heute Abend. Sprich sie an (Knopf „💬 Mit Lotte reden“).'; }
+    if (bereit()) return d.stunde < TREFF_UHR
+      ? '🏮 Heute um ' + uhrText(TREFF_UHR) + ' Uhr: Nachtwanderung. Treffpunkt ist das Tor im Süden (❗). Bring dein Pferd vorher in die Box. Wenn du früher kommst, wartet ihr zusammen, bis es dunkel ist.'
+      : '🏮 Lotte und die Ferienkinder warten mit ihren Laternen am Tor im Süden (bis ' + uhrText(SPAET_UHR) + ' Uhr). Geh zu Fuß hindurch, dann geht es los.';
+    if (angebot()) { var w = PERSONEN.wo('lotte'); if (w && w.da) return '🏮 Heute Abend um ' + uhrText(TREFF_UHR) + ' Uhr ist Nachtwanderung mit Lagerfeuer. Sprich Lotte an, wenn du mitwillst (Knopf „💬 Mit Lotte reden“).'; }
     return '';
+  }
+  // Für den Kalender (js/termine.js): Gibt es an diesem Spieltag eine Nachtwanderung?
+  function termin(tag) {
+    var bt = FERIEN.besuchsTag(tag);
+    if (!bt || bt >= 3) return null;
+    var nr = FERIEN.besuchNr(tag), heute = tag === KALENDER.tag();
+    if (N.besuch === nr && !(heute && L)) return heute || bt === 2 ? { schon: true } : null;     // bei diesem Besuch schon gewandert
+    var feuer = STATIONEN.filter(function (S) { return S.art === 'feuer'; })[0];
+    return { treff: TREFF_UHR, bis: SPAET_UHR, ab: AB_UHR, frage: BIS_UHR, zugesagt: N.bereit === tag, feuer: feuer, uhr: uhrText };
   }
   function marke() {
     if (bereit()) return H ? { x: H.ORT.ausritt.tor[0], z: H.ORT.ausritt.tor[1], art: 'ort' } : null;
@@ -136,8 +177,8 @@ var NACHT = (function () {
     if (PERSONEN.kennung(wer) !== 'lotte') return null;
     if (bereit()) return { id: 'nacht_los', text: 'Alle sind fertig und haben ihre Laternen. Geh zu Fuß durch das Tor im Süden, dann geht es los!', antworten: [{ text: 'Bin gleich da!' }] };
     if (!angebot()) return null;
-    return { id: 'nacht_frage', text: 'Heute Abend machen wir mit den Ferienkindern eine Nachtwanderung! Mit Laternen durch den Wald, und am Picknickplatz gibt es Lagerfeuer und Stockbrot. Kommst du mit?', antworten: [
-      { text: 'Au ja! 🏮', herz: 1, dann: 'Prima! Bring dein Pferd vorher in die Box. Wenn du so weit bist, geh zu Fuß durch das Tor im Süden. Wir warten dort, bis es dunkel wird.', tun: function () { N.bereit = KALENDER.tag(); STAND.speichere(); } },
+    return { id: 'nacht_frage', text: 'Heute Abend machen wir mit den Ferienkindern eine Nachtwanderung! Mit Laternen durch den Wald, und am Picknickplatz gibt es Lagerfeuer und Stockbrot. Wir treffen uns um halb neun am Tor im Süden. Kommst du mit?', antworten: [
+      { text: 'Au ja! 🏮', herz: 1, dann: 'Prima! Bring dein Pferd vorher in die Box. Um halb neun treffen wir uns am Tor im Süden, ich schreibe es dir in den Kalender. Komm zu Fuß, wir warten dort, bis es dunkel wird.', tun: function () { N.bereit = KALENDER.tag(); STAND.speichere(); } },
       { text: 'Ist das nicht gruselig?', dann: 'Nur ein ganz kleines bisschen. Wir bleiben alle zusammen und jeder hat eine Laterne. Nachts hört und sieht man Tiere, die am Tag schlafen. Frag mich einfach noch mal, wenn du mitkommen magst.' },
       { text: 'Heute lieber nicht.', dann: 'Schade. Sag Bescheid, wenn du es dir anders überlegst. Bis es dunkel wird, ist noch Zeit.' }] };
   }
@@ -600,7 +641,7 @@ var NACHT = (function () {
   }
 
   return {
-    STATIONEN: STATIONEN, baueHof: baueHof, hinweis: hinweis, marke: marke, redeFuer: redeFuer, bereit: bereit, angebot: angebot, brichAuf: brichAuf, zurueck: zurueck,
+    STATIONEN: STATIONEN, TREFF_UHR: TREFF_UHR, baueHof: baueHof, hofSchritt: hofSchritt, termin: termin, uhrText: uhrText, hinweis: hinweis, marke: marke, redeFuer: redeFuer, bereit: bereit, angebot: angebot, brichAuf: brichAuf, zurueck: zurueck,
     ausrittStart: ausrittStart, ausrittSchritt: ausrittSchritt, ausrittEnde: ausrittEnde, radar: radar, heimText: heimText, pruefe: pruefe,
     laeuft: function () { return !!L; }, zusage: function () { N.bereit = KALENDER.tag(); STAND.speichere(); },
     stand: function () { return N; }, zustand: function () { return { L: L, kinder: kinder, dinge: dinge, baender: baender, spur: spur, bild: bild }; }

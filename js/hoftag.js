@@ -62,7 +62,7 @@ var HOFTAG = (function () {
     var alle = geschafft() === d.aufgaben.liste.length;
     C.karte('<div class="klein">' + KALENDER.text() + ' · ' + WETTER.uhr() + ' Uhr</div><h2>📋 Aufgaben für heute</h2>' + aufgabenHtml() +
       '<div class="details">' + (alle ? '⭐ Alles geschafft! Morgen früh gibt es neue Aufgaben.' : 'Wenn du alle schaffst, gibt es <b>15 🪙</b> extra und einen <b>Tagesstern ⭐</b>. Morgen früh gibt es neue Aufgaben.') +
-      '<br>Deine Tagessterne: <b>⭐ ' + d.sterne + '</b></div>', [{ text: 'Alles klar', aktion: C.frei }], true);
+      '<br>Deine Tagessterne: <b>⭐ ' + d.sterne + '</b></div>', [{ text: 'Alles klar', aktion: C.frei }, { text: '📅 Kalender', klasse: 'zweit', aktion: function () { TERMINE.zeige({ karte: function (h, k) { C.karte(h, k, true); }, fertig: C.frei }); } }], true);
   }
 
   // ---------- Schlafen und der neue Tag ----------

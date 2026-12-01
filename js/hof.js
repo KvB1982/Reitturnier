@@ -1297,12 +1297,15 @@ WELTEN.hof = (function () {
   function kamGrenzen() {
     kam.ze = Math.max(0.06, Math.min(1.5, kam.ze)); kam.zd = Math.max(5, Math.min(230, kam.zd));
   }
+  // Der Kalender (js/termine.js): heute und die nächsten Tage
+  function zeigeTermine() { if (modus !== 'frei') return; TERMINE.zeige({ karte: function (h, k) { karte(h, k, true); }, fertig: function () { modus = 'frei'; } }); }
   function kamKnoepfe() {
     if (KERN.el('kamKnoepfe')) return;
     var k = document.createElement('div'); k.id = 'kamKnoepfe';
-    [['aufgaben', '📋', 'Aufgaben für heute'], ['karte', '🗺️', 'Übersicht'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
+    [['aufgaben', '📋', 'Aufgaben für heute'], ['kalender', '📅', 'Kalender: was ist wann und wo?'], ['karte', '🗺️', 'Übersicht'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = e[1]; b.title = e[2]; b.setAttribute('aria-label', e[2]);
       if (e[0] === 'aufgaben') b.addEventListener('click', function () { if (modus === 'frei') HOFTAG.zeigeAufgaben(); });
+      else if (e[0] === 'kalender') b.addEventListener('click', zeigeTermine);
       else if (e[0] === 'karte') b.addEventListener('click', function () {
         var weit = kam.zd > 60;
         kam.zd = weit ? KAM_START.d : KAM_WEIT.d; kam.ze = weit ? KAM_START.e : KAM_WEIT.e;
@@ -1393,7 +1396,8 @@ WELTEN.hof = (function () {
     HOFTAG.schritt(dt, zeit);
     EREIGNISSE.schritt(dt, 'hof', S.x, S.z);
     if (modus === 'frei') { AUSREISSER.hofSchritt(dt); DIEBSTAHL.hofSchritt(dt, zeit); }
-    ZUCHT.hofSchritt(dt, zeit);                                // Stute, Fohlen, Hoffest (auch während der Geburt)
+    ZUCHT.hofSchritt(dt, zeit);
+    NACHT.hofSchritt(dt);                                      // Schild mit der Uhrzeit am Südtor, Erinnerung um 20 Uhr                                // Stute, Fohlen, Hoffest (auch während der Geburt)
     if (modus !== 'frei' && REDEN.offen()) REDEN.ende();
     REDEN.schritt(S.x, S.z);
     if (modus === 'longe' && orte.longePferd) {
