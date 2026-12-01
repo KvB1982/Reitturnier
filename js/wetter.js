@@ -114,13 +114,16 @@ var WETTER = (function () {
     var z = ziel(h, wetter), k = L.wetterBereit ? Math.min(1, dt * 0.6) : 1;
     L.wetterBereit = true;
     szene.background.lerp(z.himmel, k);
+    // tief im Wald (szene.userData.tief, 0 bis 1, setzt der Ausritt): näherer grüner Dunst und weniger Licht von oben
+    var tief = szene.userData.tief || 0;
     szene.fog.color.copy(szene.background);
-    szene.fog.near += (L.basis.nah * z.nah - szene.fog.near) * k;
-    szene.fog.far += (L.basis.fern * z.fern - szene.fog.far) * k;
+    if (tief > 0) szene.fog.color.lerp(c2.set(0x3f5a3a).multiplyScalar(Math.min(1, z.hell)), 0.45 * tief);
+    szene.fog.near += (L.basis.nah * z.nah * (1 - 0.75 * tief) - szene.fog.near) * k;
+    szene.fog.far += (L.basis.fern * z.fern * (1 - 0.62 * tief) - szene.fog.far) * k;
     L.sonne.color.lerp(z.farbe, k);
     L.sonne.intensity += (L.basis.sonne * z.sonne / 2.2 - L.sonne.intensity) * k;
     L.hemi.color.lerp(c2.set(0xffffff).lerp(z.farbe, 0.6), k);
-    L.hemi.intensity += (L.basis.hell * z.hell / 1.5 - L.hemi.intensity) * k;
+    L.hemi.intensity += (L.basis.hell * z.hell / 1.5 * (1 - 0.3 * tief) - L.hemi.intensity) * k;
     L.ri.lerp(z.ri, k);
     L.folge(L.mitte.x, L.mitte.y, L.mitte.z);
     if (!L.regen) L.regen = baueRegen(szene);
