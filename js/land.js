@@ -456,14 +456,25 @@ var LAND = (function () {
       tanne: zusammen([stueck(new THREE.CylinderGeometry(0.15, 0.24, 1.6, 5, 1, true), 0x6b4a2a, 0, 0.8, 0),
         stueck(new THREE.ConeGeometry(1.8, 3.6, 7), 0x2f6b3a, 0, 3.1, 0),
         stueck(new THREE.ConeGeometry(1.25, 3.0, 7), 0x37763f, 0, 5.0, 0)]),
+      // sehr hohe Waldbäume (für den tiefen Wald): langer Stamm, die Krone hoch oben (bei Größe 1 etwa 15 m hoch)
+      hochLaub: zusammen([stueck(new THREE.CylinderGeometry(0.26, 0.46, 10.5, 6, 1, true), 0x5e4128, 0, 5.2, 0),
+        stueck(new THREE.IcosahedronGeometry(3.1, 0), 0x3f8a38, 0, 11.6, 0, 1.15, 0.9, 1.1),
+        stueck(new THREE.IcosahedronGeometry(2.3, 0), 0x4e9a40, 1.3, 13.4, -0.8),
+        stueck(new THREE.IcosahedronGeometry(2.0, 0), 0x46923c, -1.4, 12.6, 1.0)]),
+      hochTanne: zusammen([stueck(new THREE.CylinderGeometry(0.2, 0.36, 6, 6, 1, true), 0x5a3d22, 0, 3, 0),
+        stueck(new THREE.ConeGeometry(2.6, 5.2, 7), 0x285f33, 0, 6.6, 0),
+        stueck(new THREE.ConeGeometry(2.1, 4.6, 7), 0x2f6b3a, 0, 9.4, 0),
+        stueck(new THREE.ConeGeometry(1.6, 4.0, 7), 0x33703c, 0, 12.0, 0),
+        stueck(new THREE.ConeGeometry(1.0, 3.4, 7), 0x37763f, 0, 14.4, 0)]),
       mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })
     };
     return baumFormen;
   }
-  // liste: [x, y, z, groesse, tanne?]
+  // liste: [x, y, z, groesse, art]  art: 0 (oder false) = Laubbaum, 1 (oder true) = Tanne, 2 = sehr hoher Laubbaum, 3 = sehr hohe Fichte
   function baeume(liste) {
     var g = new THREE.Group(), d = new THREE.Object3D(), c = new THREE.Color(), BF = baumFormenBauen();
-    [[liste.filter(function (b) { return !b[4]; }), BF.laub], [liste.filter(function (b) { return b[4]; }), BF.tanne]].forEach(function (e) {
+    function art(b) { return b[4] === true ? 1 : b[4] || 0; }
+    [[0, BF.laub], [1, BF.tanne], [2, BF.hochLaub], [3, BF.hochTanne]].map(function (e) { return [liste.filter(function (b) { return art(b) === e[0]; }), e[1]]; }).forEach(function (e) {
       if (!e[0].length) return;
       var im = new THREE.InstancedMesh(e[1], BF.mat, e[0].length);
       e[0].forEach(function (b, i) {

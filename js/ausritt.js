@@ -145,13 +145,22 @@ WELTEN.ausritt = (function () {
     return null;
   }
   function hoehe(x, z) { var b = aufBruecke(x, z) || LAND.aufBruecke(x, z), h = boden(x, z); return b ? Math.max(h, b.y) : h; }
-  function wald(x, z) {                // wie dicht stehen hier Bäume? 0 = Wiese, 1 = dichter Wald
+  function wald(x, z, ohneSee) {       // wie dicht stehen hier Bäume? 0 = Wiese, 1 = dichter Wald
     if (x > 14 && x < 140 && z > -72 && z < 104) return 1;
     if (x > 40 && z > 128) return Math.hypot(x - 116, z - 372) < 26 ? 0 : 1;
     if (Math.hypot((x + 245) / 62, (z - 5) / 70) < 1) return 0.9;
     if (z > 448 || x > 262) return 0.8;
-    return 0;
+    return ohneSee ? 0 : seeWald(x, z);
   }
+  // Wald rund um den See (Kristian, 01.12.2026: „der See mit Picknickplatz muss von Wald umgeben sein“).
+  // Lichtung um die Picknickdecke und am Steg, damit man den See sieht.
+  function seeWald(x, z) {
+    var e = Math.hypot(x - SEE[0], (z - SEE[1]) * 1.25);
+    if (e > 88 || Math.hypot(x + 8, z - 52) < 15 || Math.hypot(x + 72, z + 48) < 30) return 0;
+    if (STEG && Math.hypot(x - STEG.x, z - STEG.z) < 10) return 0;
+    return e < 76 ? 0.85 : 0.85 * (88 - e) / 12;
+  }
+
   // Band entlang einer Linie, das sich an den Boden schmiegt (Wege, Straße, Bach)
   function band(L, breit, farbe, hoch, o) {
     o = o || {};
@@ -283,6 +292,7 @@ WELTEN.ausritt = (function () {
         if (!holz) BAU.kasten(0.3, 2.2, b.lang * 0.55, 0x8a857a, g, s * (b.breit / 2 - 0.3), -1.3, 0);
       });
       if (holz) for (var j = 0; j < 3; j++) [-1, 1].forEach(function (s) { BAU.walze(0.16, 0.16, 2.4, 0x6b4a2a, g, s * (b.breit / 2 - 0.2), -1.2, (j - 1) * b.lang * 0.3, 7); });
+      klebe(g);              // alle Bretter und Pfosten zu einer Form: ein Zeichenaufruf statt etwa 20
     });
 
     baueOrte(zuf);
@@ -292,7 +302,7 @@ WELTEN.ausritt = (function () {
     // ----- Bäume: dichte Wälder, lichte Baumgruppen auf den Wiesen. Wege, Wasser, Felder und Plätze bleiben frei. -----
     var liste = [];
     for (i = 0; i < 9000 && liste.length < 1250; i++) {
-      var bx = RAND.x0 - 14 + zuf() * (RAND.x1 - RAND.x0 + 28), bz = RAND.z0 + zuf() * (RAND.z1 - RAND.z0 + 14), dicht = wald(bx, bz);
+      var bx = RAND.x0 - 14 + zuf() * (RAND.x1 - RAND.x0 + 28), bz = RAND.z0 + zuf() * (RAND.z1 - RAND.z0 + 14), dicht = wald(bx, bz, true);
       if (zuf() > (dicht ? dicht * 0.6 : 0.045)) continue;
       var hh = boden(bx, bz), fr = wegAbstand(bx, bz, 12);
       if (hh < 0.5 || fr < (dicht ? 3.6 : 9) || strasse.abstand(bx, bz, 9) < 8.5 || fluss.abstand(bx, bz, 12) < 11 || inFeld(bx, bz, 4)) continue;
@@ -301,6 +311,20 @@ WELTEN.ausritt = (function () {
       liste.push([bx, hh - 0.1, bz, gr, zuf() < (dicht ? (bz > 120 ? 0.62 : 0.5) : 0.2) ? 1 : 0]);
       baum(bx, bz, 0.34 * gr);
     }
+    // der Wald um den See: eigene Runde, damit er nicht den übrigen Wäldern die Bäume wegnimmt
+    var seeFern = [], zsw = 9173;
+    function zs() { zsw = (zsw * 16807) % 2147483647; return zsw / 2147483647; }     // eigener Zufall: der Rest des Geländes bleibt genau wie vorher
+    for (i = 0; i < 5000 && seeFern.length < 640; i++) {
+      var sw2 = zs() * 6.283, se2 = Math.sqrt(900 + zs() * 6844), wx = SEE[0] + Math.sin(sw2) * se2, wz = SEE[1] + Math.cos(sw2) * se2 / 1.25, sd = seeWald(wx, wz);
+      if (zs() > sd * 0.75) continue;
+      var wh = boden(wx, wz);
+      if (wh < 0.4 || wegAbstand(wx, wz, 12) < 3.4 || fluss.abstand(wx, wz, 12) < 9 || Math.hypot(wx - START[0], wz - START[1]) < 24 || !frei(wx, wz, 2.2)) continue;
+      if ((baumRaster[Math.floor(wx / 8) + ',' + Math.floor(wz / 8)] || []).some(function (b) { return Math.hypot(b[0] - wx, b[1] - wz) < 2.6; })) continue;
+      var hochB = zs() < 0.55;          // gut die Hälfte sind sehr hohe Bäume, dazwischen junge, kleine
+      seeFern.push([wx, wh - 0.15, wz, hochB ? 0.75 + zs() * 0.55 : 0.55 + zs() * 0.6, (zs() < 0.4 ? 1 : 0) + (hochB ? 2 : 0)]); baum(wx, wz, hochB ? 0.45 : 0.3);
+    }
+    // die einfachen Waldbäume aus js/land.js (zwei Zeichenaufrufe, wenige Dreiecke): die schönen 3D-Bäume wären hier zu teuer
+    szene.add(LAND.baeume(seeFern));
     liste.push([41, boden(41, -37) - 0.2, -37, 3.6, 0]); baum(41, -37, 1.3);      // die alte Eiche
     // in Stücke teilen: so zeichnet der Rechner nur die Bäume, die man gerade sieht
     var teile = {};
