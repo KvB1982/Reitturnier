@@ -1,0 +1,866 @@
+// ============================================================
+//  LAND  -  die große Landschaft rund um den Pferdehof
+//  Ein einziges Land für alle Welten: Der Hof (js/hof.js) zeigt es
+//  rund um den Hofplatz, der Ausritt (js/ausritt.js) lässt einen
+//  überall darin herumreiten. So gibt es keinen Bruch: Was man vom
+//  Hof aus sieht, ist genau das, wo man hinreiten kann.
+//
+//  Koordinaten wie im Ausritt: Meter, x nach Osten, z nach Süden.
+//  Der Pferdehof liegt im Norden des Ausritts (Hof-Koordinate z =
+//  Land-Koordinate z + DZ). In der Mitte liegt das "Ausrittquadrat"
+//  Q, das der Ausritt selbst mit allen Einzelheiten baut.
+//
+//  Es gibt: einen großen Fluss, Bäche, einen See, die Landstraße
+//  und weitere Straßen mit Kreuzungen, viele Feldwege, bunte
+//  Felder, Wälder, Hügel, drei Dörfer mit Straßen und vier
+//  Bauernhöfe. Alles ist aus einfachen Formen zusammengeklebt,
+//  damit die Grafikkarte wenig zu tun hat.
+// ============================================================
+var LAND = (function () {
+  'use strict';
+  var DZ = 177;                                                    // Hof-z = Land-z + DZ
+  var Q = { x0: -320, x1: 320, z0: -150, z1: 490 };                // das Ausrittquadrat (baut js/ausritt.js)
+  var HOFR = { x0: -130, x1: 100, z0: -230, z1: -126 };            // der Hofplatz (baut js/hof.js)
+  var HOFSPERRE = { x0: -125, x1: 100, z0: -204, z1: -126 };       // dort steht der Hof mit Zaun: im Ausritt kommt man nur durchs Tor hinein
+  var B = { x0: -1000, x1: 1000, z0: -1000, z1: 1100 };            // so weit reicht das Land
+  var ZELLE = 10;                                                  // Gitter des Bodens in Metern
+
+  // ---------- Wasser ----------
+  // [Name, Punkte, Breite, Uferbreite außen, Ufer innen]
+  var WASSERLAEUFE = [
+    ['Silberach', [[-140, -1060], [-170, -820], [-135, -600], [-160, -420], [-150, -300], [-170, -236], [-215, -186], [-300, -172], [-362, -132], [-388, -30], [-380, 80], [-372, 192], [-398, 300], [-455, 430], [-500, 600], [-545, 800], [-562, 1000], [-590, 1160]], 22, 22, 10],
+    // der Bach aus dem Ausritt fließt hier weiter, bis er in die Silberach mündet
+    ['Wiesenbach', [[-185, 150], [-240, 172], [-330, 186], [-372, 192]], 17, 9.5, 2.5],
+    ['Erlenbach', [[930, -1040], [800, -800], [640, -650], [470, -566], [300, -522], [120, -470], [-40, -446], [-155, -428]], 6, 10, 2.5],
+    ['Koppelbach', [[-92, -400], [-70, -320], [-82, -262], [-75, -226], [-74, -200]], 4, 8, 2],
+    ['Lindenbach', [[1060, 840], [830, 640], [700, 420], [600, 250], [520, 60], [462, -60]], 5, 9, 2.5],
+    ['Seeabfluss', [[432, -152], [400, -260], [360, -380], [300, -522]], 4.5, 9, 2.5]
+  ];
+  var SEE = { x: 440, z: -108, rx: 62, rz: 46, name: 'Lindensee' };
+
+  // ---------- Straßen und Wege ----------
+  // [Name, Punkte, Breite, Art] Art: 'strasse' (mit Strichen), 'dorf' (Dorfstraße), 'weg' (Feldweg)
+  var STRASSEN = [
+    ['Landstraße', [[-1060, -205], [-800, -216], [-600, -209], [-380, -211], [-200, -210.5], [0, -210.5], [200, -210.5], [420, -214], [700, -207], [860, -220], [1060, -212]], 8, 'strasse'],
+    ['Lindenauer Straße', [[172, -210.5], [166, -262], [150, -330], [158, -420], [196, -520], [262, -640], [380, -756], [520, -826], [600, -860]], 7.5, 'strasse'],
+    ['Westweg', [[-600, -209], [-592, -70], [-572, 60], [-560, 138]], 7, 'strasse'],
+    ['Südstraße West', [[-330, 112], [-420, 118], [-520, 132], [-610, 180], [-664, 300], [-640, 420], [-604, 560], [-642, 800], [-700, 1060]], 7.5, 'strasse'],
+    ['Südstraße Ost', [[330, 110], [430, 104], [560, 90], [700, 100], [850, 80], [1060, 70]], 7.5, 'strasse'],
+    ['Oststraße', [[700, -207], [690, -60], [700, 100], [690, 260], [662, 450], [644, 600], [630, 800], [600, 1060]], 7, 'strasse'],
+    // Dorfstraßen
+    ['Kirchgasse', [[160, -282], [110, -290], [66, -300], [36, -318]], 5.5, 'dorf'],
+    ['Mühlbacher Gasse', [[-650, 330], [-720, 340], [-780, 330]], 5.5, 'dorf'],
+    ['Eichfelder Ring', [[644, 600], [590, 610], [560, 650], [590, 690], [636, 680]], 5.5, 'dorf'],
+    // Feldwege
+    ['Weg', [[-300, -210.5], [-312, -320], [-282, -450], [-330, -600], [-360, -626]], 3, 'weg'],
+    ['Weg', [[420, -214], [428, -320], [482, -386], [500, -410]], 3, 'weg'],
+    ['Weg', [[-592, -70], [-720, -84], [-860, -60], [-960, -90]], 3, 'weg'],
+    ['Weg', [[560, 90], [568, 300], [522, 420], [480, 560], [470, 590]], 3, 'weg'],
+    ['Weg', [[-520, 132], [-700, 250], [-862, 262]], 3, 'weg'],
+    ['Weg', [[-200, -210.5], [-232, -330], [-212, -480], [-246, -560], [-230, -700], [-300, -860]], 3, 'weg'],
+    ['Weg', [[690, -60], [860, -100], [930, -210]], 3, 'weg'],
+    ['Weg', [[-604, 560], [-760, 600], [-900, 640]], 3, 'weg'],
+    ['Weg', [[60, -210.5], [70, -330], [40, -420], [70, -470], [30, -560]], 3, 'weg'],
+    ['Weg', [[300, -211], [330, -330], [300, -460]], 3, 'weg'],
+    ['Weg', [[-420, 118], [-450, 300], [-560, 420]], 3, 'weg'],
+    ['Weg', [[430, 104], [400, 300], [420, 480], [380, 640], [250, 700], [100, 640]], 3, 'weg'],
+    ['Weg', [[-640, 420], [-460, 560], [-380, 700], [-200, 760], [0, 700]], 3, 'weg'],
+    ['Weg', [[850, 80], [900, 300], [880, 520]], 3, 'weg'],
+    ['Weg', [[-800, -216], [-830, -400], [-760, -560]], 3, 'weg']
+  ];
+
+  // ---------- Dörfer, Bauernhöfe, Wälder ----------
+  // Dorf: Mitte, Radius, Straßen, an denen Häuser stehen (Namen aus STRASSEN), Kirche
+  var DOERFER = [
+    { name: 'Lindenau', x: 140, z: -300, r: 95, strassen: ['Lindenauer Straße', 'Kirchgasse'], kirche: [104, -318, 0.15], platz: [150, -296] },
+    { name: 'Mühlbach', x: -650, z: 320, r: 95, strassen: ['Südstraße West', 'Mühlbacher Gasse'], kirche: [-700, 352, -0.1], platz: [-660, 334] },
+    { name: 'Eichfelde', x: 620, z: 640, r: 85, strassen: ['Oststraße', 'Eichfelder Ring'], kirche: null, platz: [610, 640] }
+  ];
+  var HOEFE = [
+    { name: 'Hof Brinkmann', x: -372, z: -640, dreh: 0.3 },
+    { name: 'Hof Lindner', x: 512, z: -428, dreh: -0.4 },
+    { name: 'Sonnenhof', x: 470, z: 610, dreh: 1.2 },
+    { name: 'Hof am Weiher', x: -876, z: 276, dreh: 0.8 },
+    { name: 'Hof Wiesengrund', x: 944, z: -230, dreh: -1.0 }
+  ];
+  // Wälder als Ellipsen: Mitte, Halbachsen, Dichte
+  var WAELDER = [
+    [-20, -610, 270, 130, 1], [-700, -660, 250, 230, 1], [770, -620, 210, 170, 1], [-860, -10, 150, 280, 0.9],
+    [-800, 720, 210, 300, 1], [20, 820, 420, 210, 1], [910, 400, 110, 260, 0.9], [-470, -880, 160, 120, 0.9],
+    [300, -900, 260, 110, 0.9], [-420, 960, 170, 140, 0.8], [500, 900, 130, 140, 0.8]
+  ];
+  // Kuppen: große Hügel weit weg
+  var KUPPEN = [[-470, -700, 30, 260], [620, -780, 26, 240], [-780, 470, 22, 220], [300, 860, 28, 260], [870, 240, 18, 200], [-880, -320, 20, 200], [-100, 980, 24, 230]];
+  var FRUCHT = [[0xf0d848, 'Raps'], [0xe2c570, 'Weizen'], [0xd9c27a, 'Gerste'], [0x6f9e3f, 'Mais'], [0x9a744a, 'Acker'], [0x86b552, 'Kartoffeln'], [0x9fd36a, 'Wiese'], [0xa7cf62, 'Klee'], [0xdcb33a, 'Sonnenblumen'], [0x8fd060, 'Weide']];
+
+  // ---------- kleine Werkzeuge ----------
+  function glatt(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function rechteckAbstand(R, x, z) { var dx = Math.max(R.x0 - x, 0, x - R.x1), dz = Math.max(R.z0 - z, 0, z - R.z1); return Math.hypot(dx, dz); }
+  function innen(R, x, z) { return x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; }
+  function hash(a, b) { var h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); }
+  var zf = 4242;
+  function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
+
+  // Eine Linie (Weg, Fluss) wird mit einer weichen Kurve durch die Punkte geglättet
+  function linie(punkte) {
+    var n = punkte.length, p = [], i, k;
+    function pt(j) { return punkte[Math.max(0, Math.min(n - 1, j))]; }
+    for (i = 0; i < n - 1; i++) {
+      var a = pt(i - 1), b = pt(i), c = pt(i + 1), e = pt(i + 2), m = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 5));
+      for (k = 0; k < m; k++) {
+        var t = k / m, t2 = t * t, t3 = t2 * t;
+        p.push([0.5 * (2 * b[0] + (c[0] - a[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - e[0]) * t2 + (3 * b[0] - a[0] - 3 * c[0] + e[0]) * t3),
+          0.5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - e[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + e[1]) * t3)]);
+      }
+    }
+    p.push(punkte[n - 1].slice());
+    var kisten = [];
+    for (i = 0; i < p.length - 1; i += 8) {
+      var x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (k = i; k <= Math.min(p.length - 1, i + 8); k++) { x0 = Math.min(x0, p[k][0]); x1 = Math.max(x1, p[k][0]); z0 = Math.min(z0, p[k][1]); z1 = Math.max(z1, p[k][1]); }
+      kisten.push([x0, z0, x1, z1, i]);
+    }
+    var L = { p: p, nr: 0, t: 0 };
+    L.abstand = function (x, z, bis) {
+      var m = bis || 60, m2 = m * m;
+      for (var q = 0; q < kisten.length; q++) {
+        var K = kisten[q];
+        if (x < K[0] - m || x > K[2] + m || z < K[1] - m || z > K[3] + m) continue;
+        for (var j = K[4]; j < Math.min(p.length - 1, K[4] + 8); j++) {
+          var a = p[j], b = p[j + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+          var t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+          var ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, e2 = ex * ex + ez * ez;
+          if (e2 < m2) { m2 = e2; m = Math.sqrt(e2); L.nr = j; L.t = t; }
+        }
+      }
+      return m;
+    };
+    return L;
+  }
+
+  // ---------- Vorbereiten (Linien, Wasserstand, Brücken): einmal, ohne Grafik ----------
+  var fertig = false, wasser = [], strassen = [], bruecken = [];
+  function vorbereiten() {
+    if (fertig) return;
+    fertig = true;
+    WASSERLAEUFE.forEach(function (w) { var L = linie(w[1]); L.name = w[0]; L.breit = w[2]; L.aussen = w[3]; L.innen = w[4]; wasser.push(L); });
+    STRASSEN.forEach(function (s) { var L = linie(s[1]); L.name = s[0]; L.breit = s[2]; L.art = s[3]; strassen.push(L); });
+    // Wasserstand an jedem Punkt: etwas unter dem Boden daneben, weich entlang des Laufs
+    wasser.forEach(function (L) {
+      var roh = L.p.map(function (q) { return grund(q[0], q[1]) - 0.85; }), lv = [];
+      for (var i = 0; i < roh.length; i++) { var s = 0, n = 0; for (var k = -6; k <= 6; k++) { var j = i + k; if (j >= 0 && j < roh.length) { s += roh[j]; n++; } } lv.push(s / n); }
+      // der Koppelbach fließt in den Hof hinein: dort liegt sein Wasser so hoch wie der Bach auf der Koppel (js/hof.js)
+      if (L.name === 'Koppelbach') lv = lv.map(function (v, i) { var t = glatt(70, 0, rechteckAbstand(HOFR, L.p[i][0], L.p[i][1])); return v * (1 - t) + (0.534) * t; });
+      L.stand = lv;
+    });
+    SEE.stand = grund(SEE.x, SEE.z) - 0.85;
+    // Brücken: wo eine Straße oder ein Weg über Wasser führt
+    strassen.forEach(function (S) {
+      wasser.forEach(function (W) {
+        var drin = false, best = 1e9, bi = -1;
+        for (var i = 0; i < S.p.length; i++) {
+          var q = S.p[i], d = W.abstand(q[0], q[1], W.breit);
+          if (d < W.breit / 2 + 1.5) { drin = true; if (d < best) { best = d; bi = i; } }
+          else if (drin) { neueBruecke(S, W, bi); drin = false; best = 1e9; }
+        }
+        if (drin) neueBruecke(S, W, bi);
+      });
+    });
+  }
+  function neueBruecke(S, W, i) {
+    var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(S.p.length - 1, i + 1)], q = S.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    if (Q && innen(Q, q[0], q[1])) return;                       // im Ausrittquadrat baut der Ausritt selbst
+    W.abstand(q[0], q[1], 60);
+    var rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l, lang = W.breit + (S.art === 'weg' ? 6 : 10), stand = W.stand[W.nr];
+    var y = Math.max(stand + 1.1, (hoeheOhne(q[0] + rx * lang / 2, q[1] + rz * lang / 2) + hoeheOhne(q[0] - rx * lang / 2, q[1] - rz * lang / 2)) / 2 + 0.15);
+    bruecken.push({ x: q[0], z: q[1], rx: rx, rz: rz, lang: lang, breit: S.breit + 1.2, y: y, art: S.art === 'weg' ? 'holz' : 'stein', strasse: S.name });
+  }
+
+  // ---------- Gelände ----------
+  function huegel(x, z) {
+    var h = 7 * (1 + Math.sin(x * 0.0057 + 1.3) * Math.cos(z * 0.0049 - 0.6)) + 4 * (1 + Math.sin(x * 0.0123 - z * 0.0091 + 2.1)) + 1.8 * (1 + Math.sin(x * 0.027 + z * 0.021));
+    for (var i = 0; i < KUPPEN.length; i++) { var k = KUPPEN[i], dx = x - k[0], dz = z - k[1]; h += k[2] * Math.exp(-(dx * dx + dz * dz) / (k[3] * k[3])); }
+    return h;
+  }
+  // Wie stark dürfen hier Hügel sein? Am Hof, am Ausrittquadrat, an Flüssen, Seen und in Dörfern wird es flach.
+  function wieHuegelig(x, z) {
+    var a = glatt(0, 230, Math.min(rechteckAbstand(Q, x, z), rechteckAbstand(HOFR, x, z)));
+    if (a <= 0) return 0;
+    for (var i = 0; i < wasser.length && a > 0; i++) { var W = wasser[i], weit = W.breit > 12 ? 170 : 70; a *= glatt(W.breit * 0.5 + 10, weit, W.abstand(x, z, weit)); }
+    a *= glatt(1.0, 3.2, Math.hypot((x - SEE.x) / SEE.rx, (z - SEE.z) / SEE.rz));
+    for (i = 0; i < DOERFER.length; i++) { var D = DOERFER[i]; a *= glatt(D.r, D.r + 140, Math.hypot(x - D.x, z - D.z)); }
+    for (i = 0; i < HOEFE.length; i++) { var H = HOEFE[i]; a *= glatt(45, 140, Math.hypot(x - H.x, z - H.z)); }
+    return a;
+  }
+  function grund(x, z) { return 0.5 + huegel(x, z) * wieHuegelig(x, z); }
+  // die Höhe des Bodens (ohne Brücken)
+  function hoeheOhne(x, z) {
+    vorbereiten();
+    var h = grund(x, z);
+    for (var i = 0; i < wasser.length; i++) {
+      var W = wasser[i], d = W.abstand(x, z, W.breit / 2 + W.aussen);
+      if (d < W.breit / 2 + W.aussen) {
+        var bett = W.stand[W.nr] - (W.breit > 12 ? 0.45 : 0.4), t = glatt(W.breit / 2 + W.aussen, W.breit / 2 - W.innen, d);
+        h = h * (1 - t) + Math.min(h, bett) * t;
+      }
+    }
+    var e = Math.hypot((x - SEE.x) / SEE.rx, (z - SEE.z) / SEE.rz);
+    if (e < 1.35) { var ts = glatt(1.35, 0.85, e); h = h * (1 - ts) + Math.min(h, SEE.stand - 0.9) * ts; }
+    return h;
+  }
+  function aufBruecke(x, z) {
+    for (var i = 0; i < bruecken.length; i++) {
+      var b = bruecken[i], dx = x - b.x, dz = z - b.z, l = dx * b.rx + dz * b.rz, q = -dx * b.rz + dz * b.rx;
+      if (Math.abs(l) < b.lang / 2 && Math.abs(q) < b.breit / 2) return b;
+    }
+    return null;
+  }
+  function hoehe(x, z) { var h = hoeheOhne(x, z), b = aufBruecke(x, z); return b ? Math.max(h, b.y) : h; }
+  function wasserStand(x, z) {
+    vorbereiten();
+    for (var i = 0; i < wasser.length; i++) { var W = wasser[i]; if (W.abstand(x, z, W.breit / 2 + 1) < W.breit / 2 + 1) return W.stand[W.nr]; }
+    if (Math.hypot((x - SEE.x) / SEE.rx, (z - SEE.z) / SEE.rz) < 1.05) return SEE.stand;
+    return null;
+  }
+  function waldDichte(x, z) {
+    var d = 0;
+    for (var i = 0; i < WAELDER.length; i++) {
+      var w = WAELDER[i], e = Math.hypot((x - w[0]) / w[2], (z - w[1]) / w[3]) + (hash(Math.floor(x / 40), Math.floor(z / 40)) - 0.5) * 0.25;
+      if (e < 1) d = Math.max(d, w[4] * glatt(1, 0.8, e));
+    }
+    return d;
+  }
+  function imDorf(x, z, rand) { for (var i = 0; i < DOERFER.length; i++) { var D = DOERFER[i]; if (Math.hypot(x - D.x, z - D.z) < D.r + (rand || 0)) return D; } return null; }
+  function amHof(x, z, rand) { for (var i = 0; i < HOEFE.length; i++) { var H = HOEFE[i]; if (Math.hypot(x - H.x, z - H.z) < 42 + (rand || 0)) return H; } return null; }
+  function strassenAbstand(x, z, bis, nurArt) {
+    var m = bis;
+    for (var i = 0; i < strassen.length; i++) { var S = strassen[i]; if (nurArt && S.art !== nurArt) continue; var d = S.abstand(x, z, m + S.breit / 2) - S.breit / 2; if (d < m) m = d; }
+    return m;
+  }
+  function wasserAbstand(x, z, bis) {
+    var m = bis;
+    for (var i = 0; i < wasser.length; i++) { var W = wasser[i]; var d = W.abstand(x, z, m + W.breit / 2) - W.breit / 2; if (d < m) m = d; }
+    m = Math.min(m, (Math.hypot((x - SEE.x) / SEE.rx, (z - SEE.z) / SEE.rz) - 1) * SEE.rz);
+    return m;
+  }
+  // Felder: ein leicht gedrehtes, gewelltes Gitter aus Parzellen
+  function parzelle(x, z) {
+    var u = x * 0.993 + z * 0.118 + 14 * Math.sin(z / 83), v = -x * 0.118 + z * 0.993 + 11 * Math.sin(x / 97);
+    var i = Math.floor(u / 118), k = Math.floor(v / 84), fu = u / 118 - i, fv = v / 84 - k;
+    var rand = Math.min(fu * 118, (1 - fu) * 118, fv * 84, (1 - fv) * 84);
+    return { i: i, k: k, rand: rand, frucht: FRUCHT[Math.floor(hash(i, k) * FRUCHT.length)], leer: hash(k + 7, i - 3) < 0.18 };
+  }
+  // Welche Farbe hat der Boden hier? (auch für die Karte)
+  var f2 = new THREE.Color();
+  function farbe(x, z, h, c) {
+    vorbereiten();
+    var st = wasserStand(x, z);
+    if (st !== null && h < st + 0.05) { c.setHex(0xc9b88a); return 'wasser'; }
+    var wa = wasserAbstand(x, z, 8);
+    c.setHex(0x7ac257).lerp(f2.setHex(0x5a9e44), Math.max(0, Math.min(1, (h - 2) / 18)));
+    var w = waldDichte(x, z), D = imDorf(x, z, 0), H = amHof(x, z, 0), sa = strassenAbstand(x, z, 9);
+    if (w > 0.05) c.lerp(f2.setHex(0x3f7530), 0.75 * w);
+    else if (D) c.lerp(f2.setHex(0x8cc463), 0.5);
+    else if (H) c.lerp(f2.setHex(0xb9a77e), glatt(40, 22, Math.hypot(x - H.x, z - H.z)) * 0.8);
+    else if (wa > 6 && sa > 2 && rechteckAbstand(Q, x, z) > 20 && rechteckAbstand(HOFR, x, z) > 30) {
+      var P = parzelle(x, z);
+      if (!P.leer && P.rand > 3) { c.setHex(P.frucht[0]); c.multiplyScalar(0.94 + 0.12 * hash(P.i * 3, P.k)); }
+      else if (P.rand <= 3) c.lerp(f2.setHex(0x5e9a40), 0.45);     // Feldrain mit Gras und Büschen
+    }
+    if (wa < 3) c.lerp(f2.setHex(0x9bb866), 0.6);
+    c.multiplyScalar(0.93 + 0.14 * hash(Math.floor(x / 9), Math.floor(z / 9)));
+    return w > 0.05 ? 'wald' : 'land';
+  }
+
+  // ---------- Formen zu einer zusammenkleben ----------
+  function Kleber() {
+    var pos = [], nor = [], col = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    var K = {
+      dreiecke: function () { return pos.length / 9; },
+      // geo an Ort (x,y,z) mit Drehung ry (und rx, rz) einkleben
+      form: function (geo, farbe, x, y, z, ry, rx, rz, sx, sy, sz) {
+        var g = geo.index ? geo.toNonIndexed() : geo.clone();
+        e.set(rx || 0, ry || 0, rz || 0); q.setFromEuler(e); s.set(sx || 1, sy || sx || 1, sz || sx || 1); v.set(x, y, z);
+        m.compose(v, q, s); g.applyMatrix4(m);
+        var p = g.attributes.position, n = g.attributes.normal; c.setHex(farbe);
+        for (var i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); }
+        g.dispose();
+      },
+      // Kasten in einer Gruppe mit Drehung: (lx, ly, lz) sind Maße und Ort im Haus, (gx, gz, gr) Ort und Drehung des Hauses
+      kasten: function (b, h, t, farbe, lx, ly, lz, gx, gy, gz, gr, ry) {
+        var cs = Math.cos(gr), sn = Math.sin(gr);
+        K.form(kastenForm, farbe, gx + lx * cs + lz * sn, gy + ly, gz - lx * sn + lz * cs, gr + (ry || 0), 0, 0, b, h, t);
+      },
+      netz: function (material) {
+        var g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        g.computeBoundingSphere();
+        var me = new THREE.Mesh(g, material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+        me.castShadow = false; me.receiveShadow = true;
+        return me;
+      }
+    };
+    return K;
+  }
+  var kastenForm = new THREE.BoxGeometry(1, 1, 1);
+  // Satteldach: First entlang x, Breite b (x), Tiefe t (z), Höhe h
+  var dachFormen = {};
+  function dachForm() {
+    if (dachFormen.d) return dachFormen.d;
+    var b = 0.5, t = 0.5, h = 1, P = [
+      -b, 0, -t, b, 0, -t, b, h, 0, -b, 0, -t, b, h, 0, -b, h, 0,      // Nordseite
+      b, 0, t, -b, 0, t, -b, h, 0, b, 0, t, -b, h, 0, b, h, 0,         // Südseite
+      -b, 0, t, -b, 0, -t, -b, h, 0, b, 0, -t, b, 0, t, b, h, 0        // Giebel
+    ];
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+    dachFormen.d = g; return g;
+  }
+
+  // ---------- ein Haus ----------
+  var WAENDE = [0xfff3d6, 0xf7d9c4, 0xe9e4da, 0xffe9a8, 0xdfeaf5, 0xf3e3c8, 0xe8d0b0, 0xfaf6ee];
+  var DAECHER = [0xa9432f, 0x8a3324, 0x5b4a44, 0x6b4a2a, 0xb4553a, 0x4f5966];
+  var LAEDEN = [0x2f7d3a, 0x2a5d8f, 0x8a3324, 0x6b4a2a];
+  function haus(K, x, y, z, dreh, o) {
+    o = o || {};
+    var b = o.b || 9 + zuf() * 3, t = o.t || 7.5 + zuf() * 2, stock = o.stock || (zuf() < 0.55 ? 2 : 1), sh = 2.9, h = 0.5 + stock * sh;
+    var wand = o.wand || WAENDE[Math.floor(zuf() * WAENDE.length)], dach = o.dach || DAECHER[Math.floor(zuf() * DAECHER.length)], fach = o.fach !== undefined ? o.fach : zuf() < 0.4;
+    var laden = zuf() < 0.55 ? LAEDEN[Math.floor(zuf() * LAEDEN.length)] : 0, blumen = zuf() < 0.6;
+    K.kasten(b + 0.2, 0.5, t + 0.2, 0x9a9488, 0, 0.25, 0, x, y, z, dreh);                     // Sockel
+    K.kasten(b, h - 0.5, t, wand, 0, 0.5 + (h - 0.5) / 2, 0, x, y, z, dreh);
+    var balken = 0x5a3a22, i, s, f;
+    if (fach) {
+      for (s = -1; s <= 1; s += 2) {
+        for (f = 0; f <= stock; f++) K.kasten(b + 0.04, 0.2, 0.06, balken, 0, 0.5 + f * sh - (f === stock ? 0.1 : 0), s * (t / 2 + 0.02), x, y, z, dreh);
+        for (i = 0; i <= Math.round(b / 1.6); i++) K.kasten(0.18, h - 0.5, 0.06, balken, -b / 2 + i * b / Math.round(b / 1.6), 0.5 + (h - 0.5) / 2, s * (t / 2 + 0.02), x, y, z, dreh);
+      }
+    }
+    // Fenster vorn und hinten
+    var n = Math.max(2, Math.floor(b / 2.6));
+    for (s = -1; s <= 1; s += 2) for (f = 0; f < stock; f++) for (i = 0; i < n; i++) {
+      var fx = -b / 2 + (i + 0.5) * b / n, fy = 0.5 + f * sh + 1.55;
+      if (s === 1 && f === 0 && i === Math.floor(n / 2)) {                                   // die Haustür
+        K.kasten(1.15, 2.15, 0.12, 0x6b3f22, fx, 0.5 + 1.07, t / 2 + 0.04, x, y, z, dreh);
+        K.kasten(1.7, 0.12, 0.9, dach, fx, 0.5 + 2.45, t / 2 + 0.45, x, y, z, dreh);
+        continue;
+      }
+      K.kasten(1.15, 1.3, 0.1, 0xffffff, fx, fy, s * (t / 2 + 0.03), x, y, z, dreh);
+      K.kasten(0.85, 1.0, 0.12, 0x2f4a66, fx, fy, s * (t / 2 + 0.04), x, y, z, dreh);
+      if (laden) { K.kasten(0.42, 1.3, 0.08, laden, fx - 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); K.kasten(0.42, 1.3, 0.08, laden, fx + 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); }
+      if (blumen && f === 0 && s === 1) { K.kasten(1.1, 0.22, 0.3, 0x8a5a33, fx, fy - 0.75, t / 2 + 0.18, x, y, z, dreh); K.kasten(1.0, 0.18, 0.24, zuf() < 0.5 ? 0xe8413c : 0xe84393, fx, fy - 0.57, t / 2 + 0.18, x, y, z, dreh); }
+    }
+    // Giebelfenster
+    for (s = -1; s <= 1; s += 2) for (f = 0; f < stock; f++) { K.kasten(0.1, 1.2, 1.05, 0xffffff, s * (b / 2 + 0.03), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); K.kasten(0.12, 0.95, 0.8, 0x2f4a66, s * (b / 2 + 0.04), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); }
+    // Dach mit Überstand und Schornstein
+    var dh = t * (0.45 + zuf() * 0.2), cs = Math.cos(dreh), sn = Math.sin(dreh);
+    K.form(dachForm(), dach, x, y + h, z, dreh, 0, 0, b + 0.9, dh, t + 1.1);
+    K.kasten(0.7, 1.8, 0.7, 0x9a4a35, b * 0.25, h + dh * 0.55, -t * 0.18, x, y, z, dreh);
+    if (zuf() < 0.35) { K.kasten(1.6, 1.3, 1.6, wand, -b * 0.18, h + dh * 0.25, t / 2 - 0.4, x, y, z, dreh); K.form(dachForm(), dach, x + (-b * 0.18) * cs + (t / 2 - 0.4) * sn, y + h + dh * 0.25 + 0.65, z - (-b * 0.18) * sn + (t / 2 - 0.4) * cs, dreh + Math.PI / 2, 0, 0, 2.0, 0.8, 1.8); }
+    return { b: b, t: t, h: h + dh };
+  }
+  // Scheune: groß, aus Holz, mit Tor
+  function scheune(K, x, y, z, dreh, b, t) {
+    var holz = zuf() < 0.5 ? 0x8a3a2a : 0x7a5638, h = 6.5;
+    K.kasten(b, h, t, holz, 0, h / 2, 0, x, y, z, dreh);
+    for (var i = 0; i < Math.round(b / 1.2); i++) K.kasten(0.08, h, 0.05, 0x5a2a1c, -b / 2 + i * 1.2, h / 2, t / 2 + 0.03, x, y, z, dreh);
+    K.kasten(4.2, 4.6, 0.12, 0x4a2a18, 0, 2.3, t / 2 + 0.07, x, y, z, dreh);
+    K.kasten(4.4, 0.25, 0.14, 0xf4f1e8, 0, 4.7, t / 2 + 0.08, x, y, z, dreh);
+    K.kasten(0.2, 4.6, 0.14, 0xf4f1e8, -2.1, 2.3, t / 2 + 0.08, x, y, z, dreh); K.kasten(0.2, 4.6, 0.14, 0xf4f1e8, 2.1, 2.3, t / 2 + 0.08, x, y, z, dreh);
+    K.form(dachForm(), 0x5b4a44, x, y + h, z, dreh, 0, 0, b + 1, t * 0.5, t + 1.2);
+  }
+  function silo(K, x, y, z) {
+    K.form(walzenForm, 0xc9ccd2, x, y + 6, z, 0, 0, 0, 2.6, 12, 2.6);
+    K.form(kegelForm, 0x8f939a, x, y + 12.9, z, 0, 0, 0, 2.8, 1.8, 2.8);
+  }
+  var walzenForm = new THREE.CylinderGeometry(1, 1, 1, 12), kegelForm = new THREE.ConeGeometry(1, 1, 12), kugelForm = new THREE.IcosahedronGeometry(1, 1);
+
+  // ---------- Bänder: Straßen, Wege, Wasser ----------
+  // y(q, seite) gibt die Höhe des Bandes an einem Punkt
+  function band(L, breit, material, yFn, opt) {
+    opt = opt || {};
+    var pos = [], idx = [], uv = [], p = L.p, s = 0;
+    for (var i = 0; i < p.length; i++) {
+      var a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+      var nx = dz / l, nz = -dx / l, h = breit / 2, y = yFn(p[i], i);
+      if (i) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+      var ver = opt.versatz || 0;
+      pos.push(p[i][0] + nx * (h + ver), y, p[i][1] + nz * (h + ver), p[i][0] - nx * (h - ver), y, p[i][1] - nz * (h - ver));
+      uv.push(0, s / (opt.uvLaenge || 6), 1, s / (opt.uvLaenge || 6));
+      if (i) { var k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }        // so herum zeigt die Fläche nach oben
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m = new THREE.Mesh(g, material); m.receiveShadow = true; m.castShadow = false; m.userData.band = true;
+    return m;
+  }
+  // Höhe einer Straße an einem Punkt: über dem Boden (auch an den Rändern) oder auf der Brücke
+  function strassenHoehe(L, q, i, extra) {
+    var a = L.p[Math.max(0, i - 1)], b = L.p[Math.min(L.p.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    var nx = dz / l * L.breit / 2, nz = -dx / l * L.breit / 2;
+    var y = Math.max(hoeheOhne(q[0], q[1]), hoeheOhne(q[0] + nx, q[1] + nz), hoeheOhne(q[0] - nx, q[1] - nz));
+    var br = aufBruecke(q[0], q[1]);
+    if (br) y = Math.max(y, br.y - 0.06);
+    return y + extra;
+  }
+  // Striche auf der Straße (Mittelstriche) als eine Form
+  function striche(L, material, gr) {
+    var liste = [], s = 0, naechst = 4;
+    for (var i = 1; i < L.p.length - 1; i++) {
+      s += Math.hypot(L.p[i][0] - L.p[i - 1][0], L.p[i][1] - L.p[i - 1][1]);
+      if (s < naechst) continue;
+      naechst = s + 12;
+      var q = L.p[i], drin = false;
+      // an Kreuzungen keine Striche
+      for (var k = 0; k < strassen.length && !drin; k++) { var S = strassen[k]; if (S !== L && S.art === 'strasse' && S.abstand(q[0], q[1], 9) < S.breit / 2 + 3) drin = true; }
+      if (drin || (Q && innen(Q, q[0], q[1]))) continue;
+      liste.push(i);
+    }
+    var im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.15, 4.2), material, liste.length), d = new THREE.Object3D();
+    liste.forEach(function (i, n) {
+      var a = L.p[i - 1], b = L.p[i + 1], kurs = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      d.position.set(L.p[i][0], strassenHoehe(L, L.p[i], i, 0.13), L.p[i][1]); d.rotation.set(-Math.PI / 2, 0, kurs); d.updateMatrix(); im.setMatrixAt(n, d.matrix);
+    });
+    im.castShadow = false; im.receiveShadow = false;
+    return im;
+  }
+
+  // ---------- Bäume (einfach und billig, für die weite Landschaft) ----------
+  // Jeder Baum ist EINE Form (Stamm und Krone zusammen, Farben an den Ecken). So braucht ein Waldstück nur zwei Zeichenaufrufe.
+  var baumFormen = null;
+  function baumFormenBauen() {
+    if (baumFormen) return baumFormen;
+    function stueck(geo, farbe, x, y, z, sx, sy, sz) {
+      var g2 = geo.index ? geo.toNonIndexed() : geo; g2.scale(sx || 1, sy || 1, sz || 1); g2.translate(x, y, z);
+      var n = g2.attributes.position.count, col = new Float32Array(n * 3), c = new THREE.Color(farbe);
+      for (var i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      return { p: g2.attributes.position.array, c: col };
+    }
+    function zusammen(teile) {
+      var len = 0; teile.forEach(function (t) { len += t.p.length; });
+      var P = new Float32Array(len), C = new Float32Array(len), o = 0;
+      teile.forEach(function (t) { P.set(t.p, o); C.set(t.c, o); o += t.p.length; });
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeVertexNormals();
+      return g;
+    }
+    baumFormen = {
+      laub: zusammen([stueck(new THREE.CylinderGeometry(0.22, 0.34, 2.6, 5, 1, true), 0x6b4a2a, 0, 1.2, 0),
+        stueck(new THREE.IcosahedronGeometry(1.9, 0), 0x4a9c40, 0, 3.7, 0, 1.1, 1.05, 1.1),
+        stueck(new THREE.IcosahedronGeometry(1.3, 0), 0x5aa648, 0.9, 4.5, -0.5)]),
+      tanne: zusammen([stueck(new THREE.CylinderGeometry(0.15, 0.24, 1.6, 5, 1, true), 0x6b4a2a, 0, 0.8, 0),
+        stueck(new THREE.ConeGeometry(1.8, 3.6, 7), 0x2f6b3a, 0, 3.1, 0),
+        stueck(new THREE.ConeGeometry(1.25, 3.0, 7), 0x37763f, 0, 5.0, 0)]),
+      mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })
+    };
+    return baumFormen;
+  }
+  // liste: [x, y, z, groesse, tanne?]
+  function baeume(liste) {
+    var g = new THREE.Group(), d = new THREE.Object3D(), c = new THREE.Color(), BF = baumFormenBauen();
+    [[liste.filter(function (b) { return !b[4]; }), BF.laub], [liste.filter(function (b) { return b[4]; }), BF.tanne]].forEach(function (e) {
+      if (!e[0].length) return;
+      var im = new THREE.InstancedMesh(e[1], BF.mat, e[0].length);
+      e[0].forEach(function (b, i) {
+        d.position.set(b[0], b[1], b[2]); d.rotation.set(0, b[0] * 1.7 + b[2], 0);
+        d.scale.set(b[3] * (0.95 + hash(b[0], 1) * 0.2), b[3] * (0.9 + hash(b[2], 2) * 0.3), b[3] * (0.95 + hash(b[0], 5) * 0.2));
+        d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+        var t = 0.82 + hash(b[0], b[2]) * 0.36; im.setColorAt(i, c.setRGB(t * (0.95 + hash(b[2], 7) * 0.1), t, t * (0.9 + hash(b[0], 8) * 0.15)));
+      });
+      im.castShadow = false; im.receiveShadow = false;
+      im.computeBoundingSphere(); im.frustumCulled = true;
+      g.add(im);
+    });
+    return g;
+  }
+
+  // ---------- Bauen ----------
+  // o.dy, o.dz: Verschiebung (der Hof liegt tiefer und weiter südlich)
+  // o.ohne: Rechtecke, in denen kein Boden gebaut wird (dort baut die Welt selbst)
+  // o.sperre(x, z, r), o.baum(x, z, r): Hindernisse melden (nur im Ausritt)
+  // o.hof: true = es baut der Hof (dann ohne Windmühle, die hat der Hof selbst)
+  function baue(szene, o) {
+    o = o || {};
+    vorbereiten();
+    zf = 4242;
+    var G = new THREE.Group(); G.position.set(0, o.dy || 0, o.dz || 0); G.name = 'land'; szene.add(G);
+    var ohne = o.ohne || [], i, k, c = new THREE.Color();
+    function weg(x, z) { for (var j = 0; j < ohne.length; j++) if (innen(ohne[j], x, z)) return true; return false; }
+    var sperre = o.sperre || function () {}, baumMelden = o.baum || function () {};
+
+    // ----- der Boden: in 4 × 4 Stücken (damit nur gemalt wird, was man sieht) -----
+    var nx = Math.round((B.x1 - B.x0) / ZELLE), nz = Math.round((B.z1 - B.z0) / ZELLE);
+    var H = new Float32Array((nx + 1) * (nz + 1)), F = new Float32Array((nx + 1) * (nz + 1) * 3);
+    for (k = 0; k <= nz; k++) for (i = 0; i <= nx; i++) {
+      var x = B.x0 + i * ZELLE, z = B.z0 + k * ZELLE, h = hoeheOhne(x, z), j = k * (nx + 1) + i;
+      H[j] = h; farbe(x, z, h, c); F[j * 3] = c.r; F[j * 3 + 1] = c.g; F[j * 3 + 2] = c.b;
+    }
+    var bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    // Jedes Stück gibt es fein (10 m) und grob (20 m): in der Nähe wird das feine gemalt, weiter weg das grobe.
+    // Eine Schürze am Rand jedes Stücks (geht 4 m nach unten) verdeckt kleine Spalten zwischen fein und grob.
+    var ST = 8, si, sk; G.userData.boden = []; G.userData.stuecke = []; G.userData.dz = o.dz || 0;
+    function stueckBauen(i0, i1, k0, k1, schritt) {
+      var spalten = [], zeilen = [], pos = [], col = [], q, r;
+      for (q = i0; q < i1; q += schritt) spalten.push(q); spalten.push(i1);
+      for (q = k0; q < k1; q += schritt) zeilen.push(q); zeilen.push(k1);
+      function ecke(ii, kk, y0) { var j = kk * (nx + 1) + ii; pos.push(B.x0 + ii * ZELLE, y0 === undefined ? H[j] : H[j] - y0, B.z0 + kk * ZELLE); col.push(F[j * 3], F[j * 3 + 1], F[j * 3 + 2]); }
+      var da = {};
+      for (r = 0; r < zeilen.length - 1; r++) for (q = 0; q < spalten.length - 1; q++) {
+        var ia = spalten[q], ib = spalten[q + 1], ka = zeilen[r], kb = zeilen[r + 1];
+        if (weg(B.x0 + (ia + ib) / 2 * ZELLE, B.z0 + (ka + kb) / 2 * ZELLE)) continue;
+        da[q + ',' + r] = true;
+        ecke(ia, ka); ecke(ia, kb); ecke(ib, ka); ecke(ib, ka); ecke(ia, kb); ecke(ib, kb);
+      }
+      if (!pos.length) return null;
+      // Schürze rundherum (nur dort, wo innen Boden ist)
+      function schuerze(i1a, k1a, i2a, k2a) { ecke(i1a, k1a); ecke(i2a, k2a); ecke(i1a, k1a, 4); ecke(i1a, k1a, 4); ecke(i2a, k2a); ecke(i2a, k2a, 4); ecke(i2a, k2a); ecke(i1a, k1a); ecke(i1a, k1a, 4); ecke(i2a, k2a); ecke(i1a, k1a, 4); ecke(i2a, k2a, 4); }
+      for (q = 0; q < spalten.length - 1; q++) { if (da[q + ',0']) schuerze(spalten[q], k0, spalten[q + 1], k0); if (da[q + ',' + (zeilen.length - 2)]) schuerze(spalten[q], k1, spalten[q + 1], k1); }
+      for (r = 0; r < zeilen.length - 1; r++) { if (da['0,' + r]) schuerze(i0, zeilen[r], i0, zeilen[r + 1]); if (da[(spalten.length - 2) + ',' + r]) schuerze(i1, zeilen[r], i1, zeilen[r + 1]); }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      var m = new THREE.Mesh(geo, bodenMat); m.receiveShadow = true; G.add(m);
+      return m;
+    }
+    for (sk = 0; sk < ST; sk++) for (si = 0; si < ST; si++) {
+      var i0 = Math.floor(si * nx / ST), i1 = Math.floor((si + 1) * nx / ST), k0 = Math.floor(sk * nz / ST), k1 = Math.floor((sk + 1) * nz / ST);
+      var R = { x0: B.x0 + i0 * ZELLE, x1: B.x0 + i1 * ZELLE, z0: B.z0 + k0 * ZELLE, z1: B.z0 + k1 * ZELLE };
+      var anGrenze = ohne.some(function (W) { return W.x0 < R.x1 + 1 && W.x1 > R.x0 - 1 && W.z0 < R.z1 + 1 && W.z1 > R.z0 - 1; });
+      var fein = stueckBauen(i0, i1, k0, k1, 1);
+      if (!fein) continue;
+      G.userData.boden.push({ R: R, fein: fein, grob: anGrenze ? null : stueckBauen(i0, i1, k0, k1, 2) });
+    }
+    // ganz weit draußen: Wiese bis zum Horizont
+    [[0, -1, 9000, 3000], [0, 1, 9000, 3000], [-1, 0, 3000, B.z1 - B.z0], [1, 0, 3000, B.z1 - B.z0]].forEach(function (e) {
+      var w = (B.x1 - B.x0) / 2, t = (B.z1 - B.z0) / 2, mx = (B.x0 + B.x1) / 2, mz = (B.z0 + B.z1) / 2;
+      var fp = BAU.netz(new THREE.PlaneGeometry(e[2], e[3]), 0x74bd55, G, mx + e[0] * (w + e[2] / 2), 0.45, mz + e[1] * (t + e[3] / 2));
+      fp.rotation.x = -Math.PI / 2; fp.castShadow = false;
+    });
+
+    // ----- Wasser -----
+    var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, transparent: true, opacity: 0.82, roughness: 0.12 });
+    wasser.forEach(function (W) {
+      if (W.name === 'Wiesenbach') { var Lw = { p: W.p.filter(function (q) { return q[0] < -300; }) }; if (Lw.p.length > 1) G.add(band(Lw, W.breit, wm, function () { return -0.35; })); return; }
+      G.add(band(W, W.breit + 0.6, wm, function (q, i) { return W.stand[i]; }));
+    });
+    var see = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wm); see.rotation.x = -Math.PI / 2; see.scale.set(SEE.rx * 1.08, SEE.rz * 1.08, 1); see.position.set(SEE.x, SEE.stand, SEE.z); G.add(see);
+    // Schilf am Ufer, ein Steg und ein Ruderboot am See
+    var K = Kleber();
+    for (i = 0; i < 70; i++) {
+      var w2 = zuf() * 6.283, rr = 1.02 + zuf() * 0.08, sx = SEE.x + Math.cos(w2) * SEE.rx * rr, sz = SEE.z + Math.sin(w2) * SEE.rz * rr;
+      for (k = 0; k < 4; k++) K.form(kastenForm, 0x7fa04a, sx + (zuf() - 0.5) * 2, SEE.stand + 0.6, sz + (zuf() - 0.5) * 2, zuf() * 3, (zuf() - 0.5) * 0.3, 0, 0.08, 1.4, 0.08);
+    }
+    var stegX = SEE.x - SEE.rx * 0.95, stegZ = SEE.z + 6;
+    K.kasten(10, 0.2, 2.2, 0x9a6b3f, 4, SEE.stand + 0.55, 0, stegX, 0, stegZ, 0);
+    for (i = 0; i < 4; i++) [-1, 1].forEach(function (s) { K.kasten(0.2, 1.4, 0.2, 0x6b4a2a, 0.5 + i * 3, SEE.stand, s, stegX, 0, stegZ, 0); });
+    K.kasten(3.6, 0.5, 1.4, 0xc0392b, 11, SEE.stand + 0.15, 3, stegX, 0, stegZ, 0.4);
+
+    // ----- Straßen und Wege -----
+    var asphalt = new THREE.MeshStandardMaterial({ color: 0x74777e, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var dorfweg = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var bankett = new THREE.MeshStandardMaterial({ color: 0xbfae86, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    var feldweg = new THREE.MeshStandardMaterial({ color: 0xcbb489, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    var weiss = new THREE.MeshBasicMaterial({ color: 0xf2f2f2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    strassen.forEach(function (S) {
+      var teil = { p: S.p.filter(function (q) { return !innen(Q, q[0], q[1]); }) };
+      if (teil.p.length < 2) return;
+      // Straßen, die aus dem Ausrittquadrat kommen, nicht zerstückeln: Punkte im Quadrat fallen weg, der Rest bleibt eine Linie
+      teil.breit = S.breit;
+      if (S.art === 'weg') { G.add(band(teil, S.breit, feldweg, function (q, j) { return strassenHoehe(teil, q, j, 0.07); })); return; }
+      G.add(band(teil, S.breit + 2.2, bankett, function (q, j) { return strassenHoehe(teil, q, j, 0.05); }));
+      G.add(band(teil, S.breit, S.art === 'dorf' ? dorfweg : asphalt, function (q, j) { return strassenHoehe(teil, q, j, 0.1); }));
+      if (S.art === 'strasse') {
+        G.add(band(teil, 0.16, weiss, function (q, j) { return strassenHoehe(teil, q, j, 0.12); }, { versatz: S.breit / 2 - 0.4 }));
+        G.add(band(teil, 0.16, weiss, function (q, j) { return strassenHoehe(teil, q, j, 0.12); }, { versatz: -(S.breit / 2 - 0.4) }));
+        G.add(striche(S, weiss));
+        // Leitpfosten am Rand
+        for (i = 6; i < S.p.length - 6; i += 10) {
+          var q = S.p[i]; if (innen(Q, q[0], q[1]) || imDorf(q[0], q[1], 10)) continue;
+          var a2 = S.p[i - 1], b3 = S.p[i + 1], ll = Math.hypot(b3[0] - a2[0], b3[1] - a2[1]) || 1, nnx = (b3[1] - a2[1]) / ll, nnz = -(b3[0] - a2[0]) / ll;
+          [-1, 1].forEach(function (s) { var px = q[0] + nnx * s * (S.breit / 2 + 1.3), pz = q[1] + nnz * s * (S.breit / 2 + 1.3); if (Math.hypot(px - 20.7, pz + 206) < 6) return; K.form(kastenForm, 0xf4f1e8, px, hoeheOhne(px, pz) + 0.5, pz, 0, 0, 0, 0.12, 1.0, 0.12); K.form(kastenForm, 0x111111, px, hoeheOhne(px, pz) + 0.85, pz, 0, 0, 0, 0.13, 0.15, 0.13); });
+        }
+      }
+    });
+    // Brücken
+    bruecken.forEach(function (b) {
+      var kurs = Math.atan2(b.rx, b.rz), holz = b.art === 'holz';
+      K.form(kastenForm, holz ? 0x9a6b3f : 0x9a9488, b.x, b.y - 0.2, b.z, kurs, 0, 0, b.breit, 0.4, b.lang);
+      [-1, 1].forEach(function (s) {
+        var ox = Math.cos(kurs) * s * (b.breit / 2 - 0.1), oz = -Math.sin(kurs) * s * (b.breit / 2 - 0.1);
+        K.form(kastenForm, holz ? 0x7a4a2a : 0xb9b2a4, b.x + ox, b.y + (holz ? 0.95 : 0.55), b.z + oz, kurs, 0, 0, holz ? 0.14 : 0.45, holz ? 0.12 : 1.0, b.lang);
+        if (holz) for (var j = 0; j <= 4; j++) { var t = -b.lang / 2 + j * b.lang / 4; K.form(kastenForm, 0x7a4a2a, b.x + ox + b.rx * t, b.y + 0.45, b.z + oz + b.rz * t, kurs, 0, 0, 0.14, 0.95, 0.14); }
+      });
+      // Pfeiler im Wasser
+      if (!holz && b.lang > 20) K.form(kastenForm, 0x8a857a, b.x, b.y - 2, b.z, kurs, 0, 0, b.breit * 0.8, 3.4, 1.6);
+      sperre(b.x - Math.cos(kurs) * (b.breit / 2 + 0.6), b.z + Math.sin(kurs) * (b.breit / 2 + 0.6), 0.01);
+    });
+
+    // ----- Dörfer -----
+    // Dörfer und Bauernhöfe: jedes für sich (so wird ein Dorf hinter dem Horizont nicht gemalt)
+    DOERFER.forEach(function (D) { var KD = Kleber(); baueDorf(KD, D, sperre); var md = KD.netz(); G.add(md); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
+    // ----- Bauernhöfe -----
+    HOEFE.forEach(function (Hf) { var KH = Kleber(); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
+    // ----- Windmühle nördlich vom Hof (im Hof baut sie js/hoftag.js mit drehenden Flügeln) -----
+    if (!o.hof) {
+      var mu = new THREE.Group(), mh = hoeheOhne(-118, -270); mu.position.set(-118, mh, -270); G.add(mu);
+      BAU.walze(3.2, 5, 16, 0xf3ead8, mu, 0, 8, 0, 10); BAU.netz(new THREE.ConeGeometry(4, 4, 10), 0x8a3324, mu, 0, 18, 0);
+      MODELLE3D.setze('windmuehle', mu, { dreh: -Math.PI / 4, hoehe: 22, statt: mu.children.slice() });
+      sperre(-118, -270, 5.5);
+    }
+
+    // ----- Bäume: Wälder, Baumreihen an Straßen, einzelne Bäume auf Wiesen und an Feldrainen -----
+    var liste = [];
+    function setzeBaum(x, z, gr, tanne) {
+      if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
+      if (wasserAbstand(x, z, 4) < 3 || strassenAbstand(x, z, 4) < 2.5 || imDorf(x, z, -8) || amHof(x, z, 4) || aufBruecke(x, z)) return false;
+      liste.push([x, hoeheOhne(x, z) - 0.1, z, gr, tanne]);
+      baumMelden(x, z, 0.45 * gr);
+      return true;
+    }
+    var versuche = 0;
+    while (liste.length < 2600 && versuche++ < 40000) {
+      var bx = B.x0 + zuf() * (B.x1 - B.x0), bz = B.z0 + zuf() * (B.z1 - B.z0), dw = waldDichte(bx, bz);
+      if (dw < 0.05 || zuf() > dw) continue;
+      setzeBaum(bx, bz, 1.3 + zuf() * 0.9, zuf() < 0.45);
+    }
+    // Baumreihen (Alleen) an der Landstraße und an Feldwegen
+    strassen.forEach(function (S, n) {
+      if (S.art === 'dorf') return;
+      var abst = S.art === 'weg' ? 22 : 30, seite = S.breit / 2 + (S.art === 'weg' ? 2.2 : 3.6);
+      for (i = 3; i < S.p.length - 3; i += Math.round(abst / 5)) {
+        if (hash(n, Math.floor(i / 25)) < 0.45) continue;           // nur Stücke, nicht überall
+        var q = S.p[i], a3 = S.p[i - 1], b4 = S.p[i + 1], l3 = Math.hypot(b4[0] - a3[0], b4[1] - a3[1]) || 1;
+        var px = (b4[1] - a3[1]) / l3, pz = -(b4[0] - a3[0]) / l3;
+        [-1, 1].forEach(function (s) { if (zuf() < 0.85) setzeBaum(q[0] + px * s * seite, q[1] + pz * s * seite, 1.1 + zuf() * 0.5, false); });
+      }
+    });
+    // einzelne Bäume und Büsche auf den Feldrainen
+    for (i = 0; i < 4000 && liste.length < 3400; i++) {
+      var ex = B.x0 + zuf() * (B.x1 - B.x0), ez = B.z0 + zuf() * (B.z1 - B.z0), P = parzelle(ex, ez);
+      if (P.rand > 3 || waldDichte(ex, ez) > 0.05) continue;
+      setzeBaum(ex, ez, 0.8 + zuf() * 0.9, zuf() < 0.2);
+    }
+    // in Stücke von 300 m teilen: gezeichnet wird nur, was vor der Kamera und nicht zu weit weg ist (G.userData.stuecke)
+    var teile = {};
+    liste.forEach(function (b) { var key = Math.floor(b[0] / 300) + ',' + Math.floor(b[2] / 300); (teile[key] = teile[key] || []).push(b); });
+    for (k in teile) {
+      var tg = baeume(teile[k]);
+      var kx0 = Math.floor(teile[k][0][0] / 300) * 300, kz0 = Math.floor(teile[k][0][2] / 300) * 300;
+      G.add(tg); G.userData.stuecke.push({ g: tg, R: { x0: kx0, x1: kx0 + 300, z0: kz0, z1: kz0 + 300 } });
+    }
+
+    // ----- Heuballen und Vogelscheuchen auf manchen Feldern -----
+    var ballen = Kleber();
+    for (i = 0; i < 900; i++) {
+      var hx = B.x0 + zuf() * (B.x1 - B.x0), hz = B.z0 + zuf() * (B.z1 - B.z0), P2 = parzelle(hx, hz);
+      if (P2.leer || P2.rand < 8 || (P2.frucht[1] !== 'Wiese' && P2.frucht[1] !== 'Weizen' && P2.frucht[1] !== 'Gerste') || hash(P2.i, P2.k + 9) < 0.5) continue;
+      if (weg(hx, hz) || waldDichte(hx, hz) > 0.05 || imDorf(hx, hz, 10) || rechteckAbstand(Q, hx, hz) < 20 || rechteckAbstand(HOFR, hx, hz) < 30) continue;
+      var hy = hoeheOhne(hx, hz);
+      if (P2.frucht[1] === 'Wiese') ballen.form(walzenForm, 0xd9c060, hx, hy + 0.7, hz, zuf() * 3, 0, Math.PI / 2, 0.75, 1.5, 0.75);
+      else ballen.form(kastenForm, 0xe2c86a, hx, hy + 0.45, hz, zuf() * 3, 0, 0, 2.2, 0.9, 1.1);
+      sperre(hx, hz, 1.0);
+    }
+    G.add(ballen.netz());
+    G.add(K.netz());
+    // alle Bänder mit demselben Material zu einer Form zusammenkleben: viel weniger Zeichenaufrufe
+    var nachMat = new Map();
+    G.children.slice().forEach(function (m) { if (m.userData.band) { if (!nachMat.has(m.material)) nachMat.set(m.material, []); nachMat.get(m.material).push(m); G.remove(m); } });
+    nachMat.forEach(function (liste, mat) {
+      var P = [], N = [], U = [], I = [], off = 0;
+      liste.forEach(function (m) {
+        var g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ix = g.index.array;
+        for (var j = 0; j < pa.count; j++) { P.push(pa.getX(j), pa.getY(j), pa.getZ(j)); N.push(na.getX(j), na.getY(j), na.getZ(j)); U.push(ua.getX(j), ua.getY(j)); }
+        for (j = 0; j < ix.length; j++) I.push(ix[j] + off);
+        off += pa.count; g.dispose();
+      });
+      var gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      gg.setIndex(I);
+      var mm = new THREE.Mesh(gg, mat); mm.receiveShadow = true; mm.castShadow = false; G.add(mm);
+    });
+    // Ortsschilder
+    DOERFER.forEach(function (D) {
+      strassen.forEach(function (S) {
+        if (S.art !== 'strasse') return;
+        for (i = 1; i < S.p.length; i++) {
+          var d0 = Math.hypot(S.p[i - 1][0] - D.x, S.p[i - 1][1] - D.z), d1 = Math.hypot(S.p[i][0] - D.x, S.p[i][1] - D.z), grenze = D.r + 12;
+          if ((d0 - grenze) * (d1 - grenze) > 0) continue;
+          var q = S.p[i], a4 = S.p[i - 1], l4 = Math.hypot(q[0] - a4[0], q[1] - a4[1]) || 1, px = (q[1] - a4[1]) / l4, pz = -(q[0] - a4[0]) / l4;
+          var schild = new THREE.Group(), sx2 = q[0] + px * (S.breit / 2 + 1.6), sz2 = q[1] + pz * (S.breit / 2 + 1.6);
+          schild.position.set(sx2, hoeheOhne(sx2, sz2), sz2); schild.rotation.y = Math.atan2(q[0] - a4[0], q[1] - a4[1]) + (d1 < d0 ? Math.PI : 0); G.add(schild);
+          var t2 = BAU.tafel(D.name, 0.6, { grund: '#f5c518', farbe: '#111111', schrift: 70 }); t2.position.y = 2.1; schild.add(t2);
+          BAU.walze(0.05, 0.05, 2.1, 0x8a8a8a, schild, 0, 1.05, -0.03, 6);
+          sperre(sx2, sz2, 0.3);
+        }
+      });
+    });
+    return G;
+  }
+
+  // ---------- was gemalt wird: jedes Bild einmal aufrufen (x, z = Kamera in der Welt) ----------
+  // weit: so weit reicht der Blick (der Nebel), fein: bis hierhin feiner Boden
+  function sicht(G, x, z, weit, fein) {
+    z -= G.userData.dz; weit = weit || 720; fein = fein || 260;
+    G.userData.boden.forEach(function (S) {
+      var d = rechteckAbstand(S.R, x, z), nah = d < fein || !S.grob;
+      S.fein.visible = nah && d < weit; if (S.grob) S.grob.visible = !nah && d < weit;
+    });
+    G.userData.stuecke.forEach(function (S) { S.g.visible = rechteckAbstand(S.R, x, z) < weit; });
+  }
+
+  // ---------- ein Dorf ----------
+  function baueDorf(K, D, sperre) {
+    var genutzt = [];
+    function frei(x, z, r) { for (var i = 0; i < genutzt.length; i++) if (Math.hypot(x - genutzt[i][0], z - genutzt[i][1]) < r + genutzt[i][2]) return false; return true; }
+    // Dorfplatz: Pflaster, Brunnen, Maibaum, Linde, Bänke
+    var py = hoeheOhne(D.platz[0], D.platz[1]);
+    K.form(walzenForm, 0xb9b2a4, D.platz[0], py + 0.06, D.platz[1], 0, 0, 0, 11, 0.12, 11);
+    K.form(walzenForm, 0x9a9488, D.platz[0] + 5, py + 0.45, D.platz[1] + 3, 0, 0, 0, 1.6, 0.9, 1.6);
+    K.form(walzenForm, 0x3f97d6, D.platz[0] + 5, py + 0.85, D.platz[1] + 3, 0, 0, 0, 1.35, 0.1, 1.35);
+    K.form(walzenForm, 0x9a9488, D.platz[0] + 5, py + 1.4, D.platz[1] + 3, 0, 0, 0, 0.18, 1.6, 0.18);
+    K.form(walzenForm, 0xf4f1e8, D.platz[0] - 4, py + 9, D.platz[1] - 2, 0, 0, 0, 0.2, 18, 0.2);
+    K.form(new THREE.TorusGeometry(1.4, 0.25, 6, 14), 0x2f7d3a, D.platz[0] - 4, py + 15.5, D.platz[1] - 2, 0, Math.PI / 2, 0);
+    [0xe8413c, 0x2a6fd6, 0xf5c518, 0xffffff].forEach(function (f, n) { var w = n * 1.57; K.form(kastenForm, f, D.platz[0] - 4 + Math.cos(w) * 1.0, py + 13.5, D.platz[1] - 2 + Math.sin(w) * 1.0, w, 0, 0.25, 0.08, 4, 0.25); });
+    K.form(walzenForm, 0x6b4a2a, D.platz[0] + 1, py + 1.6, D.platz[1] - 7, 0, 0, 0, 0.5, 3.2, 0.5);
+    K.form(kugelForm, 0x4a9c40, D.platz[0] + 1, py + 5.6, D.platz[1] - 7, 0, 0, 0, 3.6, 3.2, 3.6);
+    [[3, 6, 0], [-3, 6, 0], [7, -3, 1.57]].forEach(function (bk) { K.kasten(1.8, 0.1, 0.45, 0x9a6b3f, 0, 0.45, 0, D.platz[0] + bk[0], py, D.platz[1] + bk[1], bk[2]); K.kasten(1.8, 0.45, 0.08, 0x9a6b3f, 0, 0.75, -0.2, D.platz[0] + bk[0], py, D.platz[1] + bk[1], bk[2]); });
+    sperre(D.platz[0] + 5, D.platz[1] + 3, 1.8); sperre(D.platz[0] - 4, D.platz[1] - 2, 0.4); sperre(D.platz[0] + 1, D.platz[1] - 7, 0.7);
+    genutzt.push([D.platz[0], D.platz[1], 12]);
+    // Kirche
+    if (D.kirche) {
+      var kx = D.kirche[0], kz = D.kirche[1], kd = D.kirche[2], ky = hoeheOhne(kx, kz), weiss = 0xf3ead8;
+      K.kasten(10, 8, 20, weiss, 0, 4, 0, kx, ky, kz, kd);
+      K.form(dachForm(), 0x8a3324, kx, ky + 8, kz, kd + Math.PI / 2, 0, 0, 21, 5, 11);
+      for (var f = -3; f <= 3; f += 2) [-1, 1].forEach(function (s) { K.kasten(0.12, 3.2, 1.1, 0x2f4a66, s * 5.03, 4.6, f * 2.4, kx, ky, kz, kd); });
+      K.kasten(6, 22, 6, weiss, 0, 11, -12.8, kx, ky, kz, kd);
+      K.kasten(2.4, 2.4, 0.1, 0xffffff, 0, 17, -9.75, kx, ky, kz, kd); K.kasten(1.9, 1.9, 0.12, 0x1f2a44, 0, 17, -9.74, kx, ky, kz, kd);
+      K.kasten(1.6, 3.2, 0.14, 0x6b3f22, 0, 1.6, -9.75, kx, ky, kz, kd);
+      var cs = Math.cos(kd), sn = Math.sin(kd), tx = kx + (-12.8) * sn, tz = kz + (-12.8) * cs;
+      K.form(new THREE.ConeGeometry(4.6, 10, 4), 0x5b6f8f, tx, ky + 27, tz, kd + Math.PI / 4);
+      K.form(kastenForm, 0xd4af37, tx, ky + 33, tz, kd, 0, 0, 0.15, 1.6, 0.15); K.form(kastenForm, 0xd4af37, tx, ky + 33.3, tz, kd, 0, 0, 0.9, 0.15, 0.15);
+      sperre(kx, kz, 6); sperre(kx + 8 * sn, kz + 8 * cs, 6); sperre(kx - 8 * sn, kz - 8 * cs, 6); sperre(tx, tz, 4.5);
+      genutzt.push([kx, kz, 12], [tx, tz, 6]);
+    }
+    // Häuser an beiden Seiten der Dorfstraßen
+    D.strassen.forEach(function (name) {
+      strassen.forEach(function (S) {
+        if (S.name !== name) return;
+        var s = 0, naechst = 0;
+        for (var i = 1; i < S.p.length - 1; i++) {
+          s += Math.hypot(S.p[i][0] - S.p[i - 1][0], S.p[i][1] - S.p[i - 1][1]);
+          if (s < naechst) continue;
+          var q = S.p[i];
+          if (Math.hypot(q[0] - D.x, q[1] - D.z) > D.r) continue;
+          naechst = s + 15 + zuf() * 5;
+          var a = S.p[i - 1], b = S.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l;
+          [-1, 1].forEach(function (seite) {
+            if (zuf() < 0.12) return;
+            var abst = S.breit / 2 + 9.5 + zuf() * 2, hx = q[0] + rz * seite * abst, hz = q[1] - rx * seite * abst;
+            if (!frei(hx, hz, 7.5) || wasserAbstand(hx, hz, 12) < 9 || strassenAbstandAusser(hx, hz, S, 9) < 6) return;
+            var dreh = Math.atan2(-rz * seite, rx * seite) + Math.PI / 2;      // die Haustür schaut zur Straße
+            dreh = Math.atan2(q[0] - hx, q[1] - hz);
+            var hy = hoeheOhne(hx, hz) - 0.15, M = haus(K, hx, hy, hz, dreh);
+            genutzt.push([hx, hz, 7.5]);
+            var rr = Math.max(M.b, M.t) / 2;
+            sperre(hx, hz, rr * 0.75); sperre(hx + Math.cos(dreh) * M.b * 0.32, hz - Math.sin(dreh) * M.b * 0.32, rr * 0.6); sperre(hx - Math.cos(dreh) * M.b * 0.32, hz + Math.sin(dreh) * M.b * 0.32, rr * 0.6);
+            // Vorgarten mit Zaun oder Hecke
+            var vor = M.t / 2 + 2.6, zaunF = zuf() < 0.5 ? 0xf4f1e8 : 0x8a5a33, hecke = zuf() < 0.4;
+            [-1, 1].forEach(function (s2) {
+              var lx = s2 * (M.b / 4 + 1.2);
+              if (hecke) K.kasten(M.b / 2 - 1.6, 0.9, 0.7, 0x3f7f35, lx, 0.45, vor, hx, hy + 0.15, hz, dreh);
+              else { K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.75, vor, hx, hy + 0.15, hz, dreh); K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.35, vor, hx, hy + 0.15, hz, dreh); for (var p2 = 0; p2 < 5; p2++) K.kasten(0.1, 0.95, 0.06, zaunF, lx - (M.b / 4 - 0.8) + p2 * (M.b / 2 - 1.6) / 4, 0.47, vor, hx, hy + 0.15, hz, dreh); }
+            });
+            // Blumen im Vorgarten, manchmal ein Apfelbaum hinter dem Haus
+            for (var bl = 0; bl < 6; bl++) K.kasten(0.35, 0.3, 0.35, [0xe8413c, 0xf5c518, 0xe84393, 0xffffff, 0x9b59b6][bl % 5], -M.b / 2 + 0.6 + zuf() * (M.b - 1.2), 0.15, M.t / 2 + 0.6 + zuf() * 1.4, hx, hy + 0.15, hz, dreh);
+            if (zuf() < 0.5) { var ax = hx - Math.sin(dreh) * (M.t / 2 + 4), az = hz - Math.cos(dreh) * (M.t / 2 + 4); K.form(walzenForm, 0x6b4a2a, ax, hy + 1.1, az, 0, 0, 0, 0.22, 2.2, 0.22); K.form(kugelForm, 0x5aa648, ax, hy + 3.0, az, 0, 0, 0, 1.8, 1.5, 1.8); for (var ap = 0; ap < 5; ap++) K.form(kugelForm, 0xd6302a, ax + (zuf() - 0.5) * 2.6, hy + 2.6 + zuf() * 1.2, az + (zuf() - 0.5) * 2.6, 0, 0, 0, 0.14, 0.14, 0.14); sperre(ax, az, 0.4); }
+          });
+        }
+        // Laternen an der Straße
+        for (i = 4; i < S.p.length - 4; i += 6) {
+          var q2 = S.p[i]; if (Math.hypot(q2[0] - D.x, q2[1] - D.z) > D.r) continue;
+          var a2 = S.p[i - 1], b2 = S.p[i + 1], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) || 1, s3 = (i / 6) % 2 ? 1 : -1;
+          var lx2 = q2[0] + (b2[1] - a2[1]) / l2 * s3 * (S.breit / 2 + 1.2), lz2 = q2[1] - (b2[0] - a2[0]) / l2 * s3 * (S.breit / 2 + 1.2), ly2 = hoeheOhne(lx2, lz2);
+          K.form(walzenForm, 0x2a2a2a, lx2, ly2 + 2.2, lz2, 0, 0, 0, 0.07, 4.4, 0.07); K.form(kastenForm, 0x2a2a2a, lx2, ly2 + 4.55, lz2, 0, 0, 0, 0.45, 0.3, 0.45); K.form(kastenForm, 0xfff2b0, lx2, ly2 + 4.3, lz2, 0, 0, 0, 0.36, 0.22, 0.36);
+          sperre(lx2, lz2, 0.2);
+        }
+      });
+    });
+  }
+  function strassenAbstandAusser(x, z, ausser, bis) {
+    var m = bis;
+    for (var i = 0; i < strassen.length; i++) { var S = strassen[i]; if (S === ausser || S.art === 'weg') continue; var d = S.abstand(x, z, m + S.breit / 2) - S.breit / 2; if (d < m) m = d; }
+    return m;
+  }
+
+  // ---------- ein Bauernhof ----------
+  function baueBauernhof(K, Hf, sperre, G) {
+    var x = Hf.x, z = Hf.z, d = Hf.dreh, y = hoeheOhne(x, z) - 0.15, cs = Math.cos(d), sn = Math.sin(d);
+    function welt(lx, lz) { return [x + lx * cs + lz * sn, z - lx * sn + lz * cs]; }
+    var w = welt(-10, -8), M = haus(K, w[0], y, w[1], d, { b: 12, t: 9, stock: 2, fach: true });
+    sperre(w[0], w[1], 6.5); sperre(welt(-14, -8)[0], welt(-14, -8)[1], 4); sperre(welt(-6, -8)[0], welt(-6, -8)[1], 4);
+    var sch = welt(12, -6); scheune(K, sch[0], y, sch[1], d + Math.PI / 2, 16, 11);
+    [[12, -12], [12, -6], [12, 0]].forEach(function (p) { var q = welt(p[0], p[1]); sperre(q[0], q[1], 6); });
+    var st = welt(0, 12); K.kasten(22, 3.6, 8, 0xf4ecdc, 0, 1.8, 0, st[0], y, st[1], d);
+    for (var i = 0; i < 7; i++) K.kasten(1.0, 0.6, 0.1, 0x2f4a66, -9 + i * 3, 2.6, -4.03, st[0], y, st[1], d);
+    K.form(dachForm(), 0x8a3324, st[0], y + 3.6, st[1], d, 0, 0, 23, 2.6, 9);
+    [-8, -3, 3, 8].forEach(function (lx) { var q = welt(lx, 12); sperre(q[0], q[1], 4.5); });
+    [[22, 8], [26, 4]].forEach(function (p) { var q = welt(p[0], p[1]); silo(K, q[0], y, q[1]); sperre(q[0], q[1], 3); });
+    // Misthaufen, Heustapel, Holzstapel, Zaun der Weide
+    var mh = welt(-2, 4); K.form(kugelForm, 0x5a3d22, mh[0], y, mh[1], 0, 0, 0, 3.2, 1.6, 2.4); sperre(mh[0], mh[1], 2.4);
+    for (i = 0; i < 6; i++) { var hb = welt(-22 + (i % 3) * 2.6, 6 + Math.floor(i / 3) * 1.4); K.form(kastenForm, 0xe2c86a, hb[0], y + 0.6 + (i > 2 ? 1.0 : 0), hb[1], d, 0, 0, 2.4, 1.0, 1.2); }
+    sperre(welt(-19.4, 6.7)[0], welt(-19.4, 6.7)[1], 3);
+    var tr = welt(4, -2);
+    MODELLE3D.setze('traktor', G, { x: tr[0], y: y + 0.1, z: tr[1], dreh: d + 1.2, breite: 6.0 });
+    sperre(tr[0], tr[1], 2.6);
+    // Weide mit Holzzaun hinter dem Hof
+    var w0 = welt(-28, 22), w1 = welt(28, 22), w2 = welt(28, 60), w3 = welt(-28, 60);
+    [[w0, w1], [w1, w2], [w2, w3], [w3, w0]].forEach(function (e) {
+      var l = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]), n = Math.round(l / 3);
+      for (var k = 0; k <= n; k++) { var px = e[0][0] + (e[1][0] - e[0][0]) * k / n, pz = e[0][1] + (e[1][1] - e[0][1]) * k / n; K.form(kastenForm, 0x8a5a33, px, hoeheOhne(px, pz) + 0.6, pz, 0, 0, 0, 0.16, 1.2, 0.16); }
+      var mx = (e[0][0] + e[1][0]) / 2, mz = (e[0][1] + e[1][1]) / 2, kurs = Math.atan2(e[1][0] - e[0][0], e[1][1] - e[0][1]), my = hoeheOhne(mx, mz);
+      K.form(kastenForm, 0x9a6b3f, mx, my + 1.0, mz, kurs, 0, 0, 0.08, 0.12, l); K.form(kastenForm, 0x9a6b3f, mx, my + 0.55, mz, kurs, 0, 0, 0.08, 0.12, l);
+    });
+    // Kühe auf der Weide (einfache Formen)
+    for (i = 0; i < 6; i++) {
+      var kq = welt(-20 + zuf() * 40, 28 + zuf() * 26), ky = hoeheOhne(kq[0], kq[1]), kr = zuf() * 6.28, fell = zuf() < 0.5 ? 0xf4f1e8 : 0x6b4a2a;
+      K.form(kastenForm, fell, kq[0], ky + 1.1, kq[1], kr, 0, 0, 0.9, 0.8, 1.9);
+      K.form(kastenForm, 0x2a2a2a, kq[0] + Math.sin(kr) * 0.2, ky + 1.35, kq[1] + Math.cos(kr) * 0.2, kr, 0, 0, 0.92, 0.3, 0.7);
+      K.form(kastenForm, fell === 0xf4f1e8 ? 0x2a2a2a : 0xf4f1e8, kq[0] + Math.sin(kr) * 1.15, ky + 1.3, kq[1] + Math.cos(kr) * 1.15, kr, 0, 0, 0.45, 0.45, 0.6);
+      for (var b = 0; b < 4; b++) K.form(kastenForm, 0x3a2a1c, kq[0] + Math.sin(kr) * (b < 2 ? 0.7 : -0.7) + Math.cos(kr) * (b % 2 ? 0.3 : -0.3), ky + 0.35, kq[1] + Math.cos(kr) * (b < 2 ? 0.7 : -0.7) - Math.sin(kr) * (b % 2 ? 0.3 : -0.3), kr, 0, 0, 0.16, 0.7, 0.16);
+      sperre(kq[0], kq[1], 1.2);
+    }
+    // Hofschild an der Einfahrt
+    var e2 = welt(0, -22), tf = BAU.tafel('🐄 ' + Hf.name, 0.55, { grund: '#fffaf0', farbe: '#7a3b12', schrift: 56 });
+    var sg = new THREE.Group(); sg.position.set(e2[0], hoeheOhne(e2[0], e2[1]), e2[1]); sg.rotation.y = d; G.add(sg);
+    tf.position.y = 2.2; sg.add(tf); BAU.walze(0.06, 0.06, 2.2, 0x7a4a2a, sg, -1.2, 1.1, 0, 6); BAU.walze(0.06, 0.06, 2.2, 0x7a4a2a, sg, 1.2, 1.1, 0, 6);
+  }
+
+  // ---------- Karte ----------
+  // g = 2D-Malfläche, kx/kz rechnen Meter in Bildpunkte um, ma = Bildpunkte je Meter
+  function zeichneKarte(g, kx, kz, ma, ohneSchrift) {
+    vorbereiten();
+    function zug(p, farbe, breit) { g.strokeStyle = farbe; g.lineWidth = breit; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach(function (q, j) { if (j) g.lineTo(kx(q[0]), kz(q[1])); else g.moveTo(kx(q[0]), kz(q[1])); }); g.stroke(); }
+    g.fillStyle = '#5aa9e0'; g.beginPath(); g.ellipse(kx(SEE.x), kz(SEE.z), SEE.rx * ma, SEE.rz * ma, 0, 0, 6.2832); g.fill();
+    wasser.forEach(function (W) { zug(W.p, '#5aa9e0', Math.max(1.5, W.breit * ma)); });
+    strassen.forEach(function (S) { if (S.art === 'weg') { zug(S.p, '#8a6a3a', Math.max(2, 4 * ma + 1)); zug(S.p, '#f1dfae', Math.max(1.2, 4 * ma - 0.5)); } });
+    strassen.forEach(function (S) { if (S.art !== 'weg') zug(S.p, '#ffffff', Math.max(3, (S.breit + 4) * ma)); });
+    strassen.forEach(function (S) { if (S.art !== 'weg') zug(S.p, S.art === 'dorf' ? '#a9a9a9' : '#8d9098', Math.max(2, S.breit * ma)); });
+    DOERFER.forEach(function (D) { g.fillStyle = 'rgba(181,72,47,0.35)'; g.beginPath(); g.arc(kx(D.x), kz(D.z), D.r * ma * 0.8, 0, 6.2832); g.fill(); });
+    if (ohneSchrift) return;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    function schrift(text, x, y, gr) { g.font = 'bold ' + gr + 'px sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,250,240,0.92)'; g.strokeText(text, x, y); g.fillStyle = '#5a2c0c'; g.fillText(text, x, y); }
+    DOERFER.forEach(function (D) { schrift('🏘️ ' + D.name, kx(D.x), kz(D.z) - 4, 15); });
+    HOEFE.forEach(function (H) { schrift('🐄 ' + H.name, kx(H.x), kz(H.z), 12); });
+    g.font = 'italic bold 13px sans-serif'; g.fillStyle = '#1f5f99'; g.fillText(SEE.name, kx(SEE.x), kz(SEE.z));
+  }
+
+  return {
+    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
+    vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
+    farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,
+    bruecken: function () { vorbereiten(); return bruecken; },
+    strassen: function () { vorbereiten(); return strassen; },
+    wasser: function () { vorbereiten(); return wasser; },
+    imDorf: imDorf, strassenAbstand: function (x, z, bis) { vorbereiten(); return strassenAbstand(x, z, bis || 20); }
+  };
+})();

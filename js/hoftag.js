@@ -714,50 +714,18 @@ var HOFTAG = (function () {
     zaehle('katze', 1);
   }
 
-  // ---------- Die Landschaft rundherum (sieht man beim Rauszoomen) ----------
+  // ---------- Die Landschaft rundherum ----------
+  // Das große Land (js/land.js) mit Landstraße, Dörfern, Flüssen und Wäldern, und im Süden das Ausrittgelände
+  // (js/ausritt.js, nur von weitem). Was man hier sieht, ist dasselbe, durch das man beim Ausritt reitet.
+  var land = null;
   function baueUmland() {
-    var i, zf = 77;
-    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    // Landstraße im Norden, Zufahrt zum Hof
-    flaeche(-800, -36, 800, -31, 0x8d8f94, 0.02);
-    for (i = -40; i < 40; i++) flaeche(i * 20, -33.6, i * 20 + 8, -33.4, 0xffffff, 0.03);
-    flaeche(19, -31, 22.5, -9, 0xd9c9a3, 0.022);
-    // Felder
-    [[-230, -150, -70, -45, 0xf2d84a], [-60, -140, 55, -44, 0xb98f5a], [-240, 70, -100, 190, 0xe9cf7a], [90, 60, 230, 150, 0x9bd06a], [110, -20, 250, 45, 0xcfe08a],
-      [-420, -160, -260, -50, 0xa7d46a], [270, -170, 430, -60, 0xf2d84a], [-80, 190, 80, 300, 0xb98f5a], [-430, 40, -290, 170, 0xcfe08a], [260, 170, 420, 290, 0xe9cf7a]].forEach(function (f) { flaeche(f[0], f[1], f[2], f[3], f[4], 0.014); });
-    var ballen = [];
-    for (i = 0; i < 14; i++) { var hb = BAU.walze(1.3, 1.3, 1.6, 0xd9c060, szene, -225 + zuf() * 110, 1.3, 80 + zuf() * 100, 12); hb.rotation.z = Math.PI / 2; hb.rotation.y = zuf() * 3; ballen.push(hb); }
-    MODELLE3D.streue('heurund', szene, ballen.map(function (hb, k) { return [hb.position.x, 0, hb.position.z, 1, 0, k * 1.3]; }), 2.7, function () { ballen.forEach(function (hb) { hb.visible = false; }); });
-    // Fluss im Westen mit Brücke
-    var fluss = flaeche(-150, -800, -128, 800, 0x4aa3df, 0.018);
-    fluss.material = new THREE.MeshStandardMaterial({ color: 0x4aa3df, roughness: 0.2 });
-    BAU.kasten(26, 0.5, 7, 0x9a6b3f, szene, -139, 0.3, -33.5); BAU.kasten(26, 0.9, 0.3, 0x7a4a2a, szene, -139, 0.9, -36.8); BAU.kasten(26, 0.9, 0.3, 0x7a4a2a, szene, -139, 0.9, -30.2);
-    // Dorf im Nordosten
-    var hausFarben = [0xfff3d6, 0xf7d9c4, 0xe9e4da, 0xffe9a8, 0xdfeaf5], dachFarben = [0xa9432f, 0x8a3324, 0x5b6f8f, 0x6b4a2a];
-    for (i = 0; i < 12; i++) {
-      var hx = 80 + (i % 4) * 22 + zuf() * 8, hz = -112 + Math.floor(i / 4) * 24 + zuf() * 6, b = 9 + zuf() * 4, t = 7 + zuf() * 3, h = 5 + zuf() * 2.5;
-      var hg = new THREE.Group(); hg.position.set(hx, 0, hz); hg.rotation.y = (zuf() - 0.5) * 0.5; szene.add(hg);
-      BAU.kasten(b, h, t, hausFarben[i % 5], hg, 0, h / 2, 0);
-      var dc = BAU.netz(new THREE.ConeGeometry(0.72, 1, 4), dachFarben[i % 4], hg, 0, h + 1.9, 0); dc.rotation.y = Math.PI / 4; dc.scale.set(b * 1.08, 3.8, t * 1.08);
-      BAU.kasten(1.2, 2.2, 0.1, 0x6b4a2a, hg, 0, 1.1, t / 2 + 0.03);
-      MODELLE3D.setze('dorfhaus', hg, { dreh: (i % 3) * Math.PI / 2, hoehe: h + 4.5, statt: hg.children.slice() });
-    }
-    var vorKirche = szene.children.length;
-    BAU.kasten(10, 9, 18, 0xf3ead8, szene, 128, 4.5, -40.5 - 22); var kd = BAU.netz(new THREE.ConeGeometry(0.72, 1, 4), 0x8a3324, szene, 128, 11, -62.5); kd.rotation.y = Math.PI / 4; kd.scale.set(10.5, 4, 19);
-    BAU.kasten(6, 22, 6, 0xf3ead8, szene, 128, 11, -49); BAU.netz(new THREE.ConeGeometry(4.6, 10, 4), 0x5b6f8f, szene, 128, 27, -49).rotation.y = Math.PI / 4;
-    MODELLE3D.setze('kirche', szene, { x: 128, z: -58, dreh: -Math.PI / 2, hoehe: 31, statt: szene.children.slice(vorKirche) });
-    // Galopprennbahn im Südwesten und Geländestrecke im Südosten
-    var oval = BAU.netz(new THREE.RingGeometry(0.72, 1, 56), 0xe3cf9c, szene, -62, 0.02, 105); oval.rotation.x = -Math.PI / 2; oval.scale.set(62, 36, 1); oval.castShadow = false;
-    [0.7, 1.02].forEach(function (r) { var gl = BAU.netz(new THREE.TorusGeometry(1, 0.012, 4, 64), 0xffffff, szene, -62, 1.0, 105); gl.rotation.x = Math.PI / 2; gl.scale.set(62 * r, 36 * r, 30); });
-    for (i = 0; i < 3; i++) BAU.kasten(30, 1.2, 2.4, 0xb9b2a4, szene, -62, 0.6 + i * 1.2, 146 + i * 2.4);
-    BAU.kasten(32, 0.4, 9, 0xa9432f, szene, -62, 7.5, 148.5);
-    flaeche(-37, 47, -31, 70, 0xd9c9a3); flaeche(33, 47, 39, 80, 0xd9c9a3);
-    var teich = BAU.netz(new THREE.CircleGeometry(11, 24), new THREE.MeshStandardMaterial({ color: 0x3f97d6, roughness: 0.2 }), szene, 70, 0.02, 105); teich.rotation.x = -Math.PI / 2; teich.castShadow = false;
-    [[40, 70, 0.3], [52, 90, 1.2], [84, 78, 0.7], [96, 118, 0.1], [48, 122, 1.0]].forEach(function (p) { var st = BAU.walze(0.45, 0.45, 5, 0x7a4a2a, szene, p[0], 0.55, p[1], 8); st.rotation.z = Math.PI / 2; st.rotation.y = p[2]; });
-    // großer See mit Wald im Osten (dorthin führt der Ausritt)
-    var see = BAU.netz(new THREE.CircleGeometry(52, 36), new THREE.MeshStandardMaterial({ color: 0x3f97d6, roughness: 0.15 }), szene, 330, 0.02, 30); see.rotation.x = -Math.PI / 2; see.scale.y = 0.8; see.castShadow = false;
+    var i;
+    land = LAND.baue(szene, { dy: -0.5, dz: LAND.DZ, ohne: [LAND.Q, LAND.HOFR], hof: true });
+    WELTEN.ausritt.fernbild(szene, { dy: -0.5, dz: LAND.DZ, ohne: [LAND.HOFR] });
+    NATUR.berge(szene, 0, 170 + LAND.DZ, 1900, 4);
+    flaeche(19, -31, 22.5, -9, 0xd9c9a3, 0.022);                // die Zufahrt von der Landstraße
     // Windmühle
-    muehle = new THREE.Group(); muehle.position.set(-95, 0, -82); szene.add(muehle);
+    muehle = new THREE.Group(); muehle.position.set(-118, LAND.hoeheOhne(-118, -270) - 0.5, -270 + LAND.DZ); szene.add(muehle);
     BAU.walze(3.2, 5, 16, 0xf3ead8, muehle, 0, 8, 0, 10); BAU.netz(new THREE.ConeGeometry(4, 4, 10), 0x8a3324, muehle, 0, 18, 0);
     muehle.rad = new THREE.Group(); muehle.rad.position.set(0, 15, 4.2); muehle.add(muehle.rad);
     for (i = 0; i < 4; i++) { var fl = new THREE.Group(); fl.rotation.z = i * Math.PI / 2; muehle.rad.add(fl); BAU.kasten(0.4, 12, 0.2, 0x7a4a2a, fl, 0, 6.5, 0); BAU.kasten(2.6, 9, 0.1, 0xffffff, fl, 1.2, 7.6, 0); }
@@ -768,41 +736,9 @@ var HOFTAG = (function () {
     [0.5, 0, -0.5].forEach(function (y, k) { var r = Math.sqrt(1 - y * y) * 9.1; BAU.netz(new THREE.TorusGeometry(r, 0.5, 5, 24), k === 1 ? 0xffe36b : 0xffffff, ballon, 0, y * 10.3, 0).rotation.x = Math.PI / 2; });
     BAU.kasten(2.6, 2.2, 2.6, 0xb9843c, ballon, 0, -14, 0);
     for (i = 0; i < 4; i++) BAU.walze(0.05, 0.05, 6, 0x6b4a2a, ballon, i < 2 ? -1.2 : 1.2, -10.5, i % 2 ? -1.2 : 1.2, 4);
-    // Wälder: Bäume rund um den Hof, aber nicht auf Straße, Feldern, Dorf, Rennbahn und Wasser
-    var baeume = [];
-    function belegt(x, z) {
-      if (Math.abs(x) < 72 && z > -30 && z < 58) return true;                      // der Hof selbst
-      if (z > -40 && z < -27) return true;                                         // Straße
-      if (x > -122 && x < -17 && z > -28 && z < 9) return true;                    // die große Koppel im Westen (js/hof.js)
-      if (x > -154 && x < -124) return true;                                       // Fluss
-      if (x > 68 && x < 172 && z > -124 && z < -38) return true;                   // Dorf
-      if (Math.hypot((x + 62) / 70, (z - 105) / 46) < 1) return true;              // Rennbahn
-      if (Math.hypot(x - 70, z - 105) < 15 || Math.hypot((x - 330) / 58, (z - 30) / 48) < 1) return true;
-      if (Math.hypot(x + 95, z + 82) < 12) return true;
-      if (x > -37.5 && x < -30.5 && z < 72 || x > 32.5 && x < 39.5 && z < 82) return true;
-      return (x > -235 && x < -65 && z > -155 && z < -42) || (x > -64 && x < 58 && z > -143 && z < -42) || (x > -245 && x < -95 && z > 66 && z < 194) || (x > 86 && x < 234 && z > 56 && z < 154) ||
-        (x > 106 && x < 254 && z > -24 && z < 48) || (x > -424 && x < -256 && z > -164 && z < -46) || (x > 266 && x < 434 && z > -174 && z < -56) || (x > -84 && x < 84 && z > 186 && z < 304) ||
-        (x > -434 && x < -286 && z > 36 && z < 174) || (x > 256 && x < 424 && z > 166 && z < 294);
-    }
-    for (i = 0; i < 1500 && baeume.length < 520; i++) {
-      var w = zuf() * 6.283, r = 78 + zuf() * zuf() * 470, x = Math.sin(w) * r, z = Math.cos(w) * r;
-      if (i % 3 === 0) { x = 250 + zuf() * 170; z = -45 + zuf() * 190; }                   // dichter Wald am See
-      if (belegt(x, z)) continue;
-      baeume.push([x, 0, z, 1.2 + zuf() * 1.5, zuf() < 0.4 ? 1 : 0]);
-    }
-    szene.add(BAU.wald(baeume));
-    // Hügel und Berge am Horizont
-    var gr = [0x6fb552, 0x5fa648, 0x7cc35a, 0x559a44];
-    for (i = 0; i < 16; i++) {
-      var hw = i / 16 * 6.283 + zuf() * 0.3, hr = 560 + zuf() * 130, hg2 = 110 + zuf() * 90;
-      BAU.netz(new THREE.SphereGeometry(hg2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), gr[i % 4], szene, Math.sin(hw) * hr, -4, Math.cos(hw) * hr).scale.y = 0.28 + zuf() * 0.2;
-    }
-    for (i = 0; i < 9; i++) {
-      var bw = -2.2 + i * 0.5 + zuf() * 0.2, br = 760, bh = 150 + zuf() * 110;
-      BAU.netz(new THREE.ConeGeometry(120 + zuf() * 50, bh, 7), 0x7f93a8, szene, Math.sin(bw) * br, bh / 2 - 6, -Math.abs(Math.cos(bw)) * br);
-      BAU.netz(new THREE.ConeGeometry(34, bh * 0.26, 7), 0xffffff, szene, Math.sin(bw) * br, bh * 0.87 - 5, -Math.abs(Math.cos(bw)) * br);
-    }
   }
+  // jedes Bild: nur die Stücke des Landes in der Nähe malen
+  function landSicht(kamera, weit) { if (land && kamera) LAND.sicht(land, kamera.position.x, kamera.position.z, weit); }
 
   function baue(ctx) {
     C = ctx; szene = ctx.szene; S = ctx.S;
@@ -896,7 +832,7 @@ var HOFTAG = (function () {
   }
 
   return {
-    baue: baue, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
+    baue: baue, landSicht: landSicht, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
     zaehle: zaehle, nacht: nacht, zeigeAufgaben: zeigeAufgaben, zeigeZimmer: zeigeZimmer,
     schiebt: function () { return !!schiebt(); }, loslassen: function () { stelleKarreAb(); stelleGabelWeg(true); },
     pose: function () { return schaufelZeit > 0 ? 'schaufeln' : schiebt() ? 'schieben' : gabel && gabel.inHand ? 'gabel' : null; },
