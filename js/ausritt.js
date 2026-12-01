@@ -1063,8 +1063,9 @@ WELTEN.ausritt = (function () {
     // durchs Hoftor oder die Zufahrt hinein: dann ist man ohne Pause wieder auf dem Hof
     if ((modus === 'ritt' || modus === 'fuss') && opt.hof && !nacht && dauer > 2) {
       var wo = ichOrt(), HS = LAND.HOFSPERRE;
-      if (Math.abs(wo[0]) < 2.6 && wo[1] < HS.z1 - 1.5) { heimDurch('tor'); return; }
-      if (Math.abs(wo[0] - TORE_HOF.zufahrt[0]) < 1.6 && wo[1] > HS.z0 + 2.5) { heimDurch('zufahrt'); return; }
+      var imHof = wo[1] > HS.z0 && wo[1] < HS.z1;     // nur innerhalb des Hofzauns, nicht irgendwo nördlich davon
+      if (imHof && Math.abs(wo[0]) < 2.6 && wo[1] < HS.z1 - 1.5) { heimDurch('tor'); return; }
+      if (imHof && Math.abs(wo[0] - TORE_HOF.zufahrt[0]) < 1.6 && wo[1] > HS.z0 + 2.5) { heimDurch('zufahrt'); return; }
     }
     // Ist ein Pferd ausgerissen? (js/ausreisser.js) Dann gibt es Spuren, Zeugen und den Ausreißer selbst.
     var AR = modus === 'ritt' || modus === 'fuss' ? AUSREISSER.ausrittSchritt(dt, zeit, modus === 'fuss'
@@ -1496,7 +1497,7 @@ WELTEN.ausritt = (function () {
       return;
     }
     sturmLauf.t += dt; sturmLauf.ruf -= dt;
-    if (sturmLauf.ruf <= 0 && WETTER.gewitter()) { sturmLauf.ruf = 22; tipp('⛈️ Gewitter! Reite schnell nach Hause. Der Radar oben rechts zeigt dir, wo der Hof 🏡 ist.', 7); }
+    if (sturmLauf.ruf <= 0 && WETTER.gewitter() && !AUSREISSER.jagd()) { sturmLauf.ruf = 22; tipp('⛈️ Gewitter! Reite schnell nach Hause. Der Radar oben rechts zeigt dir, wo der Hof 🏡 ist.', 7); }
     if (sturmLauf.t > 260 && WETTER.gewitter()) { WETTER.setze(null, 'wolken'); sturmLauf = null; KERN.meldung('🌦️ Das Gewitter ist vorbeigezogen.', 'gut'); }
   }
   function beiBlitz(x, z) {
@@ -1538,8 +1539,9 @@ WELTEN.ausritt = (function () {
       NACHT.ausrittStart({ nacht: nacht, szene: szene, kamera: kamera, hoehe: fussHoehe, boden: boden, wasser: WASSER, grenze: grenze, tipp: function (t, sek) { tipp(t, sek, true); }, sage: function (t, sek) { sage(t, sek, true); }, lohn: lohn, ich: ich,
         sitz: function (s) { I.sitzt = s; I.x = s.x; I.z = s.z; I.kurs = s.kurs; I.tempo = 0; ich.setzePose(s.pose); },
         heim: nachHause, ende: function () { var o3 = opt; raeumeAuf(); REITEN.heim(o3, null); } });
-      if (WETTER.gewitter()) WETTER.setze(null, 'wolken');
-      sturmLauf = null; sturmIn = nacht ? 1e9 : Math.random() < 0.4 ? 110 + Math.random() * 200 : 1e9;
+      if (WETTER.gewitter() && !AUSREISSER.jagd()) WETTER.setze(null, 'wolken');       // bei der Jagd nach dem Gewitter-Ausreißer bleibt das Unwetter
+      // ein Gewitter unterwegs kommt nur ab und zu (seit 01.12.2026 seltener: 15 % statt 40 % der Ausritte, nicht kurz nach dem letzten)
+      sturmLauf = null; sturmIn = nacht || AUSREISSER.jagd() || !WETTER.gewitterErlaubt() ? 1e9 : Math.random() < 0.15 ? 110 + Math.random() * 200 : 1e9;
       if (!blitzHoerer) { blitzHoerer = true; STURM.beiBlitz(beiBlitz); }
       if (fallBaum) { fallBaum.t = -1; fallBaum.g.rotation.x = 0; fallBaum.stamm.da = false; }
       if (schafe) { schafe.zustand = 'links'; schafe.x = schafe.x0; schafe.z = schafe.z0; schafe.tiere.forEach(function (T) { T.x = schafe.x + T.dx; T.z = schafe.z + T.dz; }); }
