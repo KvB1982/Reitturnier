@@ -23,6 +23,8 @@ var LAND = (function () {
   var HOFR = { x0: -130, x1: 100, z0: -230, z1: -126 };            // der Hofplatz (baut js/hof.js)
   var HOFSPERRE = { x0: -125, x1: 100, z0: -204, z1: -126 };       // dort steht der Hof mit Zaun: im Ausritt kommt man nur durchs Tor hinein
   var B = { x0: -1000, x1: 1000, z0: -1000, z1: 1100 };            // so weit reicht das Land
+  // das Gestüt Sonnenwiese (dort hin fährt man mit dem Pferdeanhänger, js/fahrt.js): Rechteck und Torbogen
+  var GESTUET = { name: 'Gestüt Sonnenwiese', x0: 708, x1: 818, z0: 224, z1: 316, tor: [760, 236] };
   var ZELLE = 10;                                                  // Gitter des Bodens in Metern
 
   // ---------- Wasser ----------
@@ -47,6 +49,7 @@ var LAND = (function () {
     ['Südstraße West', [[-330, 112], [-420, 118], [-520, 132], [-610, 180], [-664, 300], [-640, 420], [-604, 560], [-642, 800], [-700, 1060]], 7.5, 'strasse'],
     ['Südstraße Ost', [[330, 110], [430, 104], [560, 90], [700, 100], [850, 80], [1060, 70]], 7.5, 'strasse'],
     ['Oststraße', [[700, -207], [690, -60], [700, 100], [690, 260], [662, 450], [644, 600], [630, 800], [600, 1060]], 7, 'strasse'],
+    ['Gestütsweg', [[697, 150], [718, 158], [740, 172], [755, 194], [760, 218], [760, 240]], 6.6, 'strasse'],
     // Dorfstraßen
     ['Kirchgasse', [[160, -282], [110, -290], [66, -300], [36, -318]], 5.5, 'dorf'],
     ['Mühlbacher Gasse', [[-650, 330], [-720, 340], [-780, 330]], 5.5, 'dorf'],
@@ -190,6 +193,7 @@ var LAND = (function () {
     a *= glatt(1.0, 3.2, Math.hypot((x - SEE.x) / SEE.rx, (z - SEE.z) / SEE.rz));
     for (i = 0; i < DOERFER.length; i++) { var D = DOERFER[i]; a *= glatt(D.r, D.r + 140, Math.hypot(x - D.x, z - D.z)); }
     for (i = 0; i < HOEFE.length; i++) { var H = HOEFE[i]; a *= glatt(45, 140, Math.hypot(x - H.x, z - H.z)); }
+    a *= glatt(12, 170, rechteckAbstand(GESTUET, x, z));
     return a;
   }
   function grund(x, z) { return 0.5 + huegel(x, z) * wieHuegelig(x, z); }
@@ -262,6 +266,7 @@ var LAND = (function () {
     if (w > 0.05) c.lerp(f2.setHex(0x3f7530), 0.75 * w);
     else if (D) c.lerp(f2.setHex(0x8cc463), 0.5);
     else if (H) c.lerp(f2.setHex(0xb9a77e), glatt(40, 22, Math.hypot(x - H.x, z - H.z)) * 0.8);
+    else if (rechteckAbstand(GESTUET, x, z) < 14) c.lerp(f2.setHex(0x86c45c), 0.5);
     else if (wa > 6 && sa > 2 && rechteckAbstand(Q, x, z) > 20 && rechteckAbstand(HOFR, x, z) > 30) {
       var P = parzelle(x, z);
       if (!P.leer && P.rand > 3) { c.setHex(P.frucht[0]); c.multiplyScalar(0.94 + 0.12 * hash(P.i * 3, P.k)); }
@@ -483,7 +488,7 @@ var LAND = (function () {
     o = o || {};
     vorbereiten();
     zf = 4242;
-    var G = new THREE.Group(); G.position.set(0, o.dy || 0, o.dz || 0); G.name = 'land'; szene.add(G);
+    var G = new THREE.Group(); G.position.set(o.dx || 0, o.dy || 0, o.dz || 0); G.name = 'land'; szene.add(G);
     var ohne = o.ohne || [], i, k, c = new THREE.Color();
     function weg(x, z) { for (var j = 0; j < ohne.length; j++) if (innen(ohne[j], x, z)) return true; return false; }
     var sperre = o.sperre || function () {}, baumMelden = o.baum || function () {};
@@ -498,7 +503,7 @@ var LAND = (function () {
     var bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     // Jedes Stück gibt es fein (10 m) und grob (20 m): in der Nähe wird das feine gemalt, weiter weg das grobe.
     // Eine Schürze am Rand jedes Stücks (geht 4 m nach unten) verdeckt kleine Spalten zwischen fein und grob.
-    var ST = 8, si, sk; G.userData.boden = []; G.userData.stuecke = []; G.userData.dz = o.dz || 0;
+    var ST = 8, si, sk; G.userData.boden = []; G.userData.stuecke = []; G.userData.dz = o.dz || 0; G.userData.dx = o.dx || 0;
     function stueckBauen(i0, i1, k0, k1, schritt) {
       var spalten = [], zeilen = [], pos = [], col = [], q, r;
       for (q = i0; q < i1; q += schritt) spalten.push(q); spalten.push(i1);
@@ -600,6 +605,8 @@ var LAND = (function () {
     DOERFER.forEach(function (D) { var KD = Kleber(); baueDorf(KD, D, sperre); var md = KD.netz(); G.add(md); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
     // ----- Bauernhöfe -----
     HOEFE.forEach(function (Hf) { var KH = Kleber(); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
+    // ----- das Gestüt Sonnenwiese von außen (in js/fahrt.js gibt es es mit allen Einzelheiten: o.gestuet = false) -----
+    if (o.gestuet !== false) baueGestuetKulisse(G, sperre);
     // ----- Windmühle nördlich vom Hof (im Hof baut sie js/hoftag.js mit drehenden Flügeln) -----
     if (!o.hof) {
       var mu = new THREE.Group(), mh = hoeheOhne(-118, -270); mu.position.set(-118, mh, -270); G.add(mu);
@@ -611,7 +618,7 @@ var LAND = (function () {
     // ----- Bäume: Wälder, Baumreihen an Straßen, einzelne Bäume auf Wiesen und an Feldrainen -----
     var liste = [];
     function setzeBaum(x, z, gr, tanne) {
-      if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
+      if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || rechteckAbstand(GESTUET, x, z) < 10 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
       if (wasserAbstand(x, z, 4) < 3 || strassenAbstand(x, z, 4) < 2.5 || imDorf(x, z, -8) || amHof(x, z, 4) || aufBruecke(x, z)) return false;
       liste.push([x, hoeheOhne(x, z) - 0.1, z, gr, tanne]);
       baumMelden(x, z, 0.45 * gr);
@@ -654,7 +661,7 @@ var LAND = (function () {
     for (i = 0; i < 900; i++) {
       var hx = B.x0 + zuf() * (B.x1 - B.x0), hz = B.z0 + zuf() * (B.z1 - B.z0), P2 = parzelle(hx, hz);
       if (P2.leer || P2.rand < 8 || (P2.frucht[1] !== 'Wiese' && P2.frucht[1] !== 'Weizen' && P2.frucht[1] !== 'Gerste') || hash(P2.i, P2.k + 9) < 0.5) continue;
-      if (weg(hx, hz) || waldDichte(hx, hz) > 0.05 || imDorf(hx, hz, 10) || rechteckAbstand(Q, hx, hz) < 20 || rechteckAbstand(HOFR, hx, hz) < 30) continue;
+      if (weg(hx, hz) || waldDichte(hx, hz) > 0.05 || imDorf(hx, hz, 10) || rechteckAbstand(Q, hx, hz) < 20 || rechteckAbstand(HOFR, hx, hz) < 30 || rechteckAbstand(GESTUET, hx, hz) < 20) continue;
       var hy = hoeheOhne(hx, hz);
       if (P2.frucht[1] === 'Wiese') ballen.form(walzenForm, 0xd9c060, hx, hy + 0.7, hz, zuf() * 3, 0, Math.PI / 2, 0.75, 1.5, 0.75);
       else ballen.form(kastenForm, 0xe2c86a, hx, hy + 0.45, hz, zuf() * 3, 0, 0, 2.2, 0.9, 1.1);
@@ -697,10 +704,34 @@ var LAND = (function () {
     return G;
   }
 
+  // Das Gestüt von außen: Zaun, Torbogen mit Schild, Stall, Wohnhaus (so liegt es auch in js/fahrt.js)
+  function baueGestuetKulisse(G, sperre) {
+    var R = GESTUET, t = R.tor, y = hoeheOhne(t[0], t[1] + 20), g = new THREE.Group(); g.position.set(0, y, 0); G.add(g);
+    var zy = function () { return y; };
+    g.add(BAU.zaun([[t[0] - 3.6, t[1] + 0.6], [R.x0 + 6, t[1] + 0.6], [R.x0 + 6, R.z1 - 14], [R.x1 - 6, R.z1 - 14], [R.x1 - 6, t[1] + 0.6], [t[0] + 3.6, t[1] + 0.6]], { hoehe: 1.2, farbe: 0xf4f1e8 }));
+    var bogenAlt = [BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] - 3.4, 2.2, t[1]), BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] + 3.4, 2.2, t[1]), BAU.kasten(7.2, 0.5, 0.4, 0x7a4a2a, g, t[0], 4.3, t[1])];
+    MODELLE3D.setze('torbogen', g, { x: t[0], z: t[1], vordreh: Math.PI / 2, masse: [7.6, 4.8, 0.7], statt: bogenAlt });
+    var schild = BAU.tafel('🐴 ' + R.name, 0.62, { grund: '#fff5dc', farbe: '#7a3b12', schrift: 60 }); schild.position.set(t[0], 5.35, t[1] - 0.5); schild.rotation.y = Math.PI; g.add(schild);
+    var stallAlt = [BAU.kasten(20, 5, 12, 0xb5533c, g, t[0], 2.5, t[1] + 60)];
+    MODELLE3D.setze('stall', g, { x: t[0], z: t[1] + 60, dreh: Math.PI, masse: [21.8, 6.8, 16.4], statt: stallAlt });
+    var hausAlt = [BAU.kasten(9, 6, 10, 0xe9dcc3, g, t[0] + 38, 3, t[1] + 42)];
+    MODELLE3D.setze('wohnhaus', g, { x: t[0] + 38, z: t[1] + 42, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2], statt: hausAlt });
+    sperre(t[0], t[1] + 60, 9); sperre(t[0] - 6, t[1] + 60, 7); sperre(t[0] + 6, t[1] + 60, 7); sperre(t[0] + 38, t[1] + 42, 6);
+    sperre(t[0] - 3.4, t[1], 0.4); sperre(t[0] + 3.4, t[1], 0.4);
+    // am Zaun kommt man nicht vorbei (nur durch den Torbogen)
+    var ecken = [[t[0] - 3.6, t[1] + 0.6], [R.x0 + 6, t[1] + 0.6], [R.x0 + 6, R.z1 - 14], [R.x1 - 6, R.z1 - 14], [R.x1 - 6, t[1] + 0.6], [t[0] + 3.6, t[1] + 0.6]];
+    for (var e = 1; e < ecken.length; e++) {
+      var a = ecken[e - 1], b = ecken[e], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (var s = 0; s <= l; s += 2.4) sperre(a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l, 0.7);
+    }
+    G.userData.stuecke.push({ g: g, R: { x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1 } });
+    return zy;
+  }
+
   // ---------- was gemalt wird: jedes Bild einmal aufrufen (x, z = Kamera in der Welt) ----------
   // weit: so weit reicht der Blick (der Nebel), fein: bis hierhin feiner Boden
   function sicht(G, x, z, weit, fein) {
-    z -= G.userData.dz; weit = weit || 720; fein = fein || 260;
+    z -= G.userData.dz; x -= G.userData.dx || 0; weit = weit || 720; fein = fein || 260;
     G.userData.boden.forEach(function (S) {
       var d = rechteckAbstand(S.R, x, z), nah = d < fein || !S.grob;
       S.fein.visible = nah && d < weit; if (S.grob) S.grob.visible = !nah && d < weit;
@@ -851,11 +882,13 @@ var LAND = (function () {
     function schrift(text, x, y, gr) { g.font = 'bold ' + gr + 'px sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,250,240,0.92)'; g.strokeText(text, x, y); g.fillStyle = '#5a2c0c'; g.fillText(text, x, y); }
     DOERFER.forEach(function (D) { schrift('🏘️ ' + D.name, kx(D.x), kz(D.z) - 4, 15); });
     HOEFE.forEach(function (H) { schrift('🐄 ' + H.name, kx(H.x), kz(H.z), 12); });
+    g.fillStyle = 'rgba(122,59,18,0.25)'; g.fillRect(kx(GESTUET.x0 + 6), kz(GESTUET.tor[1]), (GESTUET.x1 - GESTUET.x0 - 12) * ma, (GESTUET.z1 - 14 - GESTUET.tor[1]) * ma);
+    schrift('🐴 ' + GESTUET.name, kx(GESTUET.tor[0]), kz(GESTUET.tor[1] + 40), 13);
     g.font = 'italic bold 13px sans-serif'; g.fillStyle = '#1f5f99'; g.fillText(SEE.name, kx(SEE.x), kz(SEE.z));
   }
 
   return {
-    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
+    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
     vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
     farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,
     bruecken: function () { vorbereiten(); return bruecken; },
