@@ -128,7 +128,7 @@ var FAHRT = (function () {
     var striche = [], d = new THREE.Object3D();
     for (var i = 3; i < weg.length - 3; i += 6) striche.push(weg[i]);
     var im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 4.5), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }), striche.length);
-    striche.forEach(function (p, n) { d.position.set(p.x, 0.045, p.z); d.rotation.set(-Math.PI / 2, 0, -p.kurs); d.updateMatrix(); im.setMatrixAt(n, d.matrix); });
+    striche.forEach(function (p, n) { d.position.set(p.x, 0.045, p.z); d.rotation.set(-Math.PI / 2, 0, p.kurs); d.updateMatrix(); im.setMatrixAt(n, d.matrix); });
     szene.add(im);
     // Kurven-Schilder an den engen Stellen (rot-weiße Pfeile außen)
     for (var k = 8; k < weg.length - 8; k += 1) {

@@ -361,7 +361,7 @@ var HOFTAG = (function () {
     if (!misthaufen) return;
     var s = 0.25 + Math.min(1, (d.misthaufen || 0) / 60) * 0.9, m = C.mistModell && C.mistModell();
     misthaufen.scale.set(s, s * 0.75, s);
-    if (m) { misthaufen.visible = false; m.scale.setScalar(0.72 + s * 0.4); }
+    if (m) { misthaufen.visible = false; m.scale.set(0.62 + s * 0.42, 0.4 + s * 0.65, 0.62 + s * 0.42); }
   }
 
   // ---------- Bauen ----------
@@ -808,7 +808,7 @@ var HOFTAG = (function () {
     C = ctx; szene = ctx.szene; S = ctx.S;
     baueHaus(); baueRad(); baueKatze(); baueKarre('mist', KARRE_PLATZ, 0, 0x3e8f4a, 0x2c6b36); baueKarre('futter', FUTTER_PLATZ, -Math.PI / 2, 0x2f6fb5, 0x1f4f85); baueGabel(); baueTiere(); baueUmland();
     misthaufen = BAU.netz(new THREE.SphereGeometry(2.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x5a3d22, szene, ctx.ORT.mist[0] + 0.3, 0, ctx.ORT.mist[1] - 0.2);
-    zeigeHaufen(); MODELLE3D.lade('misthaufen', zeigeHaufen);
+    zeigeHaufen();
     letzteStunde = d.stunde;
   }
 

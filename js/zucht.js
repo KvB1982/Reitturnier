@@ -125,11 +125,7 @@ var ZUCHT = (function () {
     MODELLE3D.setze('stallkalender', kal, { y: 0.95, vordreh: -Math.PI / 2, hoehe: 0.9, statt: alt });
     // dickes Stroh für die Abfohlbox (liegt in der Box der Stute, wenn eingestreut)
     dickStroh = new THREE.Group(); s.add(dickStroh); dickStroh.visible = false;
-    var bett = BAU.kasten(3.6, 0.14, 4.4, 0xe8cf6e, dickStroh, 0, 0.07, 0); bett.castShadow = false;
-    for (var i = 0; i < 14; i++) {
-      var h = BAU.netz(new THREE.DodecahedronGeometry(0.3, 0), 0xe2c45f, dickStroh, -1.5 + (i % 5) * 0.75 + (i % 2) * 0.2, 0.12, -1.8 + Math.floor(i / 5) * 1.6 + (i % 3) * 0.3);
-      h.scale.set(1.2, 0.35, 1); h.castShadow = false;
-    }
+    STREU.einstreu(dickStroh, 0, 0, 3.6, 4.4, { dick: true }).setze(1);
     baueFest(s);
   }
   function baueFest(s) {

@@ -236,11 +236,11 @@ var NACHT = (function () {
     G.forEach(function (b, i) {
       var K = kinder[i];
       if (!K) {
-        K = kinder[i] = { figur: baueFigur(b.outfit, { helm: false }), x: 0, z: 0, kurs: 0, phase: i, s: 0, tempo: 0 };
+        K = kinder[i] = { figur: baueFigur(b.outfit, { helm: false, kind: true }), x: 0, z: 0, kurs: 0, phase: i, s: 0, tempo: 0 };
         welt.add(K.figur.wurzel);
       } else K.figur.setzeOutfit(b.outfit);
       if (K.schild) { K.figur.wurzel.remove(K.schild); K.schild.material.map.dispose(); K.schild.material.dispose(); }
-      K.schild = BAU.schwebeText(b.name, 0.3, { schrift: 40 }); K.schild.position.y = 1.95; K.figur.wurzel.add(K.schild);
+      K.schild = BAU.schwebeText(b.name, 0.3, { schrift: 40 }); K.schild.position.y = 2.15; K.schild.scale.multiplyScalar(1 / KIND.groesse); K.figur.wurzel.add(K.schild);
       K.wer = b; K.halt = false; K.hand = false; K.sitzt = false;
       K.figur.setzePose('steh', true); K.figur.setzeHoehe(0.8, true);
     });
