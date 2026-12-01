@@ -1148,13 +1148,14 @@ WELTEN.hof = (function () {
   }
 
   // nachts kommen alle Pferde in ihre Boxen; gibt die Namen zurueck
-  function bringeHeim() {
-    var namen = [];
+  // behalte: das Pferd, mit dem man gerade unterwegs ist (Nacht in der Waldhütte), bleibt bei einem
+  function bringeHeim(behalte) {
+    var namen = [], mit = behalte ? S.fuehrt : null;
     HOFKINDER.alleHeim(); FERIEN.alleHeim();               // die Hofkinder haben ihre Pferde selbst weggebracht
     if (HOFLEBEN.fohlenHeim()) namen.push(STAND.daten.fohlen.name || 'das Fohlen');
     if (S.reitet) steigeAb(true);
-    pferde.forEach(function (P) { if (P.ort !== 'box' && P.ort !== 'fort') { namen.push(P.def.name); inBox(P); } });
-    S.fuehrt = null; orte.longePferd = null;
+    pferde.forEach(function (P) { if (P !== mit && P.ort !== 'box' && P.ort !== 'fort') { namen.push(P.def.name); inBox(P); } });
+    S.fuehrt = mit; orte.longePferd = null;
     return namen;
   }
   // Longieren: das Pferd laeuft an der langen Leine im Kreis, man bestimmt die Gangart
