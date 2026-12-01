@@ -46,12 +46,15 @@ var WETTER = (function () {
     return Z;
   }
 
+  var GEWITTER_PAUSE = 2;          // so viele Spieltage liegen mindestens zwischen zwei Gewittern
   function neuesWetter() {
     var z = Math.random(), h = d.stunde;
-    var w = z < 0.42 ? 'sonne' : z < 0.67 ? 'wolken' : z < 0.83 ? 'regen' : z < 0.93 ? 'gewitter' : 'nebel';
+    // seit 01.12.2026 seltener (Kristian: „Regen und Gewitter kommt etwas zu oft“): Regen 11 %, Gewitter 5 % statt 16 % und 10 %
+    var w = z < 0.48 ? 'sonne' : z < 0.78 ? 'wolken' : z < 0.89 ? 'regen' : z < 0.94 ? 'gewitter' : 'nebel';
     if (w === 'nebel' && !(h >= 5 && h < 10)) w = 'wolken';
-    // Gewitter nur tagsüber und höchstens einmal am Tag
-    if (w === 'gewitter' && (h < 8.5 || h > 19 || d.gewitterTag === d.tag || d.wetter === 'regen')) w = 'regen';
+    // Gewitter nur tagsüber, nicht direkt nach Regen und höchstens alle GEWITTER_PAUSE Spieltage
+    if (w === 'gewitter' && (h < 8.5 || h > 19 || d.wetter === 'regen')) w = 'regen';
+    if (w === 'gewitter' && d.gewitterTag !== undefined && d.tag - d.gewitterTag < GEWITTER_PAUSE) w = 'wolken';
     if (w === 'gewitter') d.gewitterTag = d.tag;
     if (w === d.wetter) w = w === 'sonne' ? 'wolken' : 'sonne';
     d.wetter = w; d.wetterRest = w === 'gewitter' ? 120 : 165 + Math.random() * 195;
@@ -135,6 +138,8 @@ var WETTER = (function () {
   return {
     blitz: function (kraft) { blitzZeit = 0.3; blitzKraft = kraft || 1; },
     gewitter: function () { return d.wetter === 'gewitter'; },
+    // darf heute ein Gewitter kommen? (für das Gewitter unterwegs im Ausritt)
+    gewitterErlaubt: function () { return d.gewitterTag === undefined || d.tag - d.gewitterTag >= GEWITTER_PAUSE; },
     schritt: schritt, tageszeit: tageszeit, istNacht: function () { return istNacht(d.stunde); },
     regnet: function () { return d.wetter === 'regen' || d.wetter === 'gewitter'; },
     text: function () { return (d.wetter === 'sonne' && istNacht(d.stunde) ? '🌙' : BILD[d.wetter]) + ' ' + tageszeit(); },

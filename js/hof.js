@@ -110,7 +110,8 @@ WELTEN.hof = (function () {
     baueMaedchen();
     var ctx = { szene: szene, waende: waende, kreise: kreise, ORT: ORT, S: S, pferde: pferde, herde: herde, karte: karte, zeigeZustand: zeigeZustand,
       frei: function () { KERN.schliesseKarte(); modus = 'frei'; }, setzeModus: function (m) { modus = m; },
-      inBoxVon: inBoxVon, inBox: inBox, maedchen: maedchen, boxen: boxen, fuettereWagen: fuettereWagen, mistModell: function () { return orte.mistModell; }, setzeKamera: function (k) { kamFest = k; kamSprung = true; }, bringeHeim: bringeHeim };
+      inBoxVon: inBoxVon, inBox: inBox, maedchen: maedchen, boxen: boxen, fuettereWagen: fuettereWagen, mistModell: function () { return orte.mistModell; }, setzeKamera: function (k) { kamFest = k; kamSprung = true; }, bringeHeim: bringeHeim,
+      losreiten: function (welt, ort, opt) { losreiten(welt, ort, opt); }, steigeAb: function (still) { steigeAb(still); } };
     HOFLEBEN.baue(ctx);
     STURM.baueHof(ctx);
     HOFTAG.baue(ctx);
@@ -628,6 +629,7 @@ WELTEN.hof = (function () {
   function bewegeMaedchen(dt) {
     maedchen.forEach(function (M, nr) {
       var f = M.figur;
+      if (AUSREISSER.fuehre(M, dt, nr)) return;        // Lotte rennt herbei: ein Pferd ist bei Gewitter ausgerissen (js/ausreisser.js)
       if (HOFKINDER.fuehre(M, dt, nr)) return;         // bei Regen im Stall, abends zu Hause
       if (M.tier) {
         var schnell = Math.sin(zeit * 0.11 + 1) > 0.3;
@@ -867,7 +869,7 @@ WELTEN.hof = (function () {
       return;
     }
     if (HOFTAG.nacht()) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('🌙 Nachts bleibt das Tor zu.', 'knapp'); return; }
-    if (WETTER.gewitter()) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('⛈️ Bei Gewitter bleibt das Tor zu. Ab in den Stall!', 'knapp'); return; }
+    if (WETTER.gewitter() && !AUSREISSER.jagd()) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('⛈️ Bei Gewitter bleibt das Tor zu. Ab in den Stall!', 'knapp'); return; }
     HOFTAG.loslassen(); STURM.loslassen(); trage(null);
     if (P && HOFLEBEN.krank(P)) { S.z = zurueckZ; KERN.meldung(P.def.name + ' ist krank und bleibt besser auf dem Hof.', 'knapp'); return; }
     if (P && ZUCHT.schont(P)) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
@@ -1429,7 +1431,7 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Auf dem Hof geht es nur im Schritt. Auf der Koppel im Westen darfst du traben und galoppieren. Durch das Tor im Süden reitest du ins Grüne.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Auf dem Hof geht es nur im Schritt. Auf der Koppel im Westen darfst du traben und galoppieren. Durch das Tor im Süden reitest du ins Grüne.' : null) : null);
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
     var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || ZUCHT.marke() || EREIGNISSE.marke() : null;

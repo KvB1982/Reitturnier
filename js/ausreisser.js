@@ -18,6 +18,13 @@
 //  Der Stand liegt in STAND.daten.ausreisser:
 //    laeuft = { pferd, versteck, tag, phase, funde, gefragt }
 //    phase: 'box' (leere Box entdecken) → 'tor' (Spur bis zum Südtor) → 'suche' (draußen suchen) → 'heim' (eingefangen)
+//
+//  Zweite Art (seit 01.12.2026, Kristians Wunsch): der Gewitter-Ausreißer.
+//  Fängt ein Gewitter an, während ein Pferd auf der Koppel steht, erschrickt
+//  es manchmal und springt über den Zaun. Lotte kommt aufgeregt angerannt,
+//  dann reiten beide hinterher, bis man es eingeholt und angeleint hat.
+//    laeuft = { art: 'gewitter', pferd, tag, phase, x, ox, oz, puste }
+//    phase: 'weg' (springt über den Zaun) → 'ruf' (Lotte rennt herbei) → 'jagd' (hinterherreiten) → 'heim'
 // ============================================================
 var AUSREISSER = (function () {
   'use strict';
@@ -27,6 +34,7 @@ var AUSREISSER = (function () {
   if (A.laeuft === undefined) A.laeuft = null;
   A.mal = A.mal || 0;            // so oft schon ein Pferd zurückgebracht
   A.zuletzt = A.zuletzt || 0;    // Spieltag vom letzten Ausreißer
+  if (A.gewitterZuletzt === undefined) A.gewitterZuletzt = -99;
 
   // ---------- Zahlen zum Einstellen ----------
   var AB_TAG = 3;                // frühestens an diesem Spieltag
@@ -38,6 +46,13 @@ var AUSREISSER = (function () {
   var LOCK_NAH = 8;              // so nah muss man zu Fuß sein, um die Möhre hinzuhalten
   var WIEHERN_WEIT = 140;        // ab hier hört man das Wiehern
   var SPUR_ABSTAND = 2.3;        // Meter zwischen zwei Hufabdrücken
+  // Gewitter-Ausreißer
+  var GEWITTER_CHANCE = 0.45;    // so oft springt ein Pferd von der Koppel, wenn ein Gewitter anfängt
+  var GEWITTER_PAUSE = 4;        // höchstens einmal in so vielen Spieltagen
+  var FLUCHT_START = [-30, -238];// hier taucht der Ausreißer draußen auf (hinter der Landstraße, nördlich der Koppel)
+  var PUSTE_ZEIT = 45;           // so viele Sekunden kann der Ausreißer schnell rennen (mit Verfolgerin dicht dahinter weniger)
+  var FANG_NAH = 4.5;            // so nah muss man eine Sekunde lang dran sein, dann bleibt er stehen
+  var LOTTE_TEMPO = 4.4;         // so schnell rennt Lotte über den Hof
 
   var FELL_WORT = { brauner: 'braunes', schimmel: 'weißes', rappe: 'schwarzes', palomino: 'goldenes', apfel: 'graues', schecke: 'geschecktes', fuchs: 'rotbraunes' };
 
@@ -80,6 +95,7 @@ var AUSREISSER = (function () {
     haar: '🧵 Ein Büschel Schweifhaare an einem Ast. Die Spur stimmt!'
   };
 
+  function gewitterArt() { return !!(A.laeuft && A.laeuft.art === 'gewitter'); }
   function versteck(id) { for (var i = 0; i < VERSTECKE.length; i++) if (VERSTECKE[i].id === id) return VERSTECKE[i]; return null; }
   function pferdDef() { return A.laeuft ? PFERDE.stall().filter(function (p) { return p.id === A.laeuft.pferd; })[0] || null : null; }
   function pferdName() { var p = pferdDef(); return p ? p.name : 'das Pferd'; }
@@ -150,6 +166,7 @@ var AUSREISSER = (function () {
     P.ort = 'fort'; P.tempo = 0; P.tier.wurzel.visible = false;
     if (H.S.fuehrt === P) H.S.fuehrt = null;
     H.zeigeZustand(P, true);
+    if (gewitterArt()) { if (hofSpur) hofSpur.visible = false; return; }      // über den Zaun gesprungen: keine Spur durch den Stall
     if (!hofSpur) hofSpur = baueSpur(H.szene, 90);
     var namen = HOFKINDER.route('box' + P.box.nr, 'suedTor') || [], ecken = [[P.box.xc, P.box.zc]];
     namen.forEach(function (n) { var k = typeof n === 'string' ? HOFKINDER.knoten[n] : n; if (k) ecken.push([k[0], k[1]]); });
@@ -196,31 +213,174 @@ var AUSREISSER = (function () {
       'Beim nächsten Mal findest du den Ausreißer bestimmt selbst: Folge den Hufspuren!</div>', [{ text: 'Zum Glück!', aktion: H.frei }]);
   }
   function feiere() {
-    var P = hofPferd(), name = pferdName(), wer = STAND.betreuer(A.laeuft.pferd), V = versteck(A.laeuft.versteck);
+    var P = hofPferd(), name = pferdName(), wer = STAND.betreuer(A.laeuft.pferd), V = versteck(A.laeuft.versteck), gw = gewitterArt();
     A.mal++; A.zuletzt = KALENDER.tag(); A.laeuft = null;
     hofFertig(P);
     var zeilen = '';
     if (PERSONEN.brief(wer)) { PERSONEN.freund(wer, 3); zeilen += '<div class="lohn">' + PERSONEN.herzText(wer) + ' <small>(' + KERN.esc(wer) + ')</small></div>'; }
+    if (gw && wer !== 'Lotte' && PERSONEN.brief('Lotte')) { PERSONEN.freund('Lotte', 2); zeilen += '<div class="lohn">' + PERSONEN.herzText('Lotte') + ' <small>(Lotte)</small></div>'; }
     zeilen += STAND.belohne(LOHN, 'Ausreißer heimgebracht');
     d.merker = d.merker || {}; d.merker.ausreisser = true;
     STAND.speichere();
     KERN.klang('fanfare');
     H.setzeModus('karte');
-    KERN.zeigeKarte('mitte', '<div class="klein">Geschafft</div><h2>🌟 ' + KERN.esc(name) + ' ist wieder zu Hause!</h2><div class="details">Du hast die Spur gelesen und ' + KERN.esc(name) + ' ' + KERN.esc(V ? V.wo : 'draußen') +
-      ' gefunden. Jetzt steht ' + KERN.esc(name) + ' wieder in der Box und mampft Heu. ' + KERN.esc(wer) + ' ist überglücklich!' + (A.mal > 1 ? '<br><small>Schon ' + A.mal + ' Ausreißer heimgebracht.</small>' : '') + '</div>' + zeilen,
+    KERN.zeigeKarte('mitte', '<div class="klein">Geschafft</div><h2>🌟 ' + KERN.esc(name) + ' ist wieder zu Hause!</h2><div class="details">' + (gw ? 'Mitten im Gewitter seid Lotte und du ' + KERN.esc(name) + ' hinterhergeritten und habt es eingeholt.'
+      : 'Du hast die Spur gelesen und ' + KERN.esc(name) + ' ' + KERN.esc(V ? V.wo : 'draußen') + ' gefunden.') + ' Jetzt steht ' + KERN.esc(name) + ' wieder in der Box und mampft Heu. ' + KERN.esc(wer) + ' ist überglücklich!' + (A.mal > 1 ? '<br><small>Schon ' + A.mal + ' Ausreißer heimgebracht.</small>' : '') + '</div>' + zeilen,
       [{ text: 'Juhu!', aktion: H.frei }]);
+  }
+
+
+  // ============================================================
+  //  Gewitter-Ausreißer auf dem Hof
+  // ============================================================
+  var G = null;              // was gerade auf dem Hof los ist: { t, fx, rufBlase }
+  var gewitterWar = false;
+  // Steht bei Gewitterbeginn ein fremdes Pferd auf der Koppel? (nicht das eigene, nicht krank, nicht geschont)
+  function gewitterKandidat() {
+    if (!H || A.laeuft) return null;
+    if (KALENDER.tag() - A.gewitterZuletzt < GEWITTER_PAUSE) return null;
+    if (EREIGNISSE.laeuft() || (typeof DIEBSTAHL !== 'undefined' && DIEBSTAHL.laeuft())) return null;
+    var W = H.ORT.weide.platz;
+    var auf = H.pferde.filter(function (P) {
+      var art = P.ort === 'kind' ? P.kindArt : P.ort;
+      return art === 'weide' && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && P.x > W[0] && P.x < W[2] && P.z > W[1] && P.z < W[3];
+    });
+    return auf.length ? auf[Math.floor(Math.random() * auf.length)] : null;
+  }
+  // Ein Blitz! Das Pferd springt über den Koppelzaun. (Zum Testen kann man das Pferd nennen.)
+  function starteGewitter(pferdId) {
+    if (!H || A.laeuft) return false;
+    var P = pferdId ? H.pferde.filter(function (Q) { return Q.def.id === pferdId; })[0] : gewitterKandidat();
+    if (!P) return false;
+    // stand es mit einem Hofkind auf der Koppel, lässt das Kind es los und läuft in den Stall
+    if (P.ort === 'kind' && P.kind) { var K = P.kind; K.pferd = null; K.lage = 'frei'; K.plan = []; K.modus = null; K.platz = null; if (K.strick) K.strick.visible = false; }
+    if (H.S.fuehrt === P) H.S.fuehrt = null;
+    var W = H.ORT.weide.platz, fx = Math.max(W[0] + 5, Math.min(W[2] - 5, P.x));
+    if (P.box === H.inBoxVon(H.S.x, H.S.z)) fx = W[0] + 20;
+    P.kind = null; P.ort = 'flucht'; P.ziel = null; P.tempo = 0; P.tier.wurzel.visible = true; P.tier.setzeZaum(false); P.tier.setzeKopfTief(0);
+    A.laeuft = { art: 'gewitter', pferd: P.def.id, tag: KALENDER.tag(), phase: 'weg', x: fx };
+    A.gewitterZuletzt = KALENDER.tag();
+    STAND.speichere();
+    G = { t: 0, fx: fx, sprung: 0 };
+    STURM.donner(1, 0);
+    if (!SOUND.spiel('wiehern', 0.9, 1.15)) KERN.ton(700, 0.3, 'sawtooth', 0.05);
+    KERN.meldung('⚡ Ein Donnerschlag! ' + P.def.name + ' erschrickt auf der Koppel!', 'rot');
+    return true;
+  }
+  // Das Pferd galoppiert zum Zaun im Norden, springt darüber und ist weg
+  function wegSchritt(dt, P) {
+    var zaun = H.ORT.weide.platz[1], zx = G.fx, zz = zaun - 12;
+    G.t += dt;
+    var dx = zx - P.x, dz = zz - P.z, e = Math.hypot(dx, dz);
+    P.tempo = Math.min(7.5, P.tempo + dt * 6);
+    var soll = Math.atan2(dx, dz), d = winkel(soll - P.kurs);
+    P.kurs += d * Math.min(1, dt * 4);
+    P.x += Math.sin(P.kurs) * P.tempo * dt; P.z += Math.cos(P.kurs) * P.tempo * dt;
+    P.gang = 'galopp'; P.phase += P.tempo * dt * Math.PI * 2 / 4.19;
+    // über den Zaun: ein großer Sprung
+    var vorZaun = P.z - zaun;
+    if (vorZaun < 3.2 && vorZaun > -3.2) {
+      var q = (3.2 - vorZaun) / 6.4;
+      P.hoch = Math.sin(q * Math.PI) * 1.15; P.nick = -Math.cos(q * Math.PI) * 0.22; P.sprungQ = q;
+      if (!G.sprung) { G.sprung = 1; KERN.ton(880, 0.08, 'triangle', 0.1); }
+    } else { P.hoch = 0; P.nick = 0; P.sprungQ = -1; }
+    if (e < 2 || G.t > 14) {
+      P.hoch = 0; P.nick = 0; P.sprungQ = -1; P.tempo = 0;
+      P.ort = 'fort'; P.tier.wurzel.visible = false; H.zeigeZustand(P, true);
+      A.laeuft.phase = 'ruf'; STAND.speichere();
+      KERN.meldung('😱 ' + P.def.name + ' ist über den Koppelzaun gesprungen und weggerannt!', 'rot');
+      var M = H.maedchen[0];
+      if (M) { M.x = H.ORT.weide.tor[0]; M.z = H.ORT.weide.tor[1] - 3; M.rufWeg = null; }
+    }
+  }
+  // Lotte rennt zur Spielerin (wird von bewegeMaedchen in hof.js für jedes Mädchen gefragt)
+  function fuehre(M, dt, nr) {
+    if (nr !== 0 || !H || !gewitterArt() || A.laeuft.phase !== 'ruf') { if (G && G.blase) G.blase.visible = false; return false; }
+    var f = M.figur, S = H.S, kn = HOFKINDER.knoten;
+    var imStall = function (x, z) { return x > -12.2 && x < 8.2 && Math.abs(z) < 6.6; };
+    // im Stall gibt es nur zwei Türen: dann erst zum Tor
+    var zx = S.x, zz = S.z;
+    if (imStall(S.x, S.z) !== imStall(M.x, M.z)) { var tor = (imStall(S.x, S.z) ? M.x : S.x) < -2 ? kn.westTor : kn.ostTor; if (Math.hypot(tor[0] - M.x, tor[1] - M.z) > 0.6) { zx = tor[0]; zz = tor[1]; } }
+    var dx = zx - M.x, dz = zz - M.z, e = Math.hypot(dx, dz), bei = Math.hypot(S.x - M.x, S.z - M.z), lauf = 0;
+    f.wurzel.visible = true; f.spiele(null);
+    if (bei > 1.8) {
+      var v = Math.min(e, LOTTE_TEMPO * dt);
+      M.kurs = Math.atan2(dx, dz); M.x += dx / Math.max(e, 0.01) * v; M.z += dz / Math.max(e, 0.01) * v;
+      M.phase += LOTTE_TEMPO * dt * 4.2; lauf = 1;
+      f.setzePose('steh');
+    } else { M.kurs = Math.atan2(S.x - M.x, S.z - M.z); f.setzePose('winken'); }
+    if (!G) G = { t: 0 };
+    if (!G.blase) { G.blase = BAU.schwebeText('Hilfe! Hilfe!', 0.36, { schrift: 38, immerSichtbar: true }); G.blase.position.y = 2.45; G.blase.renderOrder = 5; }
+    if (G.blase.parent !== f.wurzel) f.wurzel.add(G.blase);
+    G.blase.visible = true;
+    if (M.blase) M.blase.visible = false;
+    f.gehe(M.phase, lauf); f.bewege(dt);
+    f.wurzel.position.set(M.x, 0, M.z); f.wurzel.rotation.y = M.kurs;
+    M.sonder = 'ausreisser';            // danach rechnet js/hofkinder.js ihren Weg neu aus
+    G.nah = bei < 2.4;
+    return true;
+  }
+  function zeigeRuf() {
+    var name = pferdName(), L = A.laeuft;
+    H.setzeModus('karte');
+    KERN.klang('knapp');
+    KERN.zeigeKarte('mitte', '<div class="klein">Lotte ist ganz außer Atem</div><h2>⛈️ Hilfe! ' + KERN.esc(name) + ' ist weg!</h2><div class="details">„Hilfe! Der Donner hat ' + KERN.esc(name) +
+      ' so erschreckt, dass es über den Koppelzaun gesprungen ist! Jetzt rennt es draußen über die Felder. Schnell, wir nehmen uns jede ein Pferd und reiten hinterher, bevor ihm etwas passiert!“</div>' +
+      '<div class="details"><small>Lotte reitet mit. Hol ' + KERN.esc(name) + ' im Galopp ein, bleib ein paar Sekunden dicht dran, dann bleibt es stehen. Dann leinst du es an.</small></div>',
+      [{ text: '🐴 Los, hinterher!', aktion: jagdLos },
+       { text: 'Gleich, ich hole erst ein Pferd', klasse: 'zweit', aktion: function () { L.phase = 'jagd'; STAND.speichere(); H.frei(); } }]);
+  }
+  // Die Spielerin sitzt auf (eigenes Pferd, sonst ein freies) und reitet über die Zufahrt hinaus
+  function jagdLos() {
+    var L = A.laeuft, S = H.S;
+    L.phase = 'jagd'; STAND.speichere();
+    KERN.schliesseKarte();
+    function geht(Q) { return Q && Q.def.id !== L.pferd && !HOFLEBEN.krank(Q) && !ZUCHT.schont(Q); }
+    var P = S.reitet || S.fuehrt;
+    if (!geht(P)) {
+      if (S.reitet) H.steigeAb(true);
+      if (S.fuehrt) { H.inBox(S.fuehrt); S.fuehrt = null; }
+      var frei = H.pferde.filter(function (Q) { return (Q.ort === 'box' || Q.ort === 'weide') && geht(Q); });
+      P = frei.filter(function (Q) { return STAND.istMeins(Q.def.id); })[0] || frei[0];
+      if (!P) { H.frei(); KERN.meldung('Gerade ist kein Pferd frei. Lotte reitet allein los!', 'knapp'); return; }
+      P.ort = 'hand'; P.tempo = 0; P.ziel = null; P.tier.setzeZaum(true, false); P.tier.setzeKopfTief(0);
+      P.x = S.x + 1.2; P.z = S.z; S.fuehrt = P; H.zeigeZustand(P, true);
+    }
+    HOFTAG.loslassen(); STURM.loslassen();
+    H.losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: true, zuFuss: false, durch: 'zufahrt' } });
+  }
+  function gewitterHof(dt, L, P) {
+    if (L.phase === 'weg') { if (!G) { G = { t: 0, fx: L.x || -60, sprung: 0 }; } if (P.ort === 'flucht') wegSchritt(dt, P); else { L.phase = 'ruf'; STAND.speichere(); } return; }
+    if (P.ort !== 'fort') zeigeHof();
+    if (fertigIn > 0) { fertigIn -= dt; if (fertigIn <= 0) { if (karteOffen()) fertigIn = 0.5; else feiere(); } return; }
+    if (L.phase !== 'heim' && KALENDER.tag() > L.tag && !karteOffen()) return gibAuf();
+    if (L.phase === 'ruf' && G && G.nah && !karteOffen()) zeigeRuf();
+  }
+  // Hinweis mit Vorrang (vor "Pferde in den Stall!" beim Gewitter)
+  function dringend() {
+    if (!H || !gewitterArt()) return null;
+    var ph = A.laeuft.phase, n = pferdName();
+    if (ph === 'weg') return '⚡ ' + n + ' erschrickt vor dem Donner!';
+    if (ph === 'ruf') return '❗ Lotte kommt ganz aufgeregt angerannt!';
+    if (ph === 'jagd') return '⛈️ ' + n + ' ist über den Koppelzaun gesprungen! Steig auf ein Pferd und reite über die Zufahrt im Norden hinaus. Lotte reitet mit.';
+    return null;
   }
 
   function baueHof(ctx) { H = ctx; if (A.laeuft) zeigeHof(); }
   // jedes Mal, wenn man den Hof betritt
   function hofStart() {
+    gewitterWar = WETTER.gewitter();          // nur ein Gewitter, das hier auf dem Hof anfängt, erschreckt die Pferde
     if (!H || !A.laeuft) return;
+    if (gewitterArt() && A.laeuft.phase === 'weg') { A.laeuft.phase = 'ruf'; STAND.speichere(); }
     zeigeHof();
     if (A.laeuft.phase === 'heim') fertigIn = 1.2;             // gleich kommt die Karte "wieder zu Hause"
   }
   function hofSchritt(dt) {
     if (!H) return;
     if (!A.laeuft) {
+      var gw = WETTER.gewitter();
+      if (gw && !gewitterWar) { gewitterWar = true; if (Math.random() < GEWITTER_CHANCE && starteGewitter()) return; }
+      gewitterWar = gw;
       var st = Math.floor(KALENDER.wach() * 4);                // viermal je Spielstunde nachsehen
       if (st === geprueft) return;
       geprueft = st;
@@ -229,6 +389,7 @@ var AUSREISSER = (function () {
     }
     var L = A.laeuft, P = hofPferd(), S = H.S;
     if (!P) { A.laeuft = null; return; }
+    if (L.art === 'gewitter') return gewitterHof(dt, L, P);
     if (P.ort !== 'fort') zeigeHof();
     if (fertigIn > 0) { fertigIn -= dt; if (fertigIn <= 0) { if (karteOffen()) fertigIn = 0.5; else feiere(); } return; }
     if (L.phase !== 'heim' && KALENDER.tag() > L.tag && !karteOffen()) return gibAuf();
@@ -246,6 +407,7 @@ var AUSREISSER = (function () {
   function hinweis() {
     if (!A.laeuft || !H) return null;
     var n = pferdName(), ph = A.laeuft.phase;
+    if (gewitterArt()) return dringend();
     if (ph === 'box') return '❗ Aus dem Stall kam ein lautes Poltern. Schau in der Stallgasse nach, ob alle Pferde in ihren Boxen stehen. Das ❗ zeigt dir die Stelle.';
     if (ph === 'tor') return '🐾 ' + n + ' ist ausgerissen! Am Boden siehst du Hufspuren. Folge ihnen durch den Stall bis zum Tor im Süden.';
     if (ph === 'suche') return '🐾 Die Spur von ' + n + ' führt durch das Südtor hinaus. Reite oder geh hinterher und folge draußen den Hufspuren.';
@@ -255,6 +417,12 @@ var AUSREISSER = (function () {
     if (!A.laeuft || !H) return null;
     var P = hofPferd(), ph = A.laeuft.phase;
     if (!P) return null;
+    if (gewitterArt()) {
+      var M = H.maedchen[0];
+      if (ph === 'ruf' && M) return { x: M.x, z: M.z, art: 'ort' };
+      if (ph === 'jagd') return { x: 20.7, z: -30, art: 'ort' };         // die Zufahrt zur Landstraße
+      return null;
+    }
     if (ph === 'box') { var b = boxPunkt(P); return { x: b[0], z: b[1], art: 'ort' }; }
     if (ph === 'tor' || ph === 'suche') return { x: 0, z: 45.5, art: 'ort' };
     return null;
@@ -294,6 +462,7 @@ var AUSREISSER = (function () {
     W = ctx;
     if (!A.laeuft) { raeumeAusritt(); return; }
     var L = A.laeuft, V = versteck(L.versteck), def = pferdDef();
+    if (L.art === 'gewitter' && def) return jagdStart(L, def);
     if (!V || !def) { raeumeAusritt(); return; }
     if (!spur) baueAusritt();
     if (L.phase === 'box' || L.phase === 'tor') { L.phase = 'suche'; STAND.speichere(); }      // wer gleich hinausreitet, sucht eben draußen
@@ -323,6 +492,78 @@ var AUSREISSER = (function () {
     R.setze(V.x, V.z, 1.3);
     Z = { V: V, def: def, lage: L.phase === 'heim' ? 'mit' : 'grast', ziel: null, weit: 1e9, weitAlt: 1e9, warm: '', warmZeit: 2, wiehern: 6, tippZeit: 4, gesehen: false, flucht: 0, wartet: 0, start: true };
   }
+
+  // ---------- Gewitter-Ausreißer: hinterherreiten ----------
+  function jagdStart(L, def) {
+    if (!spur) baueAusritt();
+    spur.visible = false; zeugeSchild.visible = false; strick.visible = false;
+    if (zeugeFigur) zeugeFigur.wurzel.visible = false;
+    fundNetze.forEach(function (g) { g.visible = false; }); fundOrte = [];
+    if (L.phase === 'weg' || L.phase === 'ruf') { L.phase = 'jagd'; STAND.speichere(); }
+    var heim = L.phase === 'heim', x = L.ox !== undefined ? L.ox : FLUCHT_START[0], z = L.oz !== undefined ? L.oz : FLUCHT_START[1];
+    tier.setzeFell(def.fell); tier.setzeSattel(false); tier.setzeZaum(heim, false); tier.setzeKopfTief(0);
+    tier.wurzel.visible = true;
+    R.setze(x, z, Math.PI);
+    Z = { V: null, gewitter: true, def: def, lage: heim ? 'mit' : 'rennt', ziel: null, kursZeit: 0, puste: heim ? 0 : L.puste !== undefined ? Math.max(0.55, L.puste) : 1,
+      nah: 0, gesehen: true, wiehern: 8, tippZeit: 4, start: !heim, merk: 0, weit: 1e9, weitAlt: 1e9, warm: '' };
+  }
+  // Ist hier ein guter Platz zum Hinrennen? (trocken, nicht im Hof, nicht am Rand der Welt)
+  function frei(x, z) {
+    var LB = LAND.B, HS = LAND.HOFSPERRE;
+    if (x < LB.x0 + 90 || x > LB.x1 - 90 || z < LB.z0 + 90 || z > LB.z1 - 90) return false;
+    if (x > HS.x0 - 10 && x < HS.x1 + 10 && z > HS.z0 - 10 && z < HS.z1 + 10) return false;
+    var st = LAND.wasserStand(x, z);
+    if (st !== null && !LAND.aufBruecke(x, z) && W.boden(x, z) < st + 0.05) return false;
+    return W.boden(x, z) > W.wasser + 0.2;
+  }
+  // Wohin rennt der Ausreißer? Weg von der Verfolgerin, mit ein paar Haken
+  function jagdZiel(s) {
+    var w0 = Math.atan2(R.x - s.x, R.z - s.z) + (Math.random() - 0.5) * 0.6, haken = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, Math.PI];
+    for (var i = 0; i < haken.length; i++) {
+      var w = w0 + haken[i], x = R.x + Math.sin(w) * 34, z = R.z + Math.cos(w) * 34;
+      if (frei(x, z) && frei(R.x + Math.sin(w) * 17, R.z + Math.cos(w) * 17)) return [x, z];
+    }
+    return [R.x + Math.sin(w0) * 20, R.z + Math.cos(w0) * 20];
+  }
+  function jagdSchritt(dt, zeit, s, aus, weit) {
+    var L = A.laeuft, name = Z.def.name;
+    if (Z.start) { Z.start = false; W.sage('Da vorne rennt ' + name + '! Galopp, hinterher! Wenn wir dicht dranbleiben, wird es langsamer.', 8); }
+    if (Z.lage === 'rennt') {
+      var dicht = weit < 18;
+      Z.puste = Math.max(0, Z.puste - dt / PUSTE_ZEIT * (dicht ? 2.6 : 1));
+      // ganz weit weg wartet es trabend; sonst rennt es, bis die Puste ausgeht
+      var tempo = weit > 140 ? 2.6 : 4.2 + 4.0 * Z.puste;      // höchstens 8,2 m/s: im Galopp (9,6) holt man es ein
+      Z.kursZeit -= dt;
+      if (!Z.ziel || Z.kursZeit <= 0 || Math.hypot(Z.ziel[0] - R.x, Z.ziel[1] - R.z) < 6) { Z.kursZeit = 1.8 + Math.random() * 1.4; Z.ziel = jagdZiel(s); }
+      laufeZu(dt, zeit, Z.ziel[0], Z.ziel[1], tempo, 1);
+      tier.setzeKopfTief(0);
+      Z.nah = weit < FANG_NAH ? Z.nah + dt : Math.max(0, Z.nah - dt * 0.5);
+      if (Z.nah > 1 || Z.puste <= 0) {
+        Z.lage = 'steht';
+        SOUND.spiel('schnauben', 0.6); KERN.klang('gut');
+        KERN.meldung(Z.nah > 1 ? '🛑 Eingeholt! ' + name + ' bleibt stehen.' : '😮‍💨 ' + name + ' kann nicht mehr und bleibt stehen.', 'perfekt');
+        W.sage('Brrr, ganz ruhig, ' + name + '! Jetzt schnell anleinen, bevor es wieder losrennt.', 8);
+      }
+      Z.merk -= dt;
+      if (Z.merk <= 0) { Z.merk = 3; L.ox = R.x; L.oz = R.z; L.puste = Z.puste; }
+    } else if (Z.lage === 'steht') {
+      R.wunsch = 0; R.schritt(dt, 0, zeit); tier.setzeKopfTief(0.35);
+      if (weit < 6 && s.tempo < 2.6 && s.frei) aus.aktion = { text: '🪢 ' + name + ' anleinen', tun: halfterAn };
+      else if (weit < 14 && s.tempo >= 2.6) { Z.tippZeit -= dt; if (Z.tippZeit <= 0) { Z.tippZeit = 8; W.tipp('🐴 Langsam heranreiten (Schritt), dann kannst du ' + name + ' anleinen.', 5); } }
+    }
+    // Wiehern, wenn man es aus den Augen verliert
+    Z.wiehern -= dt;
+    if (Z.wiehern <= 0 && weit > 45) {
+      Z.wiehern = 12 + Math.random() * 6;
+      var rel = Math.round(winkel(Math.atan2(R.x - s.x, R.z - s.z) - s.blick) / (Math.PI / 4));
+      var pfeil = { '0': '⬆️ vor dir', '1': '↖️ links vorn', '2': '⬅️ links', '3': '↙️ links hinten', '4': '⬇️ hinter dir', '-4': '⬇️ hinter dir', '-1': '↗️ rechts vorn', '-2': '➡️ rechts', '-3': '↘️ rechts hinten' }[rel];
+      SOUND.spiel('wiehern', Math.max(0.15, 0.7 * (1 - weit / 260)), 1.1);
+      W.tipp('🐴 ' + name + ' wiehert, ' + pfeil + '! Auf dem Radar ist es das 🐴.', 5);
+    }
+    var puste = Z.lage === 'steht' ? '🛑 steht – anleinen!' : Math.round(weit) + ' m · ' + (Z.puste > 0.6 ? '💨 rennt' : Z.puste > 0.25 ? '😮‍💨 wird müde' : '🥵 fast aus');
+    aus.kachel = REITEN.kachel('Ausreißer ' + KERN.esc(name), puste);
+    return aus;
+  }
   function ausrittEnde() { raeumeAusritt(); }
 
   // Wohin läuft das Pferd, wenn es erschrickt? Ein Stück weg von der Spielerin, aber nie weit vom Versteck.
@@ -348,7 +589,8 @@ var AUSREISSER = (function () {
     spur.visible = false; zeugeSchild.visible = false;
     KERN.klang('perfekt'); KERN.meldung('🪢 Geschafft! ' + Z.def.name + ' kommt mit.', 'perfekt');
     SOUND.spiel('wiehern', 0.5, 1, 0.3);
-    W.sage('Du hast ' + Z.def.name + ' gefunden! Jetzt bringen wir alle zusammen nach Hause. Das 🏡 auf dem Radar zeigt den Weg.', 9);
+    W.sage(Z.gewitter ? 'Geschafft, du hast ' + Z.def.name + ' angeleint! Jetzt reiten wir ganz ruhig nach Hause. Das 🏡 auf dem Radar zeigt den Weg.'
+      : 'Du hast ' + Z.def.name + ' gefunden! Jetzt bringen wir alle zusammen nach Hause. Das 🏡 auf dem Radar zeigt den Weg.', 9);
   }
   // Jedes Bild. s = wo die Spielerin ist: { x, z, y, tempo, kurs, blick, fuss, frei }
   // Zurück kommt, was die Welt anzeigen soll: { aktion: { text, tun }, kachel: 'HTML' } (oder null)
@@ -373,6 +615,8 @@ var AUSREISSER = (function () {
       aus.kachel = REITEN.kachel('Ausreißer', '🪢 ' + KERN.esc(name) + ' kommt mit');
       return aus;
     }
+
+    if (Z.gewitter) return jagdSchritt(dt, zeit, s, aus, weit);
 
     // ---------- Fundstücke am Weg ----------
     fundOrte.forEach(function (f) {
@@ -442,8 +686,13 @@ var AUSREISSER = (function () {
     var L = A.laeuft;
     function mal(zeichen, x, z, gr) { var q = punkt(x, z); if (Math.hypot(q[0] - m, q[1] - m) > m - 16) return; g.font = (gr || 20) + 'px sans-serif'; g.fillText(zeichen, q[0], q[1]); }
     fundOrte.forEach(function (f) { if (L.funde[f.nr]) mal('🐾', f.x, f.z, 18); });
-    if (Z.lage !== 'mit') mal(L.gefragt ? '💬' : '❓', Z.V.zeuge.x, Z.V.zeuge.z, 22);
-    if (Z.gesehen || Z.lage === 'mit') mal('🐴', R.x, R.z, 24);
+    if (Z.lage !== 'mit' && Z.V) mal(L.gefragt ? '💬' : '❓', Z.V.zeuge.x, Z.V.zeuge.z, 22);
+    if (Z.gesehen || Z.lage === 'mit') {
+      // beim Gewitter-Ausreißer klebt das 🐴 am Rand, wenn es weiter weg ist
+      var q0 = punkt(R.x, R.z), dx = q0[0] - m, dz = q0[1] - m, e = Math.hypot(dx, dz);
+      if (Z.gewitter && e > m - 18) { g.font = '24px sans-serif'; g.fillText('🐴', m + dx / e * (m - 18), m + dz / e * (m - 18)); }
+      else mal('🐴', R.x, R.z, 24);
+    }
   }
   // Zeile für die Karte "Das war schön!" am Tor
   function heimText() {
@@ -455,6 +704,8 @@ var AUSREISSER = (function () {
   return {
     VERSTECKE: VERSTECKE, baueHof: baueHof, hofStart: hofStart, hofSchritt: hofSchritt, hinweis: hinweis, marke: marke, starte: starte,
     ausrittStart: ausrittStart, ausrittSchritt: ausrittSchritt, ausrittEnde: ausrittEnde, radar: radar, heimText: heimText,
+    starteGewitter: starteGewitter, fuehre: fuehre, dringend: dringend,
+    jagd: function () { return gewitterArt() && A.laeuft.phase !== 'heim'; },
     laeuft: function () { return !!A.laeuft; }, pferdId: function () { return A.laeuft ? A.laeuft.pferd : null; },
     stand: function () { return A; }, zustand: function () { return { Z: Z, R: R, fundOrte: fundOrte, spur: spur, hofSpur: hofSpur }; }
   };
