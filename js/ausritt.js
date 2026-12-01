@@ -15,7 +15,7 @@ WELTEN.ausritt = (function () {
   // Die Orte: [Kennung, Name, x, z, was die Freundin dazu sagt]
   var ORTE = [
     ['eiche', '🌳 Die alte Eiche', 38, -34, 'Die Eiche ist schon 300 Jahre alt!'],
-    ['huette', '🏠 Die Waldhütte', 82, 8, 'Hier wohnt im Sommer der Förster.'],
+    ['huette', '🏠 Die Waldhütte', 82, 8, 'Wie gemütlich! Hier könnt ihr euch bei Regen unterstellen und sogar übernachten.'],
     ['berg', '⛰️ Der Aussichtshügel', 58, 78, 'Von hier oben sieht man bis zum Hof!'],
     ['picknick', '🧺 Der Picknickplatz', -8, 50, 'Pause! Die Pferde dürfen grasen.'],
     ['see', '🌊 Der See', -30, 30, 'Komm, wir reiten ins Wasser!'],
@@ -127,6 +127,11 @@ WELTEN.ausritt = (function () {
     var rand = glatt(HALB - 22, HALB, weit);
     if (rand > 0) h = h * (1 - rand) + LAND.hoeheOhne(x, z) * rand;                            // am Rand geht es nahtlos ins große Land über
     if (fluss) { var tal = glatt(9.5, 2.5, fluss.abstand(x, z, 10)); h = h * (1 - tal) + Math.min(h, -0.8) * tal; }   // Bachbett (fließt am Rand weiter)
+    var hd = Math.hypot(x - HU.x, z - HU.z);                                                   // ebener Platz für die Waldhütte
+    if (hd < 9 && huBodenH !== -1) {
+      if (huBodenH === null) { huBodenH = -1; huBodenH = boden(HU.x, HU.z); }
+      var hb = glatt(9, 5, hd); h = h * (1 - hb) + huBodenH * hb;
+    }
     return h;
   }
   // Brücken und Steg: dort steht man höher als der Boden
@@ -164,6 +169,7 @@ WELTEN.ausritt = (function () {
   function sperre(x, z, r) { kreise.push([x, z, r]); }
   function baum(x, z, r) { var k = Math.floor(x / 8) + ',' + Math.floor(z / 8); (baumRaster[k] = baumRaster[k] || []).push([x, z, r]); }
   function frei(x, z, r) {              // steht hier schon etwas?
+    if (Math.hypot(x - HU.x, z - HU.z) < 6 + r) return false;          // rund um die Waldhütte bleibt Platz
     for (var i = 0; i < kreise.length; i++) if (Math.hypot(x - kreise[i][0], z - kreise[i][1]) < kreise[i][2] + r) return false;
     return true;
   }
@@ -380,11 +386,7 @@ WELTEN.ausritt = (function () {
       bl.setMatrixAt(i, d3.matrix); bl.setColorAt(i, new THREE.Color(bf[i % 5]));
     }
     bl.frustumCulled = false; szene.add(bl);
-    // Waldhütte
-    var hu = new THREE.Group(); hu.position.set(88, boden(88, 12), 12); hu.rotation.y = -2.2; szene.add(hu);
-    BAU.kasten(4.2, 2.4, 3.4, 0x8a5a33, hu, 0, 1.2, 0); BAU.kasten(0.9, 1.7, 0.1, 0x5a3a1e, hu, 0.6, 0.85, 1.72); BAU.kasten(0.9, 0.8, 0.1, 0xcfe6f5, hu, -1.0, 1.4, 1.72);
-    var hd = BAU.netz(new THREE.ConeGeometry(3.6, 1.7, 4), 0x6b3a24, hu, 0, 3.25, 0); hd.rotation.y = Math.PI / 4; hd.scale.set(1.05, 1, 0.85);
-    MODELLE3D.setze('huette', hu, { breite: 5.6, statt: hu.children.slice() }); sperre(88, 12, 3.1);
+    baueHuette();
     // Picknickplatz: Decke, Korb
     var pk = new THREE.Group(); pk.position.set(-8, boden(-8, 52), 52); szene.add(pk);
     BAU.kasten(2.6, 0.04, 2.0, 0xe5412d, pk, 0, 0.06, 0).castShadow = false;
@@ -420,7 +422,7 @@ WELTEN.ausritt = (function () {
     BAU.kasten(1.2, 0.4, 3.2, 0x2d8fd0, boot, 0, 0, 0); BAU.kasten(1.0, 0.1, 2.9, 0xb9843c, boot, 0, 0.12, 0); BAU.kasten(1.1, 0.08, 0.3, 0x9a6b3f, boot, 0, 0.26, 0.2);
     MODELLE3D.setze('boot', boot, { y: -0.42, dreh: Math.PI / 2, breite: 3.6, statt: boot.children.slice() });
     SITZE = [{ x: -7.5, z: 52.4, pose: 'sitzen', kurs: 1.2, fx: 1.2, fz: -0.6, text: '🧺 Auf die Picknickdecke setzen', decke: true },
-      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }];
+      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }, huetteSitz()];
     // Steine, Wasserringe, Schwimmer und Fisch für die Spiele am See
     stein = BAU.netz(new THREE.SphereGeometry(0.09, 7, 5), 0x7d7f86, szene); stein.scale.y = 0.45; stein.visible = false;
     for (i = 0; i < 8; i++) {
@@ -592,6 +594,243 @@ WELTEN.ausritt = (function () {
     var zt = BAU.schwebeText('🏁 Ziel', 0.9, { schrift: 50 }); zt.position.y = 5.4; zielFahne.add(zt);
   }
 
+  // ---------- Die Waldhütte: hinein, unterstellen, übernachten ----------
+  // Die Hütte steht schräg im Wald. Innen rechnet man mit "lx" (quer) und "lz" (längs, + = Richtung Tür).
+  var HU = { x: 88, z: 12, w: -2.2, bx: 3.0, bz: 2.3, tuer: [0.6, 1.9], cw: Math.cos(-2.2), sw: Math.sin(-2.2) };
+  var huette = null, huetteDrin = false, huBodenH = null, warFuss = false;
+  // Mauern und Möbel als Kästen in Hütten-Maßen [lx0, lx1, lz0, lz1]: hier geht niemand hindurch
+  var HU_KAESTEN = [[-3.1, 3.1, -2.42, -2.2], [-3.12, -2.9, -2.42, 2.42], [2.9, 3.12, -2.42, 2.42], [-3.12, 0.6, 2.2, 2.42], [1.9, 3.12, 2.2, 2.42],
+    [-2.95, -1.95, -2.25, -0.2], [1.95, 2.75, -2.25, -1.4], [2.62, 2.95, 0.0, 1.2], [-1.25, -0.15, 0.55, 1.25], [-2.95, -2.45, 0.1, 1.7], [1.15, 1.75, -2.25, -1.85], [1.9, 2.0, 2.4, 3.55]];
+  function huLokal(x, z) { var dx = x - HU.x, dz = z - HU.z; return [dx * HU.cw - dz * HU.sw, dx * HU.sw + dz * HU.cw]; }
+  function huWelt(lx, lz) { return [HU.x + lx * HU.cw + lz * HU.sw, HU.z - lx * HU.sw + lz * HU.cw]; }
+  function inHuette(x, z) { var l = huLokal(x, z); return Math.abs(l[0]) < HU.bx - 0.1 && Math.abs(l[1]) < HU.bz - 0.1; }
+  // schiebt Leute (und Pferde) aus Wänden und Möbeln. Pferde sind breiter als die Tür und bleiben draußen.
+  function huetteGrenze(r, rad) {
+    if (Math.abs(r.x - HU.x) > 7 || Math.abs(r.z - HU.z) > 7) return;
+    var l = huLokal(r.x, r.z), lx = l[0], lz = l[1], schob = false;
+    for (var i = 0; i < HU_KAESTEN.length; i++) {
+      var k = HU_KAESTEN[i], x0 = k[0] - rad, x1 = k[1] + rad, z0 = k[2] - rad, z1 = k[3] + rad;
+      if (lx <= x0 || lx >= x1 || lz <= z0 || lz >= z1) continue;
+      var a = lx - x0, b = x1 - lx, c = lz - z0, d = z1 - lz, m = Math.min(a, b, c, d);
+      if (m === a) lx = x0; else if (m === b) lx = x1; else if (m === c) lz = z0; else lz = z1;
+      schob = true;
+    }
+    if (schob) { var w = huWelt(lx, lz); r.x = w[0]; r.z = w[1]; }
+  }
+  function holzBild(art) {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    var g = c.getContext('2d'), i;
+    if (art === 'balken') {                 // liegende Baumstämme, eins über dem anderen
+      for (i = 0; i < 8; i++) {
+        var gr = g.createLinearGradient(0, i * 16, 0, i * 16 + 16);
+        gr.addColorStop(0, '#6e4425'); gr.addColorStop(0.45, '#9c6a3c'); gr.addColorStop(1, '#4f2f18');
+        g.fillStyle = gr; g.fillRect(0, i * 16, 128, 16);
+      }
+      g.strokeStyle = 'rgba(40,22,10,0.35)'; for (i = 0; i < 26; i++) { var y = Math.random() * 128; g.beginPath(); g.moveTo(Math.random() * 128, y); g.lineTo(Math.random() * 128, y + 1); g.stroke(); }
+    } else {                                // Dielen auf dem Boden
+      for (i = 0; i < 8; i++) { g.fillStyle = ['#a8743f', '#9a6a3a', '#b07c46', '#94653a'][i % 4]; g.fillRect(i * 16, 0, 16, 128); g.fillStyle = 'rgba(50,28,12,0.55)'; g.fillRect(i * 16, 0, 1.5, 128); g.fillRect(i * 16, (i * 37) % 128, 16, 1.5); }
+    }
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+  // viele kleine Teile zu wenigen Formen zusammenkleben (weniger Zeichenaufrufe): einfarbige Teile zu einer bunten Form,
+  // Teile mit Bild je Bild zu einer Form. Leuchtende Teile (Feuer, Laterne, Glas) bleiben einzeln. "ohne" = Gruppen, die bleiben, wie sie sind.
+  function klebe(gruppe, ohne) {
+    gruppe.updateMatrixWorld(true);
+    var inv = new THREE.Matrix4().copy(gruppe.matrixWorld).invert(), bunt = [], nachBild = [], weg = [];
+    gruppe.traverse(function (o) {
+      if (!o.isMesh) return;
+      for (var p = o.parent; p && p !== gruppe; p = p.parent) if (ohne && ohne.indexOf(p) >= 0) return;
+      var m = o.material, mx = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      if (m.map) { var e = nachBild.filter(function (n) { return n.mat === m; })[0]; if (!e) nachBild.push(e = { mat: m, teile: [] }); e.teile.push({ geo: o.geometry, matrix: mx }); weg.push(o); }
+      else if (!m.emissive || m.emissive.getHex() === 0) { bunt.push({ geo: o.geometry.clone(), matrix: mx, farbe: m.color.getHex() }); weg.push(o); }
+    });
+    weg.forEach(function (o) { o.parent.remove(o); });
+    function dazu(geo, mat) { var n = new THREE.Mesh(geo, mat); n.castShadow = true; n.receiveShadow = true; gruppe.add(n); }
+    if (bunt.length) dazu(STREU.verschmelze(bunt), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    nachBild.forEach(function (e) {
+      var pos = [], nor = [], uv = [];
+      e.teile.forEach(function (t) {
+        var g = t.geo.index ? t.geo.toNonIndexed() : t.geo.clone(); g.applyMatrix4(t.matrix);
+        var a = g.attributes;
+        for (var i = 0; i < a.position.count; i++) { pos.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); nor.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); uv.push(a.uv.getX(i), a.uv.getY(i)); }
+      });
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      dazu(geo, e.mat);
+    });
+  }
+  function baueHuette() {
+    var g = new THREE.Group(), y0 = boden(HU.x, HU.z), K = BAU.kasten, W = BAU.walze, i;
+    g.position.set(HU.x, y0, HU.z); g.rotation.y = HU.w; szene.add(g);
+    var wandMat = new THREE.MeshStandardMaterial({ map: holzBild('balken'), roughness: 0.95 }), bodenMat = new THREE.MeshStandardMaterial({ map: holzBild('dielen'), roughness: 0.85 });
+    bodenMat.map.repeat.set(3, 2);
+    var glas = 0xb4d8ea;
+    function leucht(f, s) { return new THREE.MeshStandardMaterial({ color: f, emissive: f, emissiveIntensity: s || 1, roughness: 0.5 }); }
+    // Boden und Wände (vorn mit Tür)
+    var bo = K(6.0, 0.04, 4.6, bodenMat, g, 0, 0.0, 0); bo.castShadow = false;
+    K(6.2, 2.3, 0.18, wandMat, g, 0, 1.15, -2.31); K(0.18, 2.3, 4.8, wandMat, g, -3.01, 1.15, 0); K(0.18, 2.3, 4.8, wandMat, g, 3.01, 1.15, 0);
+    K(3.7, 2.3, 0.18, wandMat, g, -1.25, 1.15, 2.31); K(1.2, 2.3, 0.18, wandMat, g, 2.5, 1.15, 2.31); K(1.3, 0.35, 0.18, wandMat, g, 1.25, 2.13, 2.31);
+    K(0.08, 1.95, 1.2, 0x5a3a1e, g, 1.95, 0.98, 2.95);           // die Tür steht weit offen
+    K(1.5, 0.08, 0.9, 0x7a5a3a, g, 1.25, 0.04, 2.85).castShadow = false;       // Schwelle mit Fußmatte
+    // Fenster: links, vorn und hinten
+    [[-3.01, 0.4, Math.PI / 2], [-1.6, 2.31, 0], [-0.3, -2.31, 0]].forEach(function (f) {
+      var fe = new THREE.Group(); fe.position.set(f[0], 1.35, f[1]); fe.rotation.y = f[2]; g.add(fe);
+      K(1.0, 0.8, 0.24, 0xf3e6c8, fe, 0, 0, 0); K(0.86, 0.66, 0.26, glas, fe, 0, 0, 0); K(0.06, 0.7, 0.28, 0xf3e6c8, fe, 0, 0, 0); K(0.9, 0.06, 0.28, 0xf3e6c8, fe, 0, 0, 0);
+    });
+    // Blumenkasten unter dem vorderen Fenster
+    K(1.0, 0.18, 0.22, 0x8a4f26, g, -1.6, 0.85, 2.55); for (i = 0; i < 4; i++) BAU.netz(new THREE.SphereGeometry(0.1, 7, 5), [0xe5412d, 0xffe36b, 0xff6fae, 0xe5412d][i], g, -1.95 + i * 0.23, 1.0, 2.55);
+    // Holzstapel draußen an der rechten Wand
+    K(0.6, 0.9, 1.6, 0x8a5a33, g, 3.45, 0.45, 0.4); var stirn = K(0.02, 0.86, 1.56, 0xd9b27c, g, 3.76, 0.45, 0.4); stirn.castShadow = false;
+    // ----- innen: alles Gemütliche (nur sichtbar, wenn man in der Nähe ist) -----
+    var innen = new THREE.Group(); g.add(innen);
+    // Bett mit Federbett und Kissen
+    K(1.0, 0.36, 2.0, 0x7a4a2a, innen, -2.45, 0.2, -1.22); K(1.0, 0.85, 0.08, 0x6a3e20, innen, -2.45, 0.46, -2.2);
+    K(0.92, 0.14, 1.9, 0xf4efe4, innen, -2.45, 0.45, -1.2); K(0.98, 0.14, 1.25, 0xc0392b, innen, -2.45, 0.55, -0.85);
+    for (i = 0; i < 3; i++) K(0.99, 0.15, 0.08, 0xfff4e0, innen, -2.45, 0.55, -1.25 + i * 0.4);
+    K(0.66, 0.13, 0.34, 0xffffff, innen, -2.45, 0.58, -1.92); BAU.netz(new THREE.SphereGeometry(0.11, 8, 6), 0x8a5a2a, innen, -2.2, 0.68, -1.85);      // ein kleiner Teddy
+    // Ofen mit Feuer, Rohr, Kessel und Brennholz
+    K(0.7, 0.8, 0.6, 0x2b2b2b, innen, 2.35, 0.42, -1.82); K(0.76, 0.06, 0.66, 0x1a1a1a, innen, 2.35, 0.85, -1.82);
+    var feuer = K(0.36, 0.24, 0.03, leucht(0xff7a1a, 1.4), innen, 2.35, 0.38, -1.51); feuer.castShadow = false;
+    W(0.08, 0.08, 1.9, 0x333333, innen, 2.45, 1.82, -1.95); W(0.11, 0.13, 0.17, 0xc0392b, innen, 2.2, 0.97, -1.75);
+    for (i = 0; i < 3; i++) W(0.08, 0.08, 0.55, i === 1 ? 0x9a6a3a : 0x7a4a2a, innen, 1.3 + (i % 2) * 0.16, 0.08 + (i > 1 ? 0.14 : 0), -2.05, 8).rotation.z = Math.PI / 2;
+    // Tisch mit Laterne und zwei Tassen, Eckbank zum Sitzen
+    K(1.15, 0.06, 0.75, 0x9a6b3f, innen, -0.7, 0.76, 0.9); K(0.12, 0.72, 0.5, 0x7a4a2a, innen, -1.1, 0.37, 0.9); K(0.12, 0.72, 0.5, 0x7a4a2a, innen, -0.3, 0.37, 0.9);
+    K(0.75, 0.01, 0.75, 0xd94b3a, innen, -0.7, 0.795, 0.9).castShadow = false;
+    W(0.07, 0.08, 0.2, leucht(0xffd27a, 1.2), innen, -0.55, 0.9, 0.75); K(0.18, 0.04, 0.18, 0x2b2b2b, innen, -0.55, 1.02, 0.75);
+    W(0.045, 0.04, 0.09, 0xffffff, innen, -0.95, 0.84, 1.05); W(0.045, 0.04, 0.09, 0x3a7bd5, innen, -0.85, 0.84, 0.7);
+    K(0.45, 0.08, 1.6, 0x9a6b3f, innen, -2.67, 0.51, 0.9); K(0.08, 0.5, 1.6, 0x7a4a2a, innen, -2.88, 0.8, 0.9); K(0.4, 0.47, 0.1, 0x7a4a2a, innen, -2.67, 0.24, 0.9);
+    K(0.36, 0.06, 1.5, 0x6d8f4e, innen, -2.65, 0.57, 0.9);                     // grünes Sitzkissen
+    // Regal mit Gläsern und Büchern
+    K(0.3, 1.6, 1.2, 0x6a3e20, innen, 2.8, 0.82, 0.6);
+    for (i = 0; i < 3; i++) K(0.34, 0.04, 1.2, 0x9a6b3f, innen, 2.76, 0.4 + i * 0.5, 0.6);
+    [[0.25, 0xe5a13a], [0.55, 0xd94b3a], [0.85, 0x7ab55c]].forEach(function (j) { W(0.07, 0.07, 0.18, j[1], innen, 2.72, 0.52, j[0]); });
+    [[0.3, 0x2d6fa8], [0.42, 0x8e44ad], [0.54, 0xc0392b]].forEach(function (b) { K(0.2, 0.3, 0.1, b[1], innen, 2.72, 1.07, b[0]); });
+    W(0.04, 0.04, 0.14, 0xfff4e0, innen, 2.72, 1.49, 0.9); W(0.025, 0.02, 0.04, leucht(0xffc15a, 1.6), innen, 2.72, 1.58, 0.9);   // eine Kerze
+    // bunter Teppich, Bild an der Wand, Hut und Jacke des Försters an der Tür
+    var tp = K(1.9, 0.015, 1.3, 0xb5462a, innen, 0.55, 0.03, -0.45); tp.castShadow = false; K(1.5, 0.017, 0.9, 0xe0a04a, innen, 0.55, 0.031, -0.45).castShadow = false;
+    K(0.9, 0.62, 0.04, 0x5a3a1e, innen, 1.0, 1.45, -2.2); K(0.78, 0.5, 0.045, 0x7fb6d6, innen, 1.0, 1.45, -2.2); K(0.78, 0.2, 0.05, 0x5f9a4a, innen, 1.0, 1.29, -2.2);
+    W(0.13, 0.16, 0.12, 0x3f5a2e, innen, 0.35, 1.72, 2.16); W(0.22, 0.22, 0.02, 0x3f5a2e, innen, 0.35, 1.66, 2.16);
+    K(0.4, 0.6, 0.08, 0x4a6b3a, innen, -0.2, 1.4, 2.16);
+    // ----- Dach (unsichtbar, solange man drinnen ist) mit Schornstein -----
+    var dach = new THREE.Group(); g.add(dach);
+    var p1 = K(7.0, 0.14, 3.05, 0x6b3a24, dach, 0, 2.95, 1.35); p1.rotation.x = 0.45;
+    var p2 = K(7.0, 0.14, 3.05, 0x6b3a24, dach, 0, 2.95, -1.35); p2.rotation.x = -0.45;
+    var giebel = new THREE.Shape(); giebel.moveTo(-2.4, 0); giebel.lineTo(2.4, 0); giebel.lineTo(0, 1.25); giebel.lineTo(-2.4, 0);
+    [-3.01, 2.86].forEach(function (x) { var gm = BAU.netz(new THREE.ExtrudeGeometry(giebel, { depth: 0.15, bevelEnabled: false }), wandMat, dach, x, 2.3, 0); gm.rotation.y = Math.PI / 2; });
+    W(0.1, 0.1, 0.9, 0x333333, dach, 2.45, 3.55, -1.95);
+    klebe(g, [innen, dach]); klebe(innen); klebe(dach);
+    huette = { g: g, innen: innen, dach: dach, feuer: feuer, y: y0 };
+  }
+  // Sitzplatz auf der Eckbank (für SITZE): Blick zum Tisch, Lotte rutscht neben einen
+  function huetteSitz() {
+    var s = huWelt(-2.6, 1.25), f = huWelt(-2.6, 0.5), kurs = Math.atan2(HU.cw, -HU.sw);
+    return { x: s[0], z: s[1], pose: 'bank', kurs: kurs, fx: f[0] - s[0], fz: f[1] - s[1], text: '🪑 Auf die Eckbank setzen', tee: true };
+  }
+
+  // hinein oder hinaus: Dach weg, damit man drinnen etwas sieht, und kein Regen unter dem Dach
+  function huetteRein(drin) {
+    huetteDrin = drin;
+    if (huette) huette.dach.visible = !drin;
+    szene.userData.unterDach = drin;
+    if (!drin || modus !== 'fuss') return;
+    if (fuehrt && mitPferd) { fuehre(false); KERN.meldung(mein.name + ' passt nicht durch die Tür und wartet draußen.', 'knapp'); }
+    if (WETTER.gewitter() && sturmLauf && !sturmLauf.huette) { sturmLauf.huette = true; lohn(4, '⛈️ Sicher in der Waldhütte!'); sage('Puh, geschafft! Hier drin sind wir sicher vor dem Gewitter.', 5, true); }
+    else if (WETTER.regnet()) sage('Puh, hier drin ist es schön trocken!', 4);
+    else if (!getan.huette) { getan.huette = true; sage('Wie gemütlich! Hier könnte man glatt übernachten.', 5); }
+  }
+  // Lotte geht durch die Tür: Ziel vor oder hinter der Tür, solange sie auf der anderen Seite ist als man selbst
+  function huetteWeg(bx, bz) {
+    if (Math.abs(bx - HU.x) > 12 || Math.abs(bz - HU.z) > 12) return null;
+    var bDrin = inHuette(bx, bz);
+    if (bDrin === huetteDrin) return null;
+    var l = huLokal(bx, bz), amTuerSpalt = Math.abs(l[0] - 1.25) < 0.5;
+    if (!bDrin) return amTuerSpalt && l[1] > 2.0 && l[1] < 4.3 ? huWelt(1.25, 1.0) : huWelt(1.25, 3.4);
+    return amTuerSpalt && l[1] > 1.1 ? huWelt(1.25, 3.8) : huWelt(1.25, 1.9);
+  }
+  // Was man in der Hütte tun kann
+  function huetteAktion() {
+    var l = huLokal(I.x, I.z), amBett = Math.hypot(l[0] + 2.45, l[1] + 1.2) < 1.7, amOfen = Math.hypot(l[0] - 2.35, l[1] + 1.8) < 1.6;
+    var warten = WETTER.regnet() && !AUSREISSER.jagd() ? { text: WETTER.gewitter() ? '⏳ Warten, bis das Gewitter vorbei ist' : '⏳ Warten, bis der Regen aufhört', tun: abwarten } : null;
+    var schlafen = opt.hof && !nacht ? { text: '🛏️ In der Hütte übernachten', tun: fragUebernachten } : null;
+    if (amBett && schlafen) { if (warten) zweitListe.push(warten); return schlafen; }
+    if (amOfen) { if (warten) zweitListe.push(warten); return { text: '🔥 Am Ofen aufwärmen', tun: aufwaermen }; }
+    if (warten) { if (schlafen) zweitListe.push(schlafen); return warten; }
+    if (schlafen) zweitListe.push(schlafen);
+    return null;
+  }
+  function aufwaermen() {
+    ich.setzePose('steh'); I.kurs = Math.atan2(huWelt(2.35, -1.8)[0] - I.x, huWelt(2.35, -1.8)[1] - I.z);
+    KERN.ton(220, 0.25, 'sine', 0.06); KERN.ton(330, 0.3, 'sine', 0.05, 0.2);
+    kalt = false;
+    if (!getan.ofen) { getan.ofen = true; lohn(1, '🔥 Herrlich warm am Ofen'); } else KERN.meldung('🔥 Schön warm!', 'gut');
+    sage(['Das knistert so schön!', 'Meine Hände sind wieder warm.', 'Riechst du das Holz?'][Math.floor(Math.random() * 3)], 4);
+  }
+  function teeTrinken() {
+    ich.setzePose('essen'); freundin.setzePose('essen'); I.poseZeit = 2.2; I.pose = 'sitzt';
+    [0, 0.6].forEach(function (t) { KERN.ton(660, 0.08, 'sine', 0.05, t); });
+    if (!getan.tee) { getan.tee = true; lohn(2, '☕ Ein heißer Tee in der Waldhütte'); } else KERN.meldung(['☕ Mmmh, Pfefferminztee!', '🍪 Ein Keks aus der Dose!', '🍯 Tee mit Honig!'][Math.floor(Math.random() * 3)], 'gut');
+  }
+  // Abwarten: ein Stündchen vergeht, dann ist der Regen vorbei
+  function abwarten() {
+    var alt = modus; modus = 'karte'; KERN.setzeAktion(null); REITEN.zweit(null);
+    var sturm = WETTER.gewitter();
+    HOFTAG.blende((sturm ? '⛈️' : '🌧️') + '<br>Ihr wartet in der warmen Hütte …<br><small>🔥 Das Feuer knistert, draußen prasselt der Regen.</small>', true);
+    setTimeout(function () {
+      var d = STAND.daten;
+      WETTER.setze(Math.min(20, d.stunde + 1), 'wolken'); d.wetterRest = 240;
+      if (szene.userData.licht) szene.userData.licht.wetterBereit = false;
+      if (sturmLauf) { sturmLauf = null; sturmIn = 1e9; }
+      STAND.speichere();
+      HOFTAG.blende(null, false);
+      modus = alt;
+      KERN.meldung(sturm ? '🌦️ Das Gewitter ist vorbeigezogen.' : '🌤️ Der Regen hat aufgehört.', 'gut');
+      sage(sturm ? 'Puh, das war laut! Jetzt können wir weiter.' : 'Schau, es hört auf zu regnen!', 5, true);
+    }, 2200);
+  }
+  function fragUebernachten() {
+    var alt = modus; modus = 'karte';
+    var frueh = STAND.daten.stunde < 17, name = mitPferd ? KERN.esc(mein.name) : '';
+    KERN.zeigeKarte('mitte', '<h2>🛏️ In der Waldhütte übernachten</h2><div class="details">' +
+      (frueh ? 'Es ist erst ' + WETTER.uhr() + ' Uhr. Wollt ihr wirklich schon schlafen gehen? ' : 'Es ist ' + WETTER.uhr() + ' Uhr, langsam wird es Zeit fürs Bett. ') +
+      'Du kuschelst dich ins Federbett' + (mitFreundin ? ', Lotte schläft auf der Eckbank' : '') + (mitPferd ? ', und ' + name + ' wartet vor der Hütte' : '') + '.' +
+      '<br>Morgen früh um <b>7 Uhr</b> geht es von hier aus weiter.</div>',
+      [{ text: '🌙 Gute Nacht', aktion: uebernachte }, { text: 'Doch nicht', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = alt; } }]);
+  }
+  function uebernachte() {
+    KERN.schliesseKarte(); modus = 'karte'; KERN.setzeAktion(null); REITEN.zweit(null); setzeHinweis(null);
+    if (I.sitzt) { I.sitzt = null; ich.setzeHoehe(0.8); }
+    HOFTAG.blende('🌙<br>Gute Nacht in der Waldhütte!<br><small>🔥 Der Ofen knistert, draußen ruft eine Eule … 💤</small>', true);
+    [392, 330, 262].forEach(function (f, i) { KERN.ton(f, 0.5, 'sine', 0.12, i * 0.35); });
+    setTimeout(function () {
+      var n = HOFTAG.neuerTag(mitPferd), d = STAND.daten, erste = !d.huettenNaechte;
+      d.huettenNaechte = (d.huettenNaechte || 0) + 1;
+      sturmLauf = null; sturmIn = 1e9; dauer = 0;
+      // morgens: man steht neben dem Bett, Lotte am Tisch, das Pferd vor der Tür
+      var p = huWelt(-1.4, -0.9), q = huWelt(-0.4, -0.2);
+      I.x = p[0]; I.z = p[1]; I.kurs = Math.atan2(HU.sw, HU.cw); I.tempo = 0; I.pose = null; I.poseZeit = 0; ich.setzePose('steh'); ich.setzeHoehe(0.8);
+      B.x = q[0]; B.z = q[1]; freundin.setzePose('steh'); freundin.setzeHoehe(0.8);
+      kamW = I.kurs + Math.PI;
+      if (mitPferd && Math.hypot(M.x - HU.x, M.z - HU.z) > 9) { var v = huWelt(1.0, 5.6); M.setze(v[0], v[1], HU.w); }
+      if (szene.userData.licht) szene.userData.licht.wetterBereit = false;
+      if (erste) { muenzen += 5; d.muenzen += 5; }
+      STAND.speichere();
+      HOFTAG.blende(null, false);
+      [523, 659, 784].forEach(function (f, i) { KERN.ton(f, 0.3, 'triangle', 0.12, 0.4 + i * 0.16); });
+      setTimeout(function () {
+        KERN.zeigeKarte('mitte', '<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen in der Waldhütte!</h2>' +
+          '<div class="details">Ihr habt herrlich geschlafen.' + (mitPferd ? ' ' + KERN.esc(mein.name) + ' hat brav vor der Hütte gewartet.' : '') +
+          ' Gestern hast du <b>' + n.gestern + ' von ' + n.anzahl + '</b> Aufgaben geschafft.' +
+          (n.heim.length ? '<br>Die Hofkinder haben ' + n.heim.join(' und ') + ' in den Stall gebracht.' : '') +
+          '<br>Die Pferde auf dem Hof haben Hunger, und die Boxen müssen gemistet werden.' + n.fohlenNacht + '</div>' +
+          (erste ? '<div class="lohn">+5 🪙 für deine erste Nacht in der Waldhütte</div>' : '') +
+          '<h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + HOFTAG.aufgabenHtml(),
+          [{ text: 'Auf geht’s!', aktion: function () { KERN.schliesseKarte(); modus = 'fuss'; } }]);
+        sage('Guten Morgen! Hast du auch so gut geschlafen?', 5);
+      }, 1300);
+    }, 2300);
+  }
+
   // ---------- Grenzen: Rand, Bäume, Häuser, Baumstämme ----------
   function grenze(r) {
     // ganz außen hört das Land auf; der Hof selbst ist eingezäunt: hinein geht es nur durchs Tor oder über die Zufahrt
@@ -610,6 +849,7 @@ WELTEN.ausritt = (function () {
       if (!zelle) continue;
       for (i = 0; i < zelle.length; i++) { t = zelle[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
     }
+    huetteGrenze(r, r.radius ? r.radius : 1.0);           // Pferde (ohne radius) sind zu breit für die Hüttentür
     for (i = 0; i < kreise.length; i++) { t = kreise[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
     var kf = FELDER[4];                                  // Zaun der Kuhweide
     if (r.x > kf[0] - rad && r.x < kf[2] + rad && r.z > kf[1] - rad && r.z < kf[3] + rad) {
@@ -1100,11 +1340,18 @@ WELTEN.ausritt = (function () {
       var kopf = meins.knochen.jaw001 || meins.knochen.skull, pos = strick.geometry.attributes.position;
       if (kopf) { kopf.getWorldPosition(hv); pos.setXYZ(0, I.x + Math.sin(I.kurs + 0.9) * -0.25, ich.wurzel.position.y + 0.95, I.z + Math.cos(I.kurs + 0.9) * -0.25); pos.setXYZ(1, hv.x, hv.y - 0.05, hv.z); pos.needsUpdate = true; strick.visible = true; }
     } else strick.visible = false;
-    // Kamera
-    if (modus === 'fuss') {
+    // Kamera (auch bei einer Karte, die man zu Fuß geöffnet hat, bleibt sie bei einem selbst)
+    if (modus === 'fuss') warFuss = true; else if (modus === 'ritt') warFuss = false;
+    if (modus === 'fuss' || (modus !== 'ritt' && warFuss)) {
       var c = Math.cos(0.5), kd = I.sitzt ? 5.5 : 7.5, iy = ich.wurzel.position.y;
-      kamW += winkel(I.kurs + Math.PI - kamW) * Math.min(1, dt * (I.tempo > 1 ? 0.9 : 0));        // die Kamera dreht sich langsam hinter die Spielerin
-      kamZiel.set(I.x + Math.sin(kamW) * c * kd, iy + 1 + Math.sin(0.5) * kd, I.z + Math.cos(kamW) * c * kd);
+      if (huetteDrin) {             // in der Hütte schaut die Kamera von der Tür aus steil von oben in den Raum
+        kamW += winkel(HU.w - kamW) * Math.min(1, dt * 3);
+        var hl = huLokal(I.x, I.z), hk = huWelt(hl[0] * 0.5, Math.min(2.7, hl[1] + 2.4));
+        kamZiel.set(hk[0], iy + 4.6, hk[1]);
+      } else {
+        kamW += winkel(I.kurs + Math.PI - kamW) * Math.min(1, dt * (I.tempo > 1 ? 0.9 : 0));        // die Kamera dreht sich langsam hinter die Spielerin
+        kamZiel.set(I.x + Math.sin(kamW) * c * kd, iy + 1 + Math.sin(0.5) * kd, I.z + Math.cos(kamW) * c * kd);
+      }
       kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
       kamera.position.lerp(kamZiel, 1 - Math.exp(-4 * dt));
       kamBlick.lerp(hv.set(I.x, iy + 1.1, I.z), 1 - Math.exp(-6 * dt));
@@ -1114,6 +1361,10 @@ WELTEN.ausritt = (function () {
       REITEN.folge(kamera, M, dt, { boden: hoehe, hinten: 9, hoch: 4.4 });
       kamBlick.set(M.x, M.y + 1.5, M.z);
       sonne.folge(M.x, M.y, M.z);
+    }
+    if (huette) {
+      huette.innen.visible = Math.hypot((modus === 'fuss' ? I.x : M.x) - HU.x, (modus === 'fuss' ? I.z : M.z) - HU.z) < 45;
+      huette.feuer.material.emissiveIntensity = 1.2 + 0.35 * Math.sin(zeit * 13) * Math.sin(zeit * 7.3);
     }
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
@@ -1132,7 +1383,7 @@ WELTEN.ausritt = (function () {
     I.sitzt = s; I.x = s.x; I.z = s.z; I.kurs = s.kurs; I.tempo = 0;
     ich.setzePose(s.pose);
     KERN.ton(440, 0.1, 'triangle', 0.12);
-    sage(s.decke ? 'Ich habe Apfelkuchen und Saft dabei!' : 'Schau mal, wie weit man sehen kann!', 5);
+    sage(s.decke ? 'Ich habe Apfelkuchen und Saft dabei!' : s.tee ? 'Ich mache uns einen Tee. Hier ist es so gemütlich!' : 'Schau mal, wie weit man sehen kann!', 5);
   }
   function aufstehen() {
     var decke = I.sitzt && I.sitzt.decke;
@@ -1275,17 +1526,22 @@ WELTEN.ausritt = (function () {
     if (!I.pose && !I.sitzt) ich.setzePose(fuehrt ? 'fuehren' : 'steh');
     ich.bewege(dt);
     ich.wurzel.position.set(I.x, iy, I.z); ich.wurzel.rotation.y = I.kurs;
+    var drin = inHuette(I.x, I.z);
+    if (drin !== huetteDrin) huetteRein(drin);
     if (!nacht) entdecke(I.x, I.z);          // nachts wird gewandert, nicht gesammelt
     // die Freundin geht mit und setzt sich dazu
     if (mitFreundin) {
       var zx = I.x - Math.sin(I.kurs) * 1.1 - Math.cos(I.kurs) * 1.1, zz = I.z - Math.cos(I.kurs) * 1.1 + Math.sin(I.kurs) * 1.1, sitzB = false;
       if (I.sitzt) { zx = I.sitzt.x + I.sitzt.fx; zz = I.sitzt.z + I.sitzt.fz; }
       if (Math.hypot(zx - B.x, zz - B.z) > 30) { B.x = zx; B.z = zz; }
+      var tuer = I.sitzt ? null : huetteWeg(B.x, B.z);          // in die Hütte und hinaus geht Lotte durch die Tür
+      if (tuer) { zx = tuer[0]; zz = tuer[1]; }
       var bx = zx - B.x, bz = zz - B.z, bl = Math.hypot(bx, bz), bv = 0;
       if (bl > (I.sitzt ? 0.12 : 0.7)) {
         bv = Math.min(5, bl * 2.5); B.kurs = Math.atan2(bx, bz);
         var ax = B.x + bx / bl * bv * dt, az = B.z + bz / bl * bv * dt;
         if (aufSteg(ax, az) !== null || aufBruecke(ax, az) || boden(ax, az) > WASSER - 0.3 || I.sitzt) { B.x = ax; B.z = az; } else bv = 0;
+        if (!I.sitzt) huetteGrenze(B, 0.3);
         B.phase += bv * dt * 4.2;
         if (!I.pose) freundin.setzePose(fuehrt ? 'fuehren' : 'steh');
       } else if (I.sitzt) { sitzB = true; B.kurs = I.sitzt.decke ? Math.atan2(I.x - B.x, I.z - B.z) : I.sitzt.kurs; if (!I.pose) freundin.setzePose(I.sitzt.pose); }
@@ -1298,7 +1554,8 @@ WELTEN.ausritt = (function () {
     var amPferd = mitPferd && Math.hypot(I.x - M.x, I.z - M.z) < 2.7, amAnderen = mitFreundin && Math.hypot(I.x - F.x, I.z - F.z) < 2.6;
     var zumSee = [SEE[0] - I.x, SEE[1] - I.z], ul = Math.hypot(zumSee[0], zumSee[1]) || 1, ufer = boden(I.x + zumSee[0] / ul * 4, I.z + zumSee[1] / ul * 4) < WASSER - 0.05 && ul < 60;
     var amBach = !ufer && fluss.abstand(I.x, I.z, 9) < 8 && !bruecke;
-    if (I.sitzt) aktuell = I.sitzt.decke && I.poseZeit <= 0 && !getan.satt ? { text: '🍰 Picknick essen', tun: function () { picknick(); getan.essen = (getan.essen || 0) + 1; if (getan.essen >= 3) getan.satt = true; } } : I.poseZeit <= 0 ? { text: '🧍 Aufstehen', tun: aufstehen } : null;
+    if (I.sitzt && I.sitzt.tee && I.poseZeit <= 0) { aktuell = { text: '☕ Tee trinken', tun: teeTrinken }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
+    else if (I.sitzt) aktuell = I.sitzt.decke && I.poseZeit <= 0 && !getan.satt ? { text: '🍰 Picknick essen', tun: function () { picknick(); getan.essen = (getan.essen || 0) + 1; if (getan.essen >= 3) getan.satt = true; } } : I.poseZeit <= 0 ? { text: '🧍 Aufstehen', tun: aufstehen } : null;
     else if (I.poseZeit > 0 && I.pose !== 'angeln') aktuell = null;
     else if (angel) aktuell = { text: angel.phase === 'biss' ? '🎣 Ziehen!' : '🎣 Angel einholen', tun: angle };
     else if (!nacht && I.z < -116 && Math.abs(I.x) < 9 && dauer > 8) aktuell = { text: '🏡 Nach Hause gehen', tun: nachHause };
@@ -1311,8 +1568,9 @@ WELTEN.ausritt = (function () {
       if (!aktuell) for (i = 0; i < pilze.length; i++) if (pilze[i].da && Math.hypot(I.x - pilze[i].x, I.z - pilze[i].z) < 1.8) aktuell = { text: '🍄 Pilz sammeln', tun: (function (p) { return function () { sammlePilz(p); }; })(pilze[i]) };
       if (!aktuell && (ufer || amBach) && !stein.fl) aktuell = { text: '🪨 Stein flitschen lassen', tun: function () { if (ufer) wirfStein(zumSee[0], zumSee[1]); else { fluss.abstand(I.x, I.z, 12); var q = fluss.p[fluss.nr]; wirfStein(q[0] - I.x + 0.01, q[1] - I.z); } } };
       if (!aktuell && Math.hypot(I.x + 72, I.z + 48) < 24) aktuell = { text: '🌸 Blume pflücken', tun: pfluecke };
+      if (!aktuell && huetteDrin) aktuell = huetteAktion();
     }
-    if (mitPferd && !I.sitzt && !angel) {
+    if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
       zweitListe.push(fuehrt ? { text: '🌿 Grasen lassen', tun: function () { fuehre(false); } } : { text: '🐴 Pferd führen', tun: function () { if (Math.hypot(I.x - M.x, I.z - M.z) > 14) { KERN.meldung('Geh erst zu ' + mein.name + ' zurück.', 'knapp'); return; } fuehre(true); } });
       zweitListe.push({ text: '🔄 Pferd wechseln', tun: waehlePferd });
@@ -1353,6 +1611,7 @@ WELTEN.ausritt = (function () {
   function raeumeAuf() {
     if (modus === 'fuss' || ich.wurzel.parent !== szene) { if (ich.wurzel.parent) ich.wurzel.parent.remove(ich.wurzel); szene.add(ich.wurzel); }
     modus = 'aus'; setzeHinweis(null); REITEN.zweit(null); if (radar) radar.el.style.display = 'none';
+    if (huetteDrin) huetteRein(false);
     if (WETTER.gewitter() && !opt.hof) WETTER.setze(null, 'regen');          // ohne Hof gibt es keinen Stall zum Unterstellen
     sturmLauf = null; rennen = null; slalom = null; if (zielFahne) zielFahne.visible = false;
     AUSREISSER.ausrittEnde();
@@ -1507,7 +1766,7 @@ WELTEN.ausritt = (function () {
       return;
     }
     sturmLauf.t += dt; sturmLauf.ruf -= dt;
-    if (sturmLauf.ruf <= 0 && WETTER.gewitter() && !AUSREISSER.jagd()) { sturmLauf.ruf = 22; tipp('⛈️ Gewitter! Reite schnell nach Hause. Der Radar oben rechts zeigt dir, wo der Hof 🏡 ist.', 7); }
+    if (sturmLauf.ruf <= 0 && WETTER.gewitter() && !AUSREISSER.jagd()) { sturmLauf.ruf = 22; tipp(huetteDrin ? '⛈️ In der Waldhütte seid ihr sicher. Wartet hier, bis das Gewitter vorbei ist.' : '⛈️ Gewitter! Reite schnell nach Hause oder stell dich in der Waldhütte 🏠 unter. Der Radar oben rechts zeigt dir, wo der Hof 🏡 ist.', 7); }
     if (sturmLauf.t > 260 && WETTER.gewitter()) { WETTER.setze(null, 'wolken'); sturmLauf = null; KERN.meldung('🌦️ Das Gewitter ist vorbeigezogen.', 'gut'); }
   }
   function beiBlitz(x, z) {
@@ -1539,7 +1798,7 @@ WELTEN.ausritt = (function () {
       var mitFohlen = mitPferd && fo && fo.wuchs >= 0.34 && fo.wuchs < 1;
       fohlenTier.wurzel.visible = !!mitFohlen;
       if (mitFohlen) fohlenTier.wurzel.scale.setScalar(0.46 + 0.54 * fo.wuchs);
-      getan = {}; gefunden = {}; gesehen = {}; blumenZahl = 0; pilzZahl = 0; hufeisenZahl = 0; kalt = false; entenRuf = 0; aktuell = null; angel = null; fuehrt = false;
+      getan = {}; warFuss = false; gefunden = {}; gesehen = {}; blumenZahl = 0; pilzZahl = 0; hufeisenZahl = 0; kalt = false; entenRuf = 0; aktuell = null; angel = null; fuehrt = false;
       apfelZahl = 0; muenzen = 0; dauer = 0; nass = 0; redeZeit = 0; tippZeit = 0; naechsteRede = 25; rennen = null; rennPause = 55; slalom = null; ringSerie = null; schreck = 0;
       aepfel.concat(hufeisen).forEach(function (a) { a.da = true; a.netz.visible = true; });
       pilze.forEach(function (p) { p.da = true; p.g.visible = true; }); ringe.forEach(function (r) { r.da = true; r.netz.visible = true; });
@@ -1590,7 +1849,7 @@ WELTEN.ausritt = (function () {
     // für die Autofahrt (js/fahrt.js): Straße und Boden im Ausrittquadrat, die gemalte Landkarte
     strasse: function () { daten(); return strasse; }, boden: function (x, z) { daten(); return boden(x, z); },
     karte: function () { daten(); return { bild: maleKarte(), x0: KMITTE[0] - KHALB, z0: KMITTE[1] - KHALB, spann: KHALB * 2 }; },
-    zustand: function () { return { M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; } } }; },
+    zustand: function () { return { M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, huette: { lokal: huLokal, welt: huWelt, drin: function () { return huetteDrin; }, teile: huette }, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; if (k === 'kamW') kamW = m[k]; } } }; },
     steigeAb: steigeAb, steigeAuf: steigeAuf, fuehre: fuehre, tausche: tausche
   };
   return API;

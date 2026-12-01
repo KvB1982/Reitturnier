@@ -73,6 +73,27 @@ var HOFTAG = (function () {
     void n.offsetWidth;
     n.classList.toggle('an', !!an);
   }
+  // Die Nacht vergeht und ein neuer Spieltag beginnt (auch nach einer Nacht in der Waldhütte, js/ausritt.js)
+  // behalte = das Pferd, mit dem man unterwegs ist, bleibt bei einem (es übernachtet mit an der Waldhütte)
+  function neuerTag(behalte) {
+    var gestern = geschafft(), anzahl = d.aufgaben.liste.length, heim = C.bringeHeim(behalte);
+    // über Nacht: die Pferde bekommen Hunger, die Boxen werden schmutzig
+    C.pferde.forEach(function (P) {
+      var st = P.st;
+      if (!STAND.istMeins(P.def.id)) { STAND.versorge(st); st.hafer = 1; st.heu = 1; C.zeigeZustand(P, true); return; }     // die anderen Pferde versorgen die Hofkinder
+      st.hunger = Math.min(1, st.hunger + 0.3); st.mist = Math.min(1, st.mist + 0.38); st.stroh = Math.max(0, st.stroh - 0.25);
+      st.schmutz = Math.min(1, st.schmutz + 0.12); st.hufe = Math.min(1, st.hufe + 0.2); st.hafer = 0; st.heu = 0;
+      C.zeigeZustand(P, true);
+    });
+    var fohlenNacht = ZUCHT.nacht();                 // kommt heute Nacht ein Fohlen? (js/zucht.js)
+    d.tag++; d.stunde = 7; d.hofMist = Math.min(HOFMIST_ORTE.length, (d.hofMist || 0) + 2); zeigeHofMist();
+    var w = Math.random();
+    WETTER.setze(7, w < 0.5 ? 'sonne' : w < 0.72 ? 'wolken' : w < 0.88 ? 'nebel' : 'regen');
+    neueAufgaben();
+    letzteStunde = 7;
+    STAND.speichere();
+    return { gestern: gestern, anzahl: anzahl, heim: heim, fohlenNacht: fohlenNacht };
+  }
   function schlafe(art) {
     if (schlaeft) return;
     schlaeft = true;
@@ -82,21 +103,8 @@ var HOFTAG = (function () {
     blende(art === 'rad' ? '🚲<br>Du fährst nach Hause …' : art === 'muede' ? '😴<br>Dir fallen die Augen zu.<br><small>Lotte bringt dich ins Bett.</small>' : '🌙<br>Gute Nacht!<br><small>💤 💤 💤</small>', true);
     [392, 330, 262].forEach(function (f, i) { KERN.ton(f, 0.5, 'sine', 0.12, i * 0.35); });
     setTimeout(function () {
-      var gestern = geschafft(), anzahl = d.aufgaben.liste.length, heim = C.bringeHeim();
-      // über Nacht: die Pferde bekommen Hunger, die Boxen werden schmutzig
-      C.pferde.forEach(function (P) {
-        var st = P.st;
-        if (!STAND.istMeins(P.def.id)) { STAND.versorge(st); st.hafer = 1; st.heu = 1; C.zeigeZustand(P, true); return; }     // die anderen Pferde versorgen die Hofkinder
-        st.hunger = Math.min(1, st.hunger + 0.3); st.mist = Math.min(1, st.mist + 0.38); st.stroh = Math.max(0, st.stroh - 0.25);
-        st.schmutz = Math.min(1, st.schmutz + 0.12); st.hufe = Math.min(1, st.hufe + 0.2); st.hafer = 0; st.heu = 0;
-        C.zeigeZustand(P, true);
-      });
-      var fohlenNacht = ZUCHT.nacht();                       // kommt heute Nacht ein Fohlen? (js/zucht.js)
-      d.tag++; d.stunde = 7; d.hofMist = Math.min(HOFMIST_ORTE.length, (d.hofMist || 0) + 2); zeigeHofMist();
-      var w = Math.random();
-      WETTER.setze(7, w < 0.5 ? 'sonne' : w < 0.72 ? 'wolken' : w < 0.88 ? 'nebel' : 'regen');
+      var n = neuerTag(), gestern = n.gestern, anzahl = n.anzahl, heim = n.heim, fohlenNacht = n.fohlenNacht;
       if (frueh) d.muenzen += 3;
-      neueAufgaben();
       if (art === 'rad') { S.x = RAD[0] - 1.2; S.z = RAD[1] + 1.5; S.kurs = Math.PI; } else { S.x = BETT[0] + 0.4; S.z = BETT[1] + 1.3; S.kurs = 0; }
       letzteStunde = 7;
       STAND.speichere();
@@ -833,7 +841,7 @@ var HOFTAG = (function () {
 
   return {
     baue: baue, landSicht: landSicht, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
-    zaehle: zaehle, nacht: nacht, zeigeAufgaben: zeigeAufgaben, zeigeZimmer: zeigeZimmer,
+    zaehle: zaehle, nacht: nacht, neuerTag: neuerTag, aufgabenHtml: aufgabenHtml, blende: blende, zeigeAufgaben: zeigeAufgaben, zeigeZimmer: zeigeZimmer,
     schiebt: function () { return !!schiebt(); }, loslassen: function () { stelleKarreAb(); stelleGabelWeg(true); },
     pose: function () { return schaufelZeit > 0 ? 'schaufeln' : schiebt() ? 'schieben' : gabel && gabel.inHand ? 'gabel' : null; },
     // weitere Knöpfe neben dem Aktionsknopf
