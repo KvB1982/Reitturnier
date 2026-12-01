@@ -70,11 +70,12 @@ WELTEN.hof = (function () {
 
   function baue() {
     szene = new THREE.Scene();
-    sonne = BAU.licht(szene, { schatten: 34, nebelNah: 70, nebelFern: 260 });
+    sonne = BAU.licht(szene, { schatten: 34, nebelNah: 90, nebelFern: 520 });
     kamera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 1600);
 
     // Boden
-    var wiese = BAU.netz(new THREE.PlaneGeometry(1600, 1600), 0x7cc35a, szene, 0, 0, 10);
+    // die Wiese des Hofs; rundherum geht das große Land weiter (js/land.js, gebaut in js/hoftag.js)
+    var HR = LAND.HOFR, wiese = BAU.netz(new THREE.PlaneGeometry(HR.x1 - HR.x0 + 4, HR.z1 - HR.z0 + 4), 0x7cc35a, szene, (HR.x0 + HR.x1) / 2, 0, (HR.z0 + HR.z1) / 2 + LAND.DZ);
     wiese.rotation.x = -Math.PI / 2; wiese.castShadow = false;
     function flaeche(x0, z0, x1, z1, farbe, y) {
       var f = BAU.netz(new THREE.PlaneGeometry(x1 - x0, z1 - z0), farbe, szene, (x0 + x1) / 2, y || 0.02, (z0 + z1) / 2);
@@ -82,7 +83,7 @@ WELTEN.hof = (function () {
       return f;
     }
     flaeche(-16, -9, 18, 11, 0xd9c9a3);                       // Hofplatz rund um den Stall
-    flaeche(-3, 11, 3, 78, 0xd9c9a3);                         // Weg nach Sueden, durch das Tor hinaus ins Gruene
+    flaeche(-3, 11, 3, 52, 0xd9c9a3);                         // Weg nach Sueden, durch das Tor hinaus ins Gruene
     flaeche(-22, 20, 22, 24, 0xd9c9a3);                       // Querweg zu den Plaetzen
     flaeche(-36, 42, 38, 46, 0xd9c9a3);                       // Weg zu Rennbahn und Gelaende
     flaeche(STALL.x0, STALL.z0, STALL.x1, STALL.z1, 0xb9a98a, 0.03);   // Stallboden
@@ -735,7 +736,7 @@ WELTEN.hof = (function () {
       o.x = Math.max(W[0] + r, o.x); o.z = Math.max(W[1] + r, o.z);
       return;
     }
-    o.x = Math.max(-62, Math.min(62, o.x)); o.z = Math.max(-26, Math.min(Math.abs(o.x) < 2.7 ? 60 : 46.5, o.z));
+    o.x = Math.max(-62, Math.min(62, o.x)); o.z = Math.max(Math.abs(o.x - 20.7) < 1.7 ? -34 : -26, Math.min(Math.abs(o.x) < 2.7 ? 60 : 46.5, o.z));      // im Norden geht die Zufahrt zur Landstraße
   }
 
   // ein geführtes Pferd geht um die Hindernisse herum
@@ -852,25 +853,27 @@ WELTEN.hof = (function () {
     S.strick.visible = false;
   }
   // durch das Tor im Sueden hinaus ins Gruene: dort geht es im Ausritt weiter
-  function gehInsGruene() {
+  function gehInsGruene(durch) {
     var P = S.reitet || S.fuehrt, ritt = !!S.reitet;
-    if (HOFLEBEN.fuehrtFohlen()) { S.z = 48.5; KERN.meldung('Das Fohlen bleibt auf dem Hof. Bring es erst in seine Box oder auf die Weide.', 'knapp'); return; }
+    // wer nicht hinaus darf, bleibt am Tor (im Süden) oder in der Zufahrt (im Norden) stehen
+    var zurueckZ = durch === 'zufahrt' ? -29 : 48.5;
+    if (HOFLEBEN.fuehrtFohlen()) { S.z = zurueckZ; KERN.meldung('Das Fohlen bleibt auf dem Hof. Bring es erst in seine Box oder auf die Weide.', 'knapp'); return; }
     // Nachtwanderung (js/nachtwanderung.js): Hat man Lotte zugesagt, geht es zu Fuß durchs Tor in die Nacht hinaus.
     if (NACHT.bereit()) {
-      if (S.reitet || S.fuehrt) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung('🏮 Zur Nachtwanderung gehen alle zu Fuß. Bring dein Pferd erst in die Box.', 'knapp'); return; }
+      if (S.reitet || S.fuehrt) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('🏮 Zur Nachtwanderung gehen alle zu Fuß. Bring dein Pferd erst in die Box.', 'knapp'); return; }
       HOFTAG.loslassen(); STURM.loslassen(); trage(null);
       NACHT.brichAuf();
       WELTEN.ausritt.start({ nacht: true, ohnePferd: true, vomHof: true, hof: true, zurueck: function () { NACHT.zurueck(); if (szene.userData.licht) szene.userData.licht.wetterBereit = false; API.start({ zurueckVon: 'ausritt' }); } });      // auf dem Hof ist es jetzt sofort Nacht
       return;
     }
-    if (HOFTAG.nacht()) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung('🌙 Nachts bleibt das Tor zu.', 'knapp'); return; }
-    if (WETTER.gewitter()) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung('⛈️ Bei Gewitter bleibt das Tor zu. Ab in den Stall!', 'knapp'); return; }
+    if (HOFTAG.nacht()) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('🌙 Nachts bleibt das Tor zu.', 'knapp'); return; }
+    if (WETTER.gewitter()) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung('⛈️ Bei Gewitter bleibt das Tor zu. Ab in den Stall!', 'knapp'); return; }
     HOFTAG.loslassen(); STURM.loslassen(); trage(null);
-    if (P && HOFLEBEN.krank(P)) { S.z = 48.5; KERN.meldung(P.def.name + ' ist krank und bleibt besser auf dem Hof.', 'knapp'); return; }
-    if (P && ZUCHT.schont(P)) { S.z = 48.5; if (S.reitet) S.reitet.z = 48.5; KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
+    if (P && HOFLEBEN.krank(P)) { S.z = zurueckZ; KERN.meldung(P.def.name + ' ist krank und bleibt besser auf dem Hof.', 'knapp'); return; }
+    if (P && ZUCHT.schont(P)) { S.z = zurueckZ; if (S.reitet) S.reitet.z = zurueckZ; KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
     if (ritt) steigeAb(true);
-    if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt } });
-    else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, zurueck: function () { HOFTAG.vergeht(0.5); API.start({ zurueckVon: 'ausritt' }); } });
+    if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt, durch: durch } });
+    else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, durch: durch, zurueck: function (erg) { HOFTAG.vergeht(0.5); API.start({ zurueckVon: 'ausritt', durch: erg && erg.durch }); } });
   }
   function bewegeSpielerin(dt) {
     var t = KERN.taste, w = KERN.wisch;
@@ -880,7 +883,7 @@ WELTEN.hof = (function () {
     var ex = sx * kc + sz * ks, ez = -sx * ks + sz * kc;
     var st = Math.min(1, Math.hypot(ex, ez));
     if (modus !== 'frei') st = 0;
-    if (S.reitet) { reiteAufHof(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (S.z > 51 && modus === 'frei') gehInsGruene(); return; }
+    if (S.reitet) { reiteAufHof(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (S.z > 51 && modus === 'frei') gehInsGruene(); else if (S.z < -30.5 && modus === 'frei') gehInsGruene('zufahrt'); return; }
     var tempo = st * (S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 3.0 : HOFTAG.schiebt() ? 3.1 : 4.2);
     S.tempo += (tempo - S.tempo) * Math.min(1, dt * 10);
     if (st > 0.05) {
@@ -905,6 +908,7 @@ WELTEN.hof = (function () {
     f.wurzel.position.set(S.x, 0, S.z);
     f.wurzel.rotation.y = S.kurs;
     if (S.z > 51 && modus === 'frei') { gehInsGruene(); return; }
+    if (S.z < -30.5 && modus === 'frei') { gehInsGruene('zufahrt'); return; }
     // Strick zum gefuehrten Pferd
     if (S.fuehrt && S.fuehrt.ort === 'hand') {
       var P2 = S.fuehrt, pos = S.strick.geometry.attributes.position;
@@ -1096,7 +1100,7 @@ WELTEN.hof = (function () {
       P.st.fit = Math.min(1, (P.st.fit || 0) + 0.05);
       HOFTAG.vergeht(1); HOFTAG.zaehle('ritt', 1);
       STAND.speichere();
-      API.start({ zurueckVon: ort });
+      API.start({ zurueckVon: ort, durch: erg && erg.durch });
       HOFLEBEN.nachRitt(P);
       zeigeZustand(P, true);
     }
@@ -1396,6 +1400,7 @@ WELTEN.hof = (function () {
       P.longeZeit = (P.longeZeit || 0) + dt * (P.tempo > 0.5 ? 1 : 0);
     }
     bewegeKamera(dt);
+    HOFTAG.landSicht(kamera, szene.fog ? szene.fog.far + 20 : 560);
     // Aktion in der Naehe
     aktion = modus === 'frei' ? findeAktion() : null;
     KERN.setzeAktion(aktion && aktion.text ? aktion.text : null);
@@ -1480,6 +1485,7 @@ WELTEN.hof = (function () {
         var t = ORT[opt.zurueckVon].tor;
         S.x = t[0]; S.z = t[1] - (opt.zurueckVon === 'rennbahn' || opt.zurueckVon === 'gelaende' || opt.zurueckVon === 'ausritt' ? 1.5 : 0);
         if (opt.zurueckVon === 'ausritt') S.kurs = Math.PI;
+        if (opt.zurueckVon === 'ausritt' && opt.durch === 'zufahrt') { S.x = 20.7; S.z = -28; S.kurs = 0; }      // über die Zufahrt von der Landstraße herein
         if (S.fuehrt) { S.fuehrt.x = S.x + 1.2; S.fuehrt.z = S.z + 1.8; }
       }
       if (STAND.daten.begruesst && STAND.daten.neuigkeiten6 && !STAND.daten.neuigkeiten7) {

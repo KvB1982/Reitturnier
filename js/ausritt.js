@@ -9,7 +9,9 @@
 WELTEN.ausritt = (function () {
   'use strict';
   var WASSER = -0.35, SEE = [-42, 30, 30], START = [0, -104], MITTE = [0, 170], HALB = 320;
-  var RAND = { x0: -302, x1: 302, z0: -127, z1: 472 };
+  var RAND = { x0: -302, x1: 302, z0: -127, z1: 472 };       // das Ausrittquadrat mit seinen Orten (dahinter geht das große Land weiter, js/land.js)
+  // Wege in den Hof: das Tor im Süden des Hofs und die Zufahrt von der Landstraße (x, z wie im Ausritt)
+  var TORE_HOF = { tor: [0, -128], zufahrt: [20.7, -206] };
   // Die Orte: [Kennung, Name, x, z, was die Freundin dazu sagt]
   var ORTE = [
     ['eiche', '🌳 Die alte Eiche', 38, -34, 'Die Eiche ist schon 300 Jahre alt!'],
@@ -49,7 +51,7 @@ WELTEN.ausritt = (function () {
   var mitPferd = true, mitFreundin = true, fuehrt = false, mein = null, ihr = null, startId = null, alle = [];
   var gefunden = {}, gesehen = {}, getan = {}, muenzen = 0, apfelZahl = 0, blumenZahl = 0, pilzZahl = 0, hufeisenZahl = 0, nass = 0, kalt = false;
   var redeZeit = 0, naechsteRede = 25, hinweisAlt = null, tippZeit = 0;
-  var linien = {}, strasse, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
+  var landG = null, linien = {}, strasse, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
   var marken = [], aepfel = [], enten = [], herden = [], pilze = [], hufeisen = [], ringe = [], wasserRinge = [], tore = [];
   var STEG, SITZE = [], stein, schwimmer, fisch, angel = null, entenRuf = 0, strick, zielFahne, traktoren = [], schafe = null, fallBaum = null, muehlRad = null;
   var rennen = null, rennPause = 70, slalom = null, ringSerie = null, schreck = 0;
@@ -108,6 +110,9 @@ WELTEN.ausritt = (function () {
     return null;
   }
   function boden(x, z) {
+    // außerhalb des Ausrittquadrats geht das große Land weiter (js/land.js)
+    var weit = Math.max(Math.abs(x - MITTE[0]), Math.abs(z - MITTE[1]));
+    if (weit >= HALB) return LAND.hoeheOhne(x, z);
     var h = 1.6 + 1.8 * Math.sin(x * 0.031 - 0.5) * Math.cos(z * 0.027 - 0.3) + 0.9 * Math.sin(x * 0.067 - z * 0.049);
     h += buckel(x, z, 58, 78, 9, 900) + buckel(x, z, 232, 18, 7, 1500);                          // Aussichtshügel, Mühlenhügel
     h += buckel(x, z, 150, 232, 14, 5200) + buckel(x, z, 215, 330, 25, 5200) + buckel(x, z, 96, 300, 8, 2600) + buckel(x, z, 250, 180, 9, 3000);   // die Waldberge
@@ -119,9 +124,10 @@ WELTEN.ausritt = (function () {
     h = h * (1 - eben) + 0.8 * eben;
     var see = glatt(SEE[2] + 9, SEE[2] - 12, Math.hypot(x - SEE[0], (z - SEE[1]) * 1.25));       // Mulde für den See
     h = h * (1 - see) + -1.15 * see;
-    if (fluss) { var tal = glatt(9.5, 2.5, fluss.abstand(x, z, 10)); h = h * (1 - tal) + Math.min(h, -0.8) * tal; }   // Bachbett
-    var rand = glatt(HALB - 22, HALB, Math.max(Math.abs(x - MITTE[0]), Math.abs(z - MITTE[1])));
-    return h * (1 - rand) + 0.5 * rand;
+    var rand = glatt(HALB - 22, HALB, weit);
+    if (rand > 0) h = h * (1 - rand) + LAND.hoeheOhne(x, z) * rand;                            // am Rand geht es nahtlos ins große Land über
+    if (fluss) { var tal = glatt(9.5, 2.5, fluss.abstand(x, z, 10)); h = h * (1 - tal) + Math.min(h, -0.8) * tal; }   // Bachbett (fließt am Rand weiter)
+    return h;
   }
   // Brücken und Steg: dort steht man höher als der Boden
   function aufBruecke(x, z) {
@@ -131,7 +137,7 @@ WELTEN.ausritt = (function () {
     }
     return null;
   }
-  function hoehe(x, z) { var b = aufBruecke(x, z), h = boden(x, z); return b ? Math.max(h, b.y) : h; }
+  function hoehe(x, z) { var b = aufBruecke(x, z) || LAND.aufBruecke(x, z), h = boden(x, z); return b ? Math.max(h, b.y) : h; }
   function wald(x, z) {                // wie dicht stehen hier Bäume? 0 = Wiese, 1 = dichter Wald
     if (x > 14 && x < 140 && z > -72 && z < 104) return 1;
     if (x > 40 && z > 128) return Math.hypot(x - 116, z - 372) < 26 ? 0 : 1;
@@ -162,14 +168,68 @@ WELTEN.ausritt = (function () {
     return true;
   }
 
+  // Linien von Bach, Straße und Wegen (braucht auch das Fernbild vom Hof aus)
+  function daten() {
+    if (fluss) return;
+    fluss = linie(FLUSS); strasse = linie(STRASSE);
+    for (var k in WEGE) linien[k] = linie(WEGE[k], k === 'runde');
+  }
+  var fWeg = new THREE.Color(0xc9b386), f2 = new THREE.Color();
+  function bodenFarbe(x, z, h, c) {
+    var w = wald(x, z), fe = inFeld(x, z, 0);
+    if (h < WASSER + 0.2) c.setHex(0xcdbb8a);
+    else if (h < WASSER + 0.55) c.setHex(0xa9c070);
+    else {
+      c.setHex(0x78c456).lerp(f2.setHex(0x4f9a3e), Math.max(0, Math.min(1, (h - 1.5) / 9)));
+      if (w) c.lerp(f2.setHex(0x4a7f38), 0.55 * w);
+      if (fe) { c.setHex(fe[4]); if (fe[5] === 'acker' || fe[5] === 'weizen') c.multiplyScalar(0.9 + 0.1 * Math.sin(x * 2.4)); }
+      c.lerp(fWeg, glatt(3.0, 1.2, wegAbstand(x, z, 4)));
+      c.lerp(f2.setHex(0x8f9198), glatt(6.5, 4.6, strasse.abstand(x, z, 8)));
+    }
+    c.multiplyScalar(0.9 + HERDE.rausch(x * 0.15, 3, z * 0.15, 6) * 0.2);
+    return c;
+  }
+  // Das Ausrittgelände von weitem (für den Hof): grober Boden, See, Bach und einfache Bäume. Nichts zum Anfassen.
+  function fernbild(ziel, o) {
+    o = o || {};
+    daten();
+    var G = new THREE.Group(); G.position.set(0, o.dy || 0, o.dz || 0); ziel.add(G);
+    var ohne = o.ohne || [], Z = 8, nx = HALB * 2 / Z, x0 = MITTE[0] - HALB, z0 = MITTE[1] - HALB, pos = [], col = [], c = new THREE.Color(), i, k, H = [], F = [];
+    function weg(x, z) { return ohne.some(function (R) { return x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; }); }
+    for (k = 0; k <= nx; k++) for (i = 0; i <= nx; i++) { var x = x0 + i * Z, z = z0 + k * Z, h = boden(x, z); H.push(h); bodenFarbe(x, z, h, c); F.push(c.r, c.g, c.b); }
+    function ecke(ii, kk) { var j = kk * (nx + 1) + ii; pos.push(x0 + ii * Z, H[j], z0 + kk * Z); col.push(F[j * 3], F[j * 3 + 1], F[j * 3 + 2]); }
+    for (k = 0; k < nx; k++) for (i = 0; i < nx; i++) {
+      if (weg(x0 + (i + 0.5) * Z, z0 + (k + 0.5) * Z)) continue;
+      ecke(i, k); ecke(i, k + 1); ecke(i + 1, k); ecke(i + 1, k); ecke(i, k + 1); ecke(i + 1, k + 1);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; G.add(m);
+    var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, roughness: 0.15 });
+    var see = new THREE.Mesh(new THREE.CircleGeometry(SEE[2] + 12, 32), wm); see.rotation.x = -Math.PI / 2; see.position.set(SEE[0], WASSER, SEE[1]); G.add(see);
+    var fl = LAND.band(fluss, 17, wm, function () { return WASSER; }); G.add(fl);
+    var st = LAND.band(strasse, 8.4, new THREE.MeshStandardMaterial({ color: 0x7d8088, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), function (q) { return boden(q[0], q[1]) + 0.09; }); G.add(st);
+    // einfache Bäume, so dicht wie im Ausritt
+    var zf = 23, liste = [];
+    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
+    for (i = 0; i < 6000 && liste.length < 900; i++) {
+      var bx = RAND.x0 + zuf() * (RAND.x1 - RAND.x0), bz = RAND.z0 + zuf() * (RAND.z1 - RAND.z0), dicht = wald(bx, bz);
+      if (zuf() > (dicht ? dicht * 0.6 : 0.03)) continue;
+      var hh = boden(bx, bz);
+      if (hh < 0.5 || weg(bx, bz) || wegAbstand(bx, bz, 8) < 4 || strasse.abstand(bx, bz, 9) < 8.5 || inFeld(bx, bz, 3)) continue;
+      liste.push([bx, hh - 0.1, bz, 1.2 + zuf() * 1.3, zuf() < (bz > 120 ? 0.6 : 0.45) ? 1 : 0]);
+    }
+    G.add(LAND.baeume(liste));
+    return G;
+  }
+
   function baue() {
     var i, k, zf = 11;
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
     szene = new THREE.Scene();
-    sonne = BAU.licht(szene, { schatten: 42, nebelNah: 120, nebelFern: 430, himmel: 0xa9d8f2 });
+    sonne = BAU.licht(szene, { schatten: 42, nebelNah: 140, nebelFern: 700, himmel: 0xa9d8f2 });
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
-    fluss = linie(FLUSS); strasse = linie(STRASSE);
-    for (k in WEGE) linien[k] = linie(WEGE[k], k === 'runde');
+    daten();
     // Brücken: Holzbrücke am Bachweg, Straßenbrücke
     [[linien.bach, 3.4, 20, 'holz'], [strasse, 9, 24, 'stein']].forEach(function (e) {
       var best = 1e9, nr = 0;
@@ -182,32 +242,20 @@ WELTEN.ausritt = (function () {
     // ----- der Boden mit Farben: Wiese, Waldboden, Felder, Wege, Ufer -----
     var N = 256, geo = new THREE.PlaneGeometry(HALB * 2, HALB * 2, N, N);
     geo.rotateX(-Math.PI / 2); geo.translate(MITTE[0], 0, MITTE[1]);
-    var pos = geo.attributes.position, farben = new Float32Array(pos.count * 3), c = new THREE.Color(), weg = new THREE.Color(0xc9b386), f2 = new THREE.Color();
+    var pos = geo.attributes.position, farben = new Float32Array(pos.count * 3), c = new THREE.Color();
     for (i = 0; i < pos.count; i++) {
-      var x = pos.getX(i), z = pos.getZ(i), h = boden(x, z), w = wald(x, z), fe = inFeld(x, z, 0);
+      var x = pos.getX(i), z = pos.getZ(i), h = boden(x, z);
       pos.setY(i, h);
-      if (h < WASSER + 0.2) c.setHex(0xcdbb8a);
-      else if (h < WASSER + 0.55) c.setHex(0xa9c070);
-      else {
-        c.setHex(0x78c456).lerp(f2.setHex(0x4f9a3e), Math.max(0, Math.min(1, (h - 1.5) / 9)));
-        if (w) c.lerp(f2.setHex(0x4a7f38), 0.55 * w);
-        if (fe) { c.setHex(fe[4]); if (fe[5] === 'acker' || fe[5] === 'weizen') c.multiplyScalar(0.9 + 0.1 * Math.sin(x * 2.4)); }
-        c.lerp(weg, glatt(3.0, 1.2, wegAbstand(x, z, 4)));
-        c.lerp(f2.setHex(0x8f9198), glatt(6.5, 4.6, strasse.abstand(x, z, 8)));
-      }
-      c.multiplyScalar(0.9 + HERDE.rausch(x * 0.15, 3, z * 0.15, 6) * 0.2);
+      bodenFarbe(x, z, h, c);
       farben[i * 3] = c.r; farben[i * 3 + 1] = c.g; farben[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(farben, 3));
     geo.computeVertexNormals();
     var land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     land.receiveShadow = true; szene.add(land);
-    // rundherum geht die Wiese weiter (vier Streifen, damit See und Bach frei bleiben)
-    [[0, -1, 7000, 3180], [0, 1, 7000, 3180], [-1, 0, 3180, 640], [1, 0, 3180, 640]].forEach(function (e) {
-      var fern = BAU.netz(new THREE.PlaneGeometry(e[2], e[3]), 0x74bd55, szene, MITTE[0] + e[0] * (HALB + e[2] / 2), 0.5, MITTE[1] + e[1] * (HALB + e[3] / 2));
-      fern.rotation.x = -Math.PI / 2; fern.castShadow = false;
-    });
-    NATUR.berge(szene, MITTE[0], MITTE[1], 1250, 4);
+    // rundherum: das große Land mit Flüssen, Straßen, Dörfern, Bauernhöfen und Wäldern (js/land.js)
+    landG = LAND.baue(szene, { ohne: [LAND.Q], sperre: baum, baum: baum });
+    NATUR.berge(szene, MITTE[0], MITTE[1], 1900, 4);
     himmel = NATUR.himmel(szene, { wolken: 18, voegel: 4, hoch: 22 });
     // Wasser: See und Bach
     var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, transparent: true, opacity: 0.8, roughness: 0.15 });
@@ -426,7 +474,11 @@ WELTEN.ausritt = (function () {
     var st = new THREE.Group(); st.position.set(0, boden(0, -124), -124); szene.add(st);
     BAU.walze(0.18, 0.2, 4, 0x7a4a2a, st, -2.6, 2, 0); BAU.walze(0.18, 0.2, 4, 0x7a4a2a, st, 2.6, 2, 0); BAU.kasten(6.2, 1.0, 0.2, 0x2f7d3a, st, 0, 4, 0);
     var ts = BAU.tafel('🏡 Zum Pferdehof', 0.6, { grund: null, farbe: '#ffffff', schrift: 60 }); ts.position.set(0, 4, 0.12); st.add(ts);
-    szene.add(BAU.zaun([[-120, -126], [-3, -126]], { farbe: 0x8a5a33, boden: boden })); szene.add(BAU.zaun([[3, -126], [120, -126]], { farbe: 0x8a5a33, boden: boden }));
+    // der Zaun läuft rund um den Hof; Lücken für das Tor im Süden und die Zufahrt im Norden
+    var HS = LAND.HOFSPERRE, zx = TORE_HOF.zufahrt[0];
+    szene.add(BAU.zaun([[-3, HS.z1], [HS.x0, HS.z1], [HS.x0, HS.z0], [zx - 2.2, HS.z0]], { farbe: 0x8a5a33, boden: boden }));
+    szene.add(BAU.zaun([[zx + 2.2, HS.z0], [HS.x1, HS.z0], [HS.x1, HS.z1], [3, HS.z1]], { farbe: 0x8a5a33, boden: boden }));
+    var zt0 = BAU.tafel('🏡 Reiterhof', 0.6, { grund: '#2f7d3a', farbe: '#ffffff', schrift: 60 }); zt0.position.set(zx + 3.2, boden(zx + 3.2, HS.z0 - 1) + 1.8, HS.z0 - 1); zt0.rotation.y = Math.PI; szene.add(zt0);
     var stallAlt = [BAU.kasten(21, 3, 14, 0xe9dcc3, szene, -8, 2, -152), BAU.kasten(22, 2.4, 15, 0xa9432f, szene, -8, 4.6, -152)];
     MODELLE3D.setze('stall', szene, { x: -8, y: 0.4, z: -152, masse: [21.8, 6.8, 16.4], statt: stallAlt });
     MODELLE3D.setze('wohnhaus', szene, { x: 24, y: 0.4, z: -166, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2] });
@@ -542,7 +594,16 @@ WELTEN.ausritt = (function () {
 
   // ---------- Grenzen: Rand, Bäume, Häuser, Baumstämme ----------
   function grenze(r) {
-    r.x = Math.max(RAND.x0, Math.min(RAND.x1, r.x)); r.z = Math.max(RAND.z0 + (Math.abs(r.x) < 2.6 ? -3 : 0), Math.min(RAND.z1, r.z));
+    // ganz außen hört das Land auf; der Hof selbst ist eingezäunt: hinein geht es nur durchs Tor oder über die Zufahrt
+    var LB = LAND.B, HS = LAND.HOFSPERRE, rad0 = r.radius || 0.55;
+    r.x = Math.max(LB.x0 + 40, Math.min(LB.x1 - 40, r.x)); r.z = Math.max(LB.z0 + 40, Math.min(LB.z1 - 40, r.z));
+    if (r.x > HS.x0 - rad0 && r.x < HS.x1 + rad0 && r.z > HS.z0 - rad0 && r.z < HS.z1 + rad0) {
+      var imTor = Math.abs(r.x) < 2.6 && r.z > HS.z1 - 6, inZufahrt = r.x > TORE_HOF.zufahrt[0] - 1.6 && r.x < TORE_HOF.zufahrt[0] + 1.6 && r.z < HS.z0 + 8;
+      if (!imTor && !inZufahrt) {
+        var li0 = r.x - (HS.x0 - rad0), re0 = HS.x1 + rad0 - r.x, ob0 = r.z - (HS.z0 - rad0), un0 = HS.z1 + rad0 - r.z, m0 = Math.min(li0, re0, ob0, un0);
+        if (m0 === li0) r.x = HS.x0 - rad0; else if (m0 === re0) r.x = HS.x1 + rad0; else if (m0 === ob0) r.z = HS.z0 - rad0; else r.z = HS.z1 + rad0;
+      }
+    }
     var cx = Math.floor(r.x / 8), cz = Math.floor(r.z / 8), i, t, dx, dz, e, min, rad = r.radius || 0.55;
     for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
       var zelle = baumRaster[(cx + a) + ',' + (cz + b)];
@@ -684,7 +745,11 @@ WELTEN.ausritt = (function () {
     sage(nacht ? 'Alle da? Dann los! Immer den Leuchtbändern nach. Und bleibt schön zusammen.' : 'Los geht’s! Folge einfach dem Weg, ich bleibe bei dir.', 7, true);
     if (opt.zuFuss || !mitPferd) { steigeAb(true); if (mitPferd) { fuehrt = true; meins.setzeKopfTief(0); if (mitFreundin) freund.setzeKopfTief(0); } }
     // ohne Pferd steht man gleich am Tor (das Pferd, neben dem man sonst absteigt, ist dann weit weg versteckt)
-    if (!mitPferd) { I.x = START[0]; I.z = opt.vomHof ? -121 : START[1]; I.kurs = 0; kamW = Math.PI; B.x = I.x - 1.2; B.z = I.z - 0.8; B.kurs = 0; kamera.userData.sprung = true; }
+    if (!mitPferd) {
+      var zuf = opt.durch === 'zufahrt', sk = zuf ? Math.PI : 0;
+      I.x = zuf ? TORE_HOF.zufahrt[0] : START[0]; I.z = zuf ? TORE_HOF.zufahrt[1] - 3 : opt.vomHof ? -121 : START[1]; I.kurs = sk; kamW = sk + Math.PI;
+      B.x = I.x - 1.2; B.z = I.z - 0.8 * Math.cos(sk); B.kurs = sk; kamera.userData.sprung = true;
+    }
     if (nacht) return;
     if (!mitPferd) tipp('🥾 Du bist zu Fuß unterwegs. Mit einem Pferd vom Hof kommst du viel weiter!', 6);
     else if (opt.vomHof) sage(opt.reitet ? 'Warte, ich komme mit! Hier draußen dürfen wir traben und galoppieren.' : 'Warte, ich komme mit! Steig auf, wann du willst.', 6);
@@ -977,9 +1042,10 @@ WELTEN.ausritt = (function () {
       if (el > 0.05) { e.x += ex / el * ev; e.z += ez / el * ev; e.g.rotation.y = Math.atan2(ex, ez); }
       e.g.position.set(e.x, WASSER + 0.08 + Math.sin(zeit * (entenRuf > 0 ? 9 : 2) + e.r) * (entenRuf > 0 && el < 0.3 ? 0.05 : 0.02), e.z);
     });
-    // nur die Waldstücke in der Nähe zeichnen
+    // nur die Waldstücke in der Nähe zeichnen (das große Land: js/land.js)
+    LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
     stuecke.forEach(function (s) {
-      s.g.visible = Math.hypot(s.x - kamera.position.x, s.z - kamera.position.z) < szene.fog.far + 20;
+      s.g.visible = Math.hypot(s.x - kamera.position.x, s.z - kamera.position.z) < (s.weit || 450);
       if (s.fertig || !s.g.visible) return;
       s.zahl = 0; s.g.traverse(function (t) { if (t.isInstancedMesh) { s.zahl++; if (!t.userData.knapp) { t.userData.knapp = true; t.computeBoundingSphere(); t.frustumCulled = true; } } });
       if (s.zahl > 6 || MODELLE3D.aus() || zeit - (s.t0 = s.t0 || zeit) > 30) s.fertig = true;
@@ -994,6 +1060,12 @@ WELTEN.ausritt = (function () {
     if (modus === 'ritt') lenk = reite(dt);
     else if (modus === 'fuss') zuFuss(dt);
     else { M.wunsch = 0; M.eigen = 0; }
+    // durchs Hoftor oder die Zufahrt hinein: dann ist man ohne Pause wieder auf dem Hof
+    if ((modus === 'ritt' || modus === 'fuss') && opt.hof && !nacht && dauer > 2) {
+      var wo = ichOrt(), HS = LAND.HOFSPERRE;
+      if (Math.abs(wo[0]) < 2.6 && wo[1] < HS.z1 - 1.5) { heimDurch('tor'); return; }
+      if (Math.abs(wo[0] - TORE_HOF.zufahrt[0]) < 1.6 && wo[1] > HS.z0 + 2.5) { heimDurch('zufahrt'); return; }
+    }
     // Ist ein Pferd ausgerissen? (js/ausreisser.js) Dann gibt es Spuren, Zeugen und den Ausreißer selbst.
     var AR = modus === 'ritt' || modus === 'fuss' ? AUSREISSER.ausrittSchritt(dt, zeit, modus === 'fuss'
       ? { x: I.x, z: I.z, y: ich.wurzel.position.y, tempo: I.tempo, kurs: I.kurs, blick: kamW + Math.PI, fuss: true, frei: !I.sitzt && !angel && I.poseZeit <= 0 }
@@ -1265,6 +1337,18 @@ WELTEN.ausritt = (function () {
       [{ text: mitPferd ? 'Weiter reiten' : 'Weiter spazieren', aktion: function () { KERN.schliesseKarte(); modus = alt; dauer = 0; } },
        { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o = opt; raeumeAuf(); REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id } : null); } }]);
   }
+  // ohne Halt zurück auf den Hof (durch das Tor oder über die Zufahrt)
+  function heimDurch(durch) {
+    if (rennen) beendeRennen(null);
+    modus = 'fertig';
+    KERN.setzeAktion(null); REITEN.zweit(null); setzeHinweis(null);
+    var n = Object.keys(gefunden).length, id = mein && mein.def ? mein.id : startId;
+    if (sturmLauf && WETTER.gewitter()) { STAND.daten.wetterRest = 75; if (sturmLauf.t < 170 && !sturmLauf.lohn) { sturmLauf.lohn = true; lohn(6, '⛈️ Rechtzeitig vor dem Unwetter am Hof!'); } }
+    STAND.speichere();
+    if (n || apfelZahl || muenzen) KERN.meldung('🏡 Zurück auf dem Hof' + (n ? ' · ⭐ ' + n + ' Orte' : '') + (apfelZahl ? ' · 🍎 ' + apfelZahl : '') + (muenzen ? ' · +' + muenzen + ' 🪙' : ''), 'gut');
+    var o = opt; raeumeAuf();
+    REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch } : { durch: durch });
+  }
   function raeumeAuf() {
     if (modus === 'fuss' || ich.wurzel.parent !== szene) { if (ich.wurzel.parent) ich.wurzel.parent.remove(ich.wurzel); szene.add(ich.wurzel); }
     modus = 'aus'; setzeHinweis(null); REITEN.zweit(null); if (radar) radar.el.style.display = 'none';
@@ -1275,31 +1359,52 @@ WELTEN.ausritt = (function () {
   }
 
   // ---------- Radar oben in der Ecke und die große Landkarte ----------
-  var karteBild = null, radar = null, radarZeit = 0, KARTE_PX = 512, HOF_ORT = [0, -128];
-  function kx(x) { return (x - MITTE[0] + HALB) / (HALB * 2) * KARTE_PX; }
-  function kz(z) { return (z - MITTE[1] + HALB) / (HALB * 2) * KARTE_PX; }
+  // Die Karte zeigt das ganze Land (js/land.js); das Ausrittquadrat ist darin genauer gemalt.
+  var karteBild = null, radar = null, radarZeit = 0, KARTE_PX = 2048, HOF_ORT = [0, -128], KMITTE = [0, 50], KHALB = 1050, kartenZoom = 'nah';
+  function kx(x) { return (x - KMITTE[0] + KHALB) / (KHALB * 2) * KARTE_PX; }
+  function kz(z) { return (z - KMITTE[1] + KHALB) / (KHALB * 2) * KARTE_PX; }
   function maleKarte() {
     if (karteBild) return karteBild;
-    var N = 128, klein = document.createElement('canvas'); klein.width = klein.height = N;
-    var g = klein.getContext('2d'), bild = g.createImageData(N, N), c = new THREE.Color(), f2 = new THREE.Color(), i = 0;
+    var N = 320, klein = document.createElement('canvas'); klein.width = klein.height = N;
+    var g = klein.getContext('2d'), bild = g.createImageData(N, N), c = new THREE.Color(), f2 = new THREE.Color(), i = 0, Q = LAND.Q;
     for (var py = 0; py < N; py++) for (var px = 0; px < N; px++) {
-      var x = MITTE[0] - HALB + (px + 0.5) / N * HALB * 2, z = MITTE[1] - HALB + (py + 0.5) / N * HALB * 2, h = boden(x, z), fe = inFeld(x, z, 0), w = wald(x, z);
-      if (h < WASSER) c.setHex(0x5aa9e0);
-      else if (fe) c.setHex(fe[4]);
-      else { c.setHex(0x9bd66f).lerp(f2.setHex(0x6fae4f), Math.max(0, Math.min(1, (h - 1.5) / 14))); if (w) c.lerp(f2.setHex(0x2f7a3a), 0.75 * Math.min(1, w)); if (h > 17) c.lerp(f2.setHex(0xb9b6a8), Math.min(1, (h - 17) / 9)); }
-      c.convertLinearToSRGB();
+      var x = KMITTE[0] - KHALB + (px + 0.5) / N * KHALB * 2, z = KMITTE[1] - KHALB + (py + 0.5) / N * KHALB * 2;
+      if (x < Q.x0 || x > Q.x1 || z < Q.z0 || z > Q.z1) {
+        var hl = LAND.hoeheOhne(x, z);
+        if (LAND.wasserStand(x, z) !== null && hl < LAND.wasserStand(x, z)) c.setHex(0x5aa9e0);
+        else { LAND.farbe(x, z, hl, c); c.lerp(f2.setHex(0x2f7a3a), 0.6 * LAND.waldDichte(x, z)); }
+      } else {
+        var h = boden(x, z), fe = inFeld(x, z, 0), w = wald(x, z);
+        if (h < WASSER) c.setHex(0x5aa9e0);
+        else if (fe) c.setHex(fe[4]);
+        else { c.setHex(0x9bd66f).lerp(f2.setHex(0x6fae4f), Math.max(0, Math.min(1, (h - 1.5) / 14))); if (w) c.lerp(f2.setHex(0x2f7a3a), 0.75 * Math.min(1, w)); if (h > 17) c.lerp(f2.setHex(0xb9b6a8), Math.min(1, (h - 17) / 9)); }
+        c.convertLinearToSRGB();
+      }
+      if (x < Q.x0 || x > Q.x1 || z < Q.z0 || z > Q.z1) c.convertLinearToSRGB();
       bild.data[i++] = c.r * 255; bild.data[i++] = c.g * 255; bild.data[i++] = c.b * 255; bild.data[i++] = 255;
     }
     g.putImageData(bild, 0, 0);
     karteBild = document.createElement('canvas'); karteBild.width = karteBild.height = KARTE_PX;
     g = karteBild.getContext('2d');
     g.imageSmoothingEnabled = true; g.drawImage(klein, 0, 0, KARTE_PX, KARTE_PX);
+    var ma = KARTE_PX / (KHALB * 2);
+    LAND.zeichneKarte(g, kx, kz, ma, true);
     function zug(L, farbe, breit) { g.strokeStyle = farbe; g.lineWidth = breit; g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.p.forEach(function (q, j) { if (j) g.lineTo(kx(q[0]), kz(q[1])); else g.moveTo(kx(q[0]), kz(q[1])); }); g.stroke(); }
     zug(fluss, '#5aa9e0', 7);
     zug(strasse, '#ffffff', 8); zug(strasse, '#8d9098', 5.5);
     for (var k in linien) { zug(linien[k], '#8a6a3a', 4.2); zug(linien[k], '#f1dfae', 2.6); }
-    // der Hof im Norden
-    g.fillStyle = '#b5482f'; g.fillRect(kx(-14), kz(-146), 22, 12); g.fillStyle = '#7a3b12'; g.fillRect(kx(-2.5), kz(-131), 4, 6);
+    // der Hof im Norden: Zaun, Stall, Tor und Zufahrt
+    var HS = LAND.HOFSPERRE;
+    g.fillStyle = 'rgba(217,201,163,0.85)'; g.fillRect(kx(HS.x0), kz(HS.z0), (HS.x1 - HS.x0) * ma, (HS.z1 - HS.z0) * ma);
+    g.strokeStyle = '#8a5a33'; g.lineWidth = 2; g.strokeRect(kx(HS.x0), kz(HS.z0), (HS.x1 - HS.x0) * ma, (HS.z1 - HS.z0) * ma);
+    g.fillStyle = '#b5482f'; g.fillRect(kx(-20), kz(-183.5), 20 * ma, 13 * ma);
+    g.fillStyle = '#d9c9a3'; g.fillRect(kx(19), kz(-208), 3.5 * ma, 22 * ma);
+    // Namen der Dörfer und Höfe
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    function schrift(text, x, y, gr) { g.font = 'bold ' + gr + 'px sans-serif'; g.lineWidth = 5; g.strokeStyle = 'rgba(255,250,240,0.92)'; g.strokeText(text, x, y); g.fillStyle = '#5a2c0c'; g.fillText(text, x, y); }
+    LAND.DOERFER.forEach(function (D) { schrift('🏘️ ' + D.name, kx(D.x), kz(D.z), 26); });
+    LAND.HOEFE.forEach(function (H) { schrift('🐄 ' + H.name, kx(H.x), kz(H.z), 18); });
+    g.font = 'italic bold 20px sans-serif'; g.fillStyle = '#1f5f99'; g.fillText(LAND.SEE.name, kx(LAND.SEE.x), kz(LAND.SEE.z));
     return karteBild;
   }
   function baueRadar() {
@@ -1318,7 +1423,7 @@ WELTEN.ausritt = (function () {
     g.restore();
   }
   function zeichneRadar() {
-    var g = radar.g, G = 264, m = G / 2, WEIT = 125, o = ichOrt(), ma = (m - 6) / WEIT, bild = maleKarte(), jeM = KARTE_PX / (HALB * 2);
+    var g = radar.g, G = 264, m = G / 2, WEIT = 125, o = ichOrt(), ma = (m - 6) / WEIT, bild = maleKarte(), jeM = KARTE_PX / (KHALB * 2);
     g.clearRect(0, 0, G, G);
     g.save(); g.beginPath(); g.arc(m, m, m - 6, 0, 6.2832); g.clip();
     g.fillStyle = '#9bd66f'; g.fillRect(0, 0, G, G);
@@ -1342,30 +1447,38 @@ WELTEN.ausritt = (function () {
     g.strokeStyle = sturm && Math.sin(zeit * 7) > 0 ? '#e8413c' : '#fffaf0'; g.lineWidth = 7; g.beginPath(); g.arc(m, m, m - 5, 0, 6.2832); g.stroke();
     g.fillStyle = '#7a3b12'; g.font = 'bold 22px sans-serif'; g.fillText('N', m, 22);
   }
-  function zeigeLandkarte() {
-    if (modus !== 'ritt' && modus !== 'fuss') return;
-    var alt = modus; modus = 'karte';
+  function zeigeLandkarte(zoom, alt0) {
+    if (!alt0 && modus !== 'ritt' && modus !== 'fuss') return;
+    var alt = alt0 || modus; modus = 'karte';
+    if (zoom) kartenZoom = zoom;
     M.eigen = 0; M.wunsch = 0;
-    var n = Object.keys(gefunden).length;
+    var n = Object.keys(gefunden).length, ganz = kartenZoom === 'ganz';
     KERN.zeigeKarte('mitte', '<h2>🗺️ Landkarte</h2><canvas id="landkarte" width="720" height="720" style="width:100%;max-width:min(560px,62vh);border-radius:14px;display:block;margin:0 auto"></canvas>' +
-      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof, dort geht es nach Hause · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div>',
-      [{ text: 'Weiter', aktion: function () { KERN.schliesseKarte(); modus = alt; } }]);
-    var c = document.getElementById('landkarte'), g = c.getContext('2d'), ma = 720 / KARTE_PX, o = alt === 'fuss' ? [I.x, I.z, kamW + Math.PI] : [M.x, M.z, M.kurs];
-    g.drawImage(maleKarte(), 0, 0, 720, 720);
+      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof (durchs Tor oder über die Zufahrt geht es hinein) · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div>',
+      [{ text: 'Weiter', aktion: function () { KERN.schliesseKarte(); modus = alt; } },
+       { text: ganz ? '🔍 Näher ran' : '🌍 Ganzes Land', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); zeigeLandkarte(ganz ? 'nah' : 'ganz', alt); } }]);
+    var c = document.getElementById('landkarte'), g = c.getContext('2d'), o = alt === 'fuss' ? [I.x, I.z, kamW + Math.PI] : [M.x, M.z, M.kurs];
+    // Ausschnitt: ganz = das ganze Land, nah = 700 m rund um dich
+    var spann = ganz ? KHALB * 2 : 700, x0 = ganz ? KMITTE[0] - KHALB : o[0] - spann / 2, z0 = ganz ? KMITTE[1] - KHALB : o[1] - spann / 2;
+    if (!ganz) { x0 = Math.max(KMITTE[0] - KHALB, Math.min(KMITTE[0] + KHALB - spann, x0)); z0 = Math.max(KMITTE[1] - KHALB, Math.min(KMITTE[1] + KHALB - spann, z0)); }
+    var ma = 720 / spann;
+    function P(x, z) { return [(x - x0) * ma, (z - z0) * ma]; }
+    g.drawImage(maleKarte(), kx(x0), kz(z0), spann * KARTE_PX / (KHALB * 2), spann * KARTE_PX / (KHALB * 2), 0, 0, 720, 720);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     function schrift(text, x, y, gr) { g.font = 'bold ' + gr + 'px sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,250,240,0.92)'; g.strokeText(text, x, y); g.fillStyle = '#5a2c0c'; g.fillText(text, x, y); }
     ORTE.forEach(function (O) {
-      var x = kx(O[2]) * ma, y = kz(O[3]) * ma, da = gefunden[O[0]], teile = O[1].split(' ');
-      g.font = '26px sans-serif'; g.fillText(da ? teile[0] : '⭐', x, y);
-      schrift(da ? teile.slice(1).join(' ').replace(/^(Der|Die|Das) /, '') : '?', Math.max(60, Math.min(660, x)), y + 22, da ? 15 : 17);
+      var q = P(O[2], O[3]), da = gefunden[O[0]], teile = O[1].split(' ');
+      if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return;
+      g.font = (ganz ? 16 : 26) + 'px sans-serif'; g.fillText(da ? teile[0] : '⭐', q[0], q[1]);
+      if (!ganz) schrift(da ? teile.slice(1).join(' ').replace(/^(Der|Die|Das) /, '') : '?', Math.max(60, Math.min(660, q[0])), q[1] + 22, da ? 15 : 17);
     });
-    var hx = kx(HOF_ORT[0]) * ma, hy = kz(HOF_ORT[1]) * ma;
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(hx, hy, 19, 0, 6.2832); g.fill(); g.strokeStyle = '#e8413c'; g.lineWidth = 3; g.stroke();
-    g.font = '26px sans-serif'; g.fillText('🏡', hx, hy + 1); schrift('Pferdehof', hx + 68, hy, 16);
-    if (mitFreundin) { var fx = kx(alt === 'fuss' ? B.x : F.x) * ma, fy = kz(alt === 'fuss' ? B.z : F.z) * ma; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(fx, fy, 8, 0, 6.2832); g.fill(); g.fillStyle = '#e84393'; g.beginPath(); g.arc(fx, fy, 5.5, 0, 6.2832); g.fill(); }
-    var px = kx(o[0]) * ma, py = kz(o[1]) * ma;
-    g.strokeStyle = '#2a6fd6'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 22, 0, 6.2832); g.stroke();
-    pfeilAuf(g, px, py, o[2], 13, '#2a6fd6'); schrift('Du', px, py - 32, 16);
+    var qh = P(HOF_ORT[0], HOF_ORT[1] - 30);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(qh[0], qh[1], 19, 0, 6.2832); g.fill(); g.strokeStyle = '#e8413c'; g.lineWidth = 3; g.stroke();
+    g.font = '26px sans-serif'; g.fillText('🏡', qh[0], qh[1] + 1); schrift('Pferdehof', qh[0] + 68, qh[1], 16);
+    if (mitFreundin) { var qf = P(alt === 'fuss' ? B.x : F.x, alt === 'fuss' ? B.z : F.z); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(qf[0], qf[1], 8, 0, 6.2832); g.fill(); g.fillStyle = '#e84393'; g.beginPath(); g.arc(qf[0], qf[1], 5.5, 0, 6.2832); g.fill(); }
+    var qp = P(o[0], o[1]);
+    g.strokeStyle = '#2a6fd6'; g.lineWidth = 3; g.beginPath(); g.arc(qp[0], qp[1], 22, 0, 6.2832); g.stroke();
+    pfeilAuf(g, qp[0], qp[1], o[2], 13, '#2a6fd6'); schrift('Du', qp[0], qp[1] - 32, 16);
     schrift('N', 700, 20, 20); schrift('▲', 700, 40, 14);
   }
 
@@ -1430,10 +1543,11 @@ WELTEN.ausritt = (function () {
       if (!blitzHoerer) { blitzHoerer = true; STURM.beiBlitz(beiBlitz); }
       if (fallBaum) { fallBaum.t = -1; fallBaum.g.rotation.x = 0; fallBaum.stamm.da = false; }
       if (schafe) { schafe.zustand = 'links'; schafe.x = schafe.x0; schafe.z = schafe.z0; schafe.tiere.forEach(function (T) { T.x = schafe.x + T.dx; T.z = schafe.z + T.dz; }); }
-      var sz = opt.vomHof ? -121 : START[1];
-      M.setze(START[0], sz, 0); M.eigen = 0; F.setze(START[0] - 2.6, sz - 1.2, 0);
-      FO.x = 5; FO.z = sz - 3; FO.tempo = 0;
-      I.x = 0; I.z = sz; I.kurs = 0; I.sitzt = null; I.pose = null; I.poseZeit = 0; I.tempo = 0; kamW = Math.PI;
+      var sz = opt.vomHof ? -121 : START[1], sx = START[0], sk = 0;
+      if (opt.durch === 'zufahrt') { sx = TORE_HOF.zufahrt[0]; sz = TORE_HOF.zufahrt[1] - 3; sk = Math.PI; }        // über die Zufahrt hinaus auf die Landstraße
+      M.setze(sx, sz, sk); M.eigen = 0; F.setze(sx - 2.6 * Math.cos(sk), sz - 1.2 * Math.cos(sk), sk);
+      FO.x = sx + 5; FO.z = sz - 3 * Math.cos(sk); FO.tempo = 0;
+      I.x = sx; I.z = sz; I.kurs = sk; I.sitzt = null; I.pose = null; I.poseZeit = 0; I.tempo = 0; kamW = sk + Math.PI;
       meins.wurzel.visible = mitPferd; freund.wurzel.visible = mitFreundin && mitPferd; freundin.wurzel.visible = mitFreundin;
       if (!mitPferd) { M.setze(0, -400, 0); F.setze(4, -400, 0); }
       ich.setzeOutfit(KERN.spieler().outfit); ich.setzeHelm(true);
@@ -1460,6 +1574,7 @@ WELTEN.ausritt = (function () {
     zurueck: function () { if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
     verlaesst: function () { raeumeAuf(); },
     landkarte: zeigeLandkarte, tasteGedrueckt: function (code) { if (code === 'KeyK') zeigeLandkarte(); }, sturm: function (sek) { sturmIn = sek; return sturmLauf; },
+    fernbild: fernbild,
     zustand: function () { return { M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; } } }; },
     steigeAb: steigeAb, steigeAuf: steigeAuf, fuehre: fuehre, tausche: tausche
   };
