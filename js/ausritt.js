@@ -12,6 +12,8 @@ WELTEN.ausritt = (function () {
   var RAND = { x0: -302, x1: 302, z0: -127, z1: 472 };       // das Ausrittquadrat mit seinen Orten (dahinter geht das große Land weiter, js/land.js)
   // Wege in den Hof: das Tor im Süden des Hofs und die Zufahrt von der Landstraße (x, z wie im Ausritt)
   var TORE_HOF = { tor: [0, -128], zufahrt: [20.7, -206] };
+  var HOFZAUN_Z = 47 - LAND.DZ, hofZaun = null, fussTipp = false;           // Zaun im Süden des Hofs (auf dem Hof bei z = 47)
+  function hofOffen() { return !!(opt && opt.hof && !nacht); }
   // Die Orte: [Kennung, Name, x, z, was die Freundin dazu sagt]
   var ORTE = [
     ['eiche', '🌳 Die alte Eiche', 38, -34, 'Die Eiche ist schon 300 Jahre alt!'],
@@ -150,7 +152,6 @@ WELTEN.ausritt = (function () {
     if (z > 448 || x > 262) return 0.8;
     return 0;
   }
-
   // Band entlang einer Linie, das sich an den Boden schmiegt (Wege, Straße, Bach)
   function band(L, breit, farbe, hoch, o) {
     o = o || {};
@@ -478,8 +479,11 @@ WELTEN.ausritt = (function () {
     var ts = BAU.tafel('🏡 Zum Pferdehof', 0.6, { grund: null, farbe: '#ffffff', schrift: 60 }); ts.position.set(0, 4, 0.12); st.add(ts);
     // der Zaun läuft rund um den Hof; Lücken für das Tor im Süden und die Zufahrt im Norden
     var HS = LAND.HOFSPERRE, zx = TORE_HOF.zufahrt[0];
-    szene.add(BAU.zaun([[-3, HS.z1], [HS.x0, HS.z1], [HS.x0, HS.z0], [zx - 2.2, HS.z0]], { farbe: 0x8a5a33, boden: boden }));
-    szene.add(BAU.zaun([[zx + 2.2, HS.z0], [HS.x1, HS.z0], [HS.x1, HS.z1], [3, HS.z1]], { farbe: 0x8a5a33, boden: boden }));
+    // Kommt man vom Hof, ist der Hof nach allen Seiten offen (hofOffen); nur beim Ausritt aus dem Menü steht der Zaun ringsum
+    hofZaun = new THREE.Group(); szene.add(hofZaun);
+    hofZaun.add(BAU.zaun([[[-3, HS.z1], [HS.x0, HS.z1], [HS.x0, HS.z0], [zx - 2.2, HS.z0]], [[zx + 2.2, HS.z0], [HS.x1, HS.z0], [HS.x1, HS.z1], [3, HS.z1]]], { farbe: 0x8a5a33, boden: boden }));
+    // der Zaun im Süden des Hofs (derselbe wie auf dem Hof, mit Lücke am Tor): steht immer
+    szene.add(BAU.zaun([[-60, -37], [-31, -3.4], [3.4, 33], [39, 62]].map(function (a) { return [[a[0], HOFZAUN_Z], [a[1], HOFZAUN_Z]]; }), { farbe: 0x8a5a33, boden: boden }));
     var zt0 = BAU.tafel('🏡 Reiterhof', 0.6, { grund: '#2f7d3a', farbe: '#ffffff', schrift: 60 }); zt0.position.set(zx + 3.2, boden(zx + 3.2, HS.z0 - 1) + 1.8, HS.z0 - 1); zt0.rotation.y = Math.PI; szene.add(zt0);
     var stallAlt = [BAU.kasten(21, 3, 14, 0xe9dcc3, szene, -8, 2, -152), BAU.kasten(22, 2.4, 15, 0xa9432f, szene, -8, 4.6, -152)];
     MODELLE3D.setze('stall', szene, { x: -8, y: 0.4, z: -152, masse: [21.8, 6.8, 16.4], statt: stallAlt });
@@ -848,7 +852,7 @@ WELTEN.ausritt = (function () {
     // ganz außen hört das Land auf; der Hof selbst ist eingezäunt: hinein geht es nur durchs Tor oder über die Zufahrt
     var LB = LAND.B, HS = LAND.HOFSPERRE, rad0 = r.radius || 0.55;
     r.x = Math.max(LB.x0 + 40, Math.min(LB.x1 - 40, r.x)); r.z = Math.max(LB.z0 + 40, Math.min(LB.z1 - 40, r.z));
-    if (r.x > HS.x0 - rad0 && r.x < HS.x1 + rad0 && r.z > HS.z0 - rad0 && r.z < HS.z1 + rad0) {
+    if (!hofOffen() && r.x > HS.x0 - rad0 && r.x < HS.x1 + rad0 && r.z > HS.z0 - rad0 && r.z < HS.z1 + rad0) {
       var imTor = Math.abs(r.x) < 2.6 && r.z > HS.z1 - 6, inZufahrt = r.x > TORE_HOF.zufahrt[0] - 1.6 && r.x < TORE_HOF.zufahrt[0] + 1.6 && r.z < HS.z0 + 8;
       if (!imTor && !inZufahrt) {
         var li0 = r.x - (HS.x0 - rad0), re0 = HS.x1 + rad0 - r.x, ob0 = r.z - (HS.z0 - rad0), un0 = HS.z1 + rad0 - r.z, m0 = Math.min(li0, re0, ob0, un0);
@@ -1000,10 +1004,12 @@ WELTEN.ausritt = (function () {
     if (!mitPferd) {
       var zuf = opt.durch === 'zufahrt', sk = zuf ? Math.PI : 0;
       I.x = zuf ? TORE_HOF.zufahrt[0] : START[0]; I.z = zuf ? TORE_HOF.zufahrt[1] - 3 : opt.vomHof ? -121 : START[1]; I.kurs = sk; kamW = sk + Math.PI;
+      var dw = opt.durch && typeof opt.durch === 'object' ? opt.durch : null;
+      if (dw) { sk = dw.kurs; I.x = dw.x; I.z = dw.z; I.kurs = sk; kamW = typeof dw.w === 'number' ? dw.w : sk + Math.PI; }
       B.x = I.x - 1.2; B.z = I.z - 0.8 * Math.cos(sk); B.kurs = sk; kamera.userData.sprung = true;
     }
     if (nacht) return;
-    if (!mitPferd) tipp('🥾 Du bist zu Fuß unterwegs. Mit einem Pferd vom Hof kommst du viel weiter!', 6);
+    if (!mitPferd && !fussTipp) { fussTipp = true; tipp('🥾 Du bist zu Fuß unterwegs. Mit einem Pferd vom Hof kommst du viel weiter!', 6); }
     else if (opt.vomHof) sage(opt.reitet ? 'Warte, ich komme mit! Hier draußen dürfen wir traben und galoppieren.' : 'Warte, ich komme mit! Steig auf, wann du willst.', 6);
   }
 
@@ -1316,10 +1322,12 @@ WELTEN.ausritt = (function () {
     else { M.wunsch = 0; M.eigen = 0; }
     // durchs Hoftor oder die Zufahrt hinein: dann ist man ohne Pause wieder auf dem Hof
     if ((modus === 'ritt' || modus === 'fuss') && opt.hof && !nacht && dauer > 2) {
+      // seit 02.12.2026 von allen Seiten: Wer 1,5 m über die Hofgrenze geht oder reitet, ist auf dem Hof (an derselben Stelle)
       var wo = ichOrt(), HS = LAND.HOFSPERRE;
-      var imHof = wo[1] > HS.z0 && wo[1] < HS.z1;     // nur innerhalb des Hofzauns, nicht irgendwo nördlich davon
-      if (imHof && Math.abs(wo[0]) < 2.6 && wo[1] < HS.z1 - 1.5) { heimDurch('tor'); return; }
-      if (imHof && Math.abs(wo[0] - TORE_HOF.zufahrt[0]) < 1.6 && wo[1] > HS.z0 + 2.5) { heimDurch('zufahrt'); return; }
+      if (wo[0] > HS.x0 + 1.5 && wo[0] < HS.x1 - 1.5 && wo[1] > HS.z0 + 1.5 && wo[1] < HS.z1 - 1.5) {
+        heimDurch({ x: wo[0], z: wo[1], kurs: modus === 'fuss' ? I.kurs : M.kurs, w: kamW, ritt: modus === 'ritt' });
+        return;
+      }
     }
     // Ist ein Pferd ausgerissen? (js/ausreisser.js) Dann gibt es Spuren, Zeugen und den Ausreißer selbst.
     var AR = modus === 'ritt' || modus === 'fuss' ? AUSREISSER.ausrittSchritt(dt, zeit, modus === 'fuss'
@@ -1621,7 +1629,7 @@ WELTEN.ausritt = (function () {
     STAND.speichere();
     if (n || apfelZahl || muenzen) KERN.meldung('🏡 Zurück auf dem Hof' + (n ? ' · ⭐ ' + n + ' Orte' : '') + (apfelZahl ? ' · 🍎 ' + apfelZahl : '') + (muenzen ? ' · +' + muenzen + ' 🪙' : ''), 'gut');
     var o = opt; raeumeAuf();
-    REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch } : { durch: durch });
+    REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch, dauer: dauer } : { durch: durch, dauer: dauer });
   }
   function raeumeAuf() {
     if (modus === 'fuss' || ich.wurzel.parent !== szene) { if (ich.wurzel.parent) ich.wurzel.parent.remove(ich.wurzel); szene.add(ich.wurzel); }
@@ -1831,9 +1839,13 @@ WELTEN.ausritt = (function () {
       if (schafe) { schafe.zustand = 'links'; schafe.x = schafe.x0; schafe.z = schafe.z0; schafe.tiere.forEach(function (T) { T.x = schafe.x + T.dx; T.z = schafe.z + T.dz; }); }
       var sz = opt.vomHof ? -121 : START[1], sx = START[0], sk = 0;
       if (opt.durch === 'zufahrt') { sx = TORE_HOF.zufahrt[0]; sz = TORE_HOF.zufahrt[1] - 3; sk = Math.PI; }        // über die Zufahrt hinaus auf die Landstraße
+      var dw = opt.durch && typeof opt.durch === 'object' ? opt.durch : null;           // irgendwo über den Hofrand hinaus: an derselben Stelle weiter
+      if (dw) { sx = dw.x; sz = dw.z; sk = dw.kurs; }
+      if (hofZaun) hofZaun.visible = !hofOffen();
       M.setze(sx, sz, sk); M.eigen = 0; F.setze(sx - 2.6 * Math.cos(sk), sz - 1.2 * Math.cos(sk), sk);
       FO.x = sx + 5; FO.z = sz - 3 * Math.cos(sk); FO.tempo = 0;
       I.x = sx; I.z = sz; I.kurs = sk; I.sitzt = null; I.pose = null; I.poseZeit = 0; I.tempo = 0; kamW = sk + Math.PI;
+      if (dw && typeof dw.w === 'number') kamW = dw.w;
       meins.wurzel.visible = mitPferd; freund.wurzel.visible = mitFreundin && mitPferd; freundin.wurzel.visible = mitFreundin;
       if (!mitPferd) { M.setze(0, -400, 0); F.setze(4, -400, 0); }
       ich.setzeOutfit(KERN.spieler().outfit); ich.setzeHelm(true);
@@ -1855,6 +1867,8 @@ WELTEN.ausritt = (function () {
         '• Zieht ein <b>⛈️ Gewitter</b> auf, heißt es: schnell nach Hause und die Pferde in den Stall!</div>',
         [{ text: 'Losreiten', aktion: beginne }, { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o2 = opt; raeumeAuf(); REITEN.heim(o2, null); } }]);
     },
+    // vom Hof aus schon einmal bauen, damit der erste Schritt über den Hofrand nicht stockt
+    vorbauen: function () { if (!gebaut) baue(); },
     schritt: schritt, mitNacht: false,
     aktion: function () { if ((modus === 'ritt' || modus === 'fuss') && aktuell) aktuell.tun(); }, tipp: function () {},
     zurueck: function () { if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },

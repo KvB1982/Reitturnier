@@ -113,6 +113,9 @@ var BAU = (function () {
     var m = mat(farbe, 0.8), abstand = opt.abstand || 3, latten = opt.latten || 2;
     var hoeheFn = opt.boden || function () { return 0; };
     var pfosten = [], stuecke = [], d = new THREE.Object3D();
+    // punkte darf auch eine Liste von Zaun-Stücken sein ([[[x,z],...], [[x,z],...]]): dann alles in denselben zwei Zeichenaufrufen
+    var linien = Array.isArray(punkte[0][0]) ? punkte : [punkte];
+    linien.forEach(function (punkte) {
     for (var i = 0; i < punkte.length - 1; i++) {
       var a = punkte[i], b = punkte[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
       var n = Math.max(1, Math.round(L / abstand));
@@ -122,6 +125,7 @@ var BAU = (function () {
       }
       for (var k2 = 0; k2 < n; k2++) stuecke.push([a[0] + dx * k2 / n, a[1] + dz * k2 / n, a[0] + dx * (k2 + 1) / n, a[1] + dz * (k2 + 1) / n]);
     }
+    });
     var pf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, h + 0.1, 0.14), m, pfosten.length);
     pfosten.forEach(function (p, nr) { d.position.set(p[0], hoeheFn(p[0], p[1]) + (h + 0.1) / 2, p[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); pf.setMatrixAt(nr, d.matrix); });
     var la = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.13, 1), m, stuecke.length * latten);
