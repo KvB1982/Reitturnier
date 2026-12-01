@@ -831,6 +831,18 @@ WELTEN.ausritt = (function () {
     }, 2300);
   }
 
+  // ---------- Die Hengste im Gestüt Sonnenwiese über den Zaun ansehen (js/land.js baut sie, js/fahrt.js hat die Karte) ----------
+  function hengstAktion(x, z, weit) {
+    var H = LAND.hengstNah(landG, x, z, weit);
+    return H ? { text: '🔎 ' + H.def.name + ' ansehen', tun: function () { hengstAnsehen(H); } } : null;
+  }
+  function hengstAnsehen(H) {
+    var alt = modus; modus = 'karte';
+    if (alt === 'fuss') { I.kurs = Math.atan2(H.x - I.x, H.z - I.z); I.tempo = 0; }
+    KERN.zeigeKarte('mitte', FAHRT.hengstKarte(H.def), [{ text: 'Schön!', aktion: function () { KERN.schliesseKarte(); modus = alt; } }]);
+    if (!getan['hengst' + H.def.id]) { getan['hengst' + H.def.id] = true; sage(['Schau mal, wie schön der glänzt!', 'Ob der der Papa von unserem nächsten Fohlen wird?', 'Der ist ja riesig!'][Math.floor(Math.random() * 3)], 5); }
+  }
+
   // ---------- Grenzen: Rand, Bäume, Häuser, Baumstämme ----------
   function grenze(r) {
     // ganz außen hört das Land auf; der Hof selbst ist eingezäunt: hinein geht es nur durchs Tor oder über die Zufahrt
@@ -1037,6 +1049,7 @@ WELTEN.ausritt = (function () {
     spieleZuPferd(dt);
     var amTor = M.z < -116 && Math.abs(M.x) < 9 && dauer > 8;
     aktuell = rennen && rennen.phase === 'frage' ? { text: '🏁 Wettreiten!', tun: starteRennen } : amTor ? { text: '🏡 Nach Hause reiten', tun: nachHause } : null;
+    if (!aktuell && !rennen && !slalom) aktuell = hengstAktion(M.x, M.z, 14);
     zweitListe = M.tempo < 0.7 && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
     return lenk;
   }
@@ -1284,6 +1297,7 @@ WELTEN.ausritt = (function () {
     });
     // nur die Waldstücke in der Nähe zeichnen (das große Land: js/land.js)
     LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
+    LAND.schritt(landG, dt, kamera.position.x, kamera.position.z);           // die Hengste im Gestüt
     stuecke.forEach(function (s) {
       s.g.visible = Math.hypot(s.x - kamera.position.x, s.z - kamera.position.z) < (s.weit || 450);
       if (s.fertig || !s.g.visible) return;
@@ -1569,6 +1583,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell && (ufer || amBach) && !stein.fl) aktuell = { text: '🪨 Stein flitschen lassen', tun: function () { if (ufer) wirfStein(zumSee[0], zumSee[1]); else { fluss.abstand(I.x, I.z, 12); var q = fluss.p[fluss.nr]; wirfStein(q[0] - I.x + 0.01, q[1] - I.z); } } };
       if (!aktuell && Math.hypot(I.x + 72, I.z + 48) < 24) aktuell = { text: '🌸 Blume pflücken', tun: pfluecke };
       if (!aktuell && huetteDrin) aktuell = huetteAktion();
+      if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
     }
     if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
