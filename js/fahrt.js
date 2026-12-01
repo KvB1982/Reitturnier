@@ -646,19 +646,24 @@ var FAHRT = (function () {
       H.tier.wurzel.position.set(H.x, 0, H.z); H.tier.wurzel.rotation.y = H.kurs;
     });
   }
-  function zeigeHengst(H) {
-    var h = H.def, g = daten(), lohn = '';
-    gesehenHeute[h.id] = true;
-    I.kurs = Math.atan2(H.x - I.x, H.z - I.z); kamW = I.kurs + Math.PI;          // zum Hengst schauen
+  // Die Karte zu einem Hengst (auch für das Land, js/ausritt.js: dort sieht man die Hengste beim Ausreiten über den Zaun).
+  // Merkt sich, dass man ihn kennt, und gibt beim dritten Hengst den Lohn.
+  function hengstKarte(h) {
+    var g = daten(), lohn = '';
     g.hengste[h.id] = true;
     if (!g.lohnHengste && HENGSTE.every(function (x) { return g.hengste[x.id]; })) { g.lohnHengste = true; lohn = STAND.belohne(5, 'alle drei Hengste kennengelernt'); }
     STAND.speichere();
     if (!SOUND.spiel('wiehern', 0.35, 0.95)) KERN.ton(600, 0.3, 'sawtooth', 0.04);
-    modus = 'karte';
-    KERN.zeigeKarte('mitte', '<div class="klein">Hengst im ' + GESTUET + '</div><h2>🐴 ' + h.name + '</h2><div class="details">' + h.farbe + ', ' + h.alter + ' Jahre, ' + h.wesen +
+    return '<div class="klein">Hengst im ' + GESTUET + '</div><h2>🐴 ' + h.name + '</h2><div class="details">' + h.farbe + ', ' + h.alter + ' Jahre, ' + h.wesen +
       '<br>Tempo ' + sterne(h.tempo) + ' · Springen ' + sterne(h.sprung) + ' · Ausdauer ' + sterne(h.ausdauer) + '<br><br>' + esc(h.erbe) +
-      '<br><small>Hengste kann man nur über den Zaun ansehen. Sie sind stark und manchmal ungestüm.</small></div>' + lohn,
-      [{ text: 'Schön!', aktion: function () { KERN.schliesseKarte(); modus = 'gestuet'; } }]);
+      '<br><small>Hengste kann man nur über den Zaun ansehen. Sie sind stark und manchmal ungestüm.</small></div>' + lohn;
+  }
+  function zeigeHengst(H) {
+    var h = H.def;
+    gesehenHeute[h.id] = true;
+    I.kurs = Math.atan2(H.x - I.x, H.z - I.z); kamW = I.kurs + Math.PI;          // zum Hengst schauen
+    modus = 'karte';
+    KERN.zeigeKarte('mitte', hengstKarte(h), [{ text: 'Schön!', aktion: function () { KERN.schliesseKarte(); modus = 'gestuet'; } }]);
   }
   // Was Frau Hollmann sagt, steht in REDEN.SAETZE.hollmann (js/reden.js) – dort holt das Vorlese-Werkzeug die Sätze ab.
   var GESPRAECH = [
@@ -806,5 +811,5 @@ var FAHRT = (function () {
   };
 
   WELTEN.fahrt = API;
-  return { HENGSTE: HENGSTE, GESTUET: GESTUET, baueHof: baueHof, aktionen: aktionen, welt: API };
+  return { HENGSTE: HENGSTE, GESTUET: GESTUET, hengstKarte: hengstKarte, baueHof: baueHof, aktionen: aktionen, welt: API };
 })();

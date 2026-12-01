@@ -724,8 +724,52 @@ var LAND = (function () {
       var a = ecken[e - 1], b = ecken[e], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (var s = 0; s <= l; s += 2.4) sperre(a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l, 0.7);
     }
+    // die drei Hengste auf ihren Koppeln (dieselben wie in js/fahrt.js): Man sieht sie beim Ausreiten und Vorbeifahren
+    G.userData.hengste = [];
+    (typeof FAHRT !== 'undefined' ? FAHRT.HENGSTE : []).forEach(function (h, i) {
+      var z0 = t[1] + 4 + i * 15, r = [t[0] - 40, z0, t[0] - 26, z0 + 12], rand = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]], [r[0], r[1]]];
+      g.add(BAU.zaun(rand, { hoehe: 1.3, farbe: 0xf4f1e8 }));
+      for (var e2 = 1; e2 < rand.length; e2++) {
+        var a2 = rand[e2 - 1], b2 = rand[e2], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
+        for (var s2 = 0; s2 <= l2; s2 += 2.4) sperre(a2[0] + (b2[0] - a2[0]) * s2 / l2, a2[1] + (b2[1] - a2[1]) * s2 / l2, 0.7);
+      }
+      var sw = BAU.wegweiser(h.name, { hoehe: 0.5, fuss: 1.1 }); sw.position.set(r[2] + 1.3, 0, z0 + 2.2); sw.rotation.y = Math.PI / 2; g.add(sw);
+      var tier = HERDE.bauePferd({ fell: h.fell, saat: 40 + i });
+      tier.setzeZaum(false); tier.setzeSattel(false); tier.wurzel.scale.setScalar(1.06);       // Hengste sind etwas größer
+      g.add(tier.wurzel);
+      G.userData.hengste.push({ def: h, tier: tier, r: { x0: r[0], z0: r[1], x1: r[2], z1: r[3] }, x: (r[0] + r[2]) / 2, z: z0 + 6, kurs: i, ziel: null, warte: 1 + i * 2, phase: 0 });
+    });
     G.userData.stuecke.push({ g: g, R: { x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1 } });
     return zy;
+  }
+
+  // ---------- die Hengste im Gestüt laufen auf ihren Koppeln herum (jedes Bild, aber nur, wenn man in der Nähe ist) ----------
+  function schritt(G, dt, x, z) {
+    var HS = G.userData.hengste;
+    if (!HS || !HS.length) return;
+    x -= G.userData.dx || 0; z -= G.userData.dz;
+    if (rechteckAbstand(GESTUET, x, z) > 300) return;
+    HS.forEach(function (H) {
+      var r = H.r, v = 0;
+      if (H.warte > 0) { H.warte -= dt; if (H.warte <= 0) H.ziel = [r.x0 + 1.8 + Math.random() * (r.x1 - r.x0 - 3.6), r.z0 + 1.8 + Math.random() * (r.z1 - r.z0 - 3.6)]; }
+      else if (H.ziel) {
+        var dx = H.ziel[0] - H.x, dz = H.ziel[1] - H.z, d = Math.hypot(dx, dz);
+        if (d < 0.3) { H.ziel = null; H.warte = 4 + Math.random() * 7; }
+        else { var soll = Math.atan2(dx, dz), w = soll - H.kurs; while (w > Math.PI) w -= 2 * Math.PI; while (w < -Math.PI) w += 2 * Math.PI; H.kurs += w * Math.min(1, dt * 2.5); v = 1.1; H.x += Math.sin(H.kurs) * v * dt; H.z += Math.cos(H.kurs) * v * dt; }
+      }
+      H.phase += v * dt * Math.PI * 2 / 1.9;
+      H.tier.bewege(v > 0 ? 'schritt' : 'steh', H.phase, v > 0 ? 1 : 0, -1, dt);
+      H.tier.setzeKopfTief(v > 0 ? 0 : 0.9);
+      H.tier.wurzel.position.set(H.x, 0, H.z); H.tier.wurzel.rotation.y = H.kurs;
+    });
+  }
+  // steht man (oder reitet man) nah an einer Hengstkoppel? Dann diesen Hengst
+  function hengstNah(G, x, z, weit) {
+    var HS = G && G.userData.hengste;
+    if (!HS) return null;
+    x -= G.userData.dx || 0; z -= G.userData.dz;
+    for (var i = 0; i < HS.length; i++) if (rechteckAbstand(HS[i].r, x, z) < (weit || 7.5)) return HS[i];
+    return null;
   }
 
   // ---------- was gemalt wird: jedes Bild einmal aufrufen (x, z = Kamera in der Welt) ----------
@@ -888,6 +932,7 @@ var LAND = (function () {
   }
 
   return {
+    schritt: schritt, hengstNah: hengstNah,
     DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
     vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
     farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,
