@@ -71,6 +71,8 @@ var FIGUR_POSEN = {
   longe: { armR: [-1.2, 0, -0.9], ellR: [-0.2, 0, 0], armL: [-0.5, 0, 0.9], ellL: [-0.3, 0, 0] }
 };
 
+// Wie klein sind kleine Kinder (baueFigur(outfit, { kind: true }))? Die Hofkinder und du sind schon größer.
+var KIND = { groesse: 0.8, kopf: 1.15 };
 function baueFigur(outfit, opt) {
   'use strict';
   opt = opt || {};
@@ -185,6 +187,8 @@ function baueFigur(outfit, opt) {
   }, o); }
   var mensch = menschHolen(outfit);
   if (outfit) setzeOutfit(outfit);
+  // Kleine Kinder (Ferienkinder): die ganze Figur ist kleiner, der Kopf etwas größer – so sehen Kinder aus
+  if (opt.kind) { wurzel.scale.setScalar(KIND.groesse); G.kopf.scale.setScalar(KIND.kopf); }
 
   // ---------- Bewegung ----------
   var NAMEN = ['rumpf', 'kopf', 'armL', 'armR', 'ellL', 'ellR', 'beinL', 'beinR', 'knieL', 'knieR', 'ganz'];

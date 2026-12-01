@@ -9,6 +9,9 @@ var PFLEGE = (function () {
   var strahlTon = 0;
   var zeigerUnten = false, zx = 0, zy = 0, altX = 0, altY = 0;
   var wurf = new THREE.Raycaster(), maus = new THREE.Vector2(), v = new THREE.Vector3(), v2 = new THREE.Vector3();
+  // Die Figur putzt wirklich: Sie geht am Pferd entlang zu der Stelle, an der der Finger ist, und streckt den Arm mit dem Werkzeug genau dorthin
+  var griffe = null, zielP = new THREE.Vector3(), zielZeit = 0, stehSeite = 1, lokal = new THREE.Vector3(), schlauchLinie = null, zeichenWar = null;
+  var NAH_PUTZEN = 0.62, NAH_SCHLAUCH = 1.25;      // so weit steht die Figur neben dem Pferd (Meter)
   var warSchmutzig = false, warMistig = false, warHufe = false, warStroh = false, hudZeit = 0, aussen = false, drehZiel = null, seiteGesagt = false;
   var HINWEIS = {
     schlauch: '🚿 Halte den Finger (oder die Maus) auf das Pferd und spritze den Schlamm ab. Mit 🔄 dreht sich das Pferd um: Die andere Seite muss auch sauber werden!',
@@ -44,6 +47,10 @@ var PFLEGE = (function () {
     var S = hof.spielerin();
     S.x = box.xc + 1.55; S.z = P.z + box.v * 0.75; S.kurs = box.v > 0 ? Math.PI : 0; S.tempo = 0;
     if (box.front) box.front.visible = false;
+    // Der goldene Rahmen und die Wimpel der eigenen Box hängen sonst genau vor dem Kopf des Pferdes
+    var mz = !aussen && hof.meinZeichen ? hof.meinZeichen() : null;
+    zeichenWar = mz && mz.visible ? mz : null; if (zeichenWar) zeichenWar.visible = false;
+    baueGriffe(S.figur); zeigeGriff(null);
     P.versteckt = true; if (P.schild) P.schild.visible = false;
     stelleKamera();
     warSchmutzig = P.st.schmutz > 0.12; warMistig = P.st.mist > 0.1; warHufe = P.st.hufe > 0.2; warStroh = P.st.stroh < 0.7;
@@ -73,10 +80,11 @@ var PFLEGE = (function () {
   }
   function stelleKamera() {
     var hochkant = window.innerWidth < window.innerHeight;
-    var ab = hochkant ? 2.6 : 1.5;
+    var ab = hochkant ? 2.9 : 1.9;
+    // etwas weiter zurück und höher als früher: So passt das ganze Pferd mit Kopf ins Bild
     hof.setzeKamera({
-      pos: new THREE.Vector3(box.xc, hochkant ? 2.9 : 2.3, box.zVorn - box.v * ab),
-      blick: new THREE.Vector3(box.xc, 0.85, P.z - box.v * 0.5)
+      pos: new THREE.Vector3(box.xc, hochkant ? 3.0 : 2.55, box.zVorn - box.v * ab),
+      blick: new THREE.Vector3(box.xc, 1.05, P.z - box.v * 0.4)
     });
   }
 
@@ -113,7 +121,7 @@ var PFLEGE = (function () {
     werkzeug = id;
     for (var k in knoepfe) knoepfe[k].classList.toggle('aktiv', k === id);
     hof.setzeHinweis(HINWEIS[id] || null);
-    hof.spielerin().figur.setzePose(id === 'mist' || id === 'stroh' ? 'schaufeln' : 'putzen');
+    zeigeGriff(id);
   }
   function zeigeFertig() {
     if (!P) return;
@@ -134,6 +142,7 @@ var PFLEGE = (function () {
   function putze(x, y, staerke, radius, grenze) {
     var t = trefferFell(x, y);
     if (!t) return null;
+    zielP.copy(t.point); zielZeit = 0.5;
     var turbo = STAND.daten.besitz.putz_turbo ? 2 : 1;
     var weg = P.tier.farbe.putze(t.face.a, radius, staerke * turbo, grenze);
     if (weg > 0) {
@@ -174,6 +183,7 @@ var PFLEGE = (function () {
       if (d < bd) { bd = d; beste = r; }
     });
     if (!beste) return;
+    zielP.copy(beste.netz.position); zielZeit = 0.8;
     beste.rest--;
     KERN.huf(0.06, 900 + Math.random() * 500);
     if (beste.rest <= 0) {
@@ -200,17 +210,100 @@ var PFLEGE = (function () {
       if (P.st.mist > 0.3) { KERN.meldung('Erst ausmisten!', 'knapp'); return; }
       var p = bodenPunkt(x, y);
       if (!p || Math.abs(p.x - box.xc) > 1.9 || (p.z - box.zVorn) * box.v < 0 || (p.z - box.zHinten) * box.v > 0) return;
-      for (var i = 0; i < 9; i++) {
-        var halm = BAU.kasten(0.5 + Math.random() * 0.3, 0.025, 0.05, i % 2 ? 0xf0d878 : 0xe6c85a, hof.szene, p.x + (Math.random() - 0.5) * 1.1, 0.07 + Math.random() * 0.03, p.z + (Math.random() - 0.5) * 1.1);
-        halm.rotation.y = Math.random() * Math.PI; halm.castShadow = false;
-        halme.push(halm);
-      }
+      // ein Bündel frisches Stroh fällt dorthin, wo man getippt hat
+      for (var i = 0; i < 2; i++) halme.push(STREU.buendel(hof.szene, p.x + (Math.random() - 0.5) * 0.7, p.z + (Math.random() - 0.5) * 0.7, 0.12 + Math.random() * 0.04));
       KERN.huf(0.04, 2400);
       var alt = P.st.stroh;
       P.st.stroh = Math.min(1, P.st.stroh + 0.13);
       if (P.st.stroh >= 1 && alt < 1 && warStroh) { warStroh = false; lohn(2, 'Frisch eingestreut!'); HOFTAG.zaehle('stroh', 1); }
       hof.zeigeZustand(P);
       zeigeFertig();
+    }
+  }
+
+  // ---------- Werkzeug in der Hand und eine Figur, die wirklich putzt ----------
+  function baueGriffe(f) {
+    if (griffe && griffe.figur === f) return;
+    var hand = f.gelenke.handR;
+    griffe = { figur: f, striegel: new THREE.Group(), duese: new THREE.Group(), kratzer: new THREE.Group(), spitze: new THREE.Object3D() };
+    // Striegel: Holzrücken mit dunklen Borsten, die Borsten zeigen vom Arm weg (zum Fell)
+    BAU.kasten(0.075, 0.035, 0.14, 0x9a6b3f, griffe.striegel, 0, -0.04, 0.02);
+    BAU.kasten(0.068, 0.035, 0.13, 0x2e2a26, griffe.striegel, 0, -0.075, 0.02);
+    BAU.kasten(0.03, 0.03, 0.09, 0x7a4a2a, griffe.striegel, 0, -0.015, 0.02);
+    // Spritzdüse am Schlauch
+    BAU.walze(0.022, 0.022, 0.12, 0x2f8a3a, griffe.duese, 0, -0.03, 0.03, 8).rotation.x = Math.PI / 2;
+    BAU.walze(0.03, 0.018, 0.1, 0xe6c229, griffe.duese, 0, -0.03, 0.12, 8).rotation.x = Math.PI / 2;
+    griffe.spitze.position.set(0, -0.03, 0.18); griffe.duese.add(griffe.spitze);
+    // Hufkratzer
+    BAU.walze(0.016, 0.016, 0.12, 0xc0392b, griffe.kratzer, 0, -0.02, 0, 6);
+    BAU.kasten(0.012, 0.07, 0.012, 0x9aa0a8, griffe.kratzer, 0, -0.1, 0.02);
+    [griffe.striegel, griffe.duese, griffe.kratzer].forEach(function (g) { g.traverse(function (o) { if (o.isMesh) o.castShadow = false; }); hand.add(g); });
+    if (!schlauchLinie) {
+      schlauchLinie = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(10).fill(0).map(function () { return new THREE.Vector3(); })), new THREE.LineBasicMaterial({ color: 0x2f8a3a }));
+      schlauchLinie.frustumCulled = false;
+    }
+    hof.szene.add(schlauchLinie); schlauchLinie.visible = false;
+  }
+  function zeigeGriff(id) {
+    if (!griffe) return;
+    griffe.striegel.visible = id === 'striegel';
+    griffe.duese.visible = id === 'schlauch';
+    griffe.kratzer.visible = id === 'hufe';
+    if (schlauchLinie) schlauchLinie.visible = id === 'schlauch';
+  }
+  function grenze(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  // Arm so stellen, dass die Hand (mit Werkzeug) auf den Punkt zeigt; gerechnet im Rahmen des Oberkörpers
+  function armAuf(f, punkt, werkzeugLang, extra) {
+    var G = f.gelenke;
+    f.wurzel.updateMatrixWorld(true);
+    lokal.copy(punkt); G.rumpf.worldToLocal(lokal); lokal.sub(G.armR.position);
+    var d = lokal.length(), L1 = Math.abs(G.ellR.position.y) || 0.25, L2 = (Math.abs(G.handR.position.y) || 0.26) + werkzeugLang;
+    lokal.normalize();
+    var c = Math.asin(grenze(lokal.x, -1, 1)), a = Math.atan2(-lokal.z, -lokal.y), knick = 0;
+    if (d < L1 + L2) {
+      knick = Math.PI - Math.acos(grenze((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+      a += Math.asin(grenze(L2 * Math.sin(knick) / Math.max(d, 0.05), -1, 1));
+    }
+    var pose = { armR: [a, 0, c], ellR: [-knick, 0, 0], armL: [-0.45, 0, 0.18], ellL: [-0.4, 0, 0], kopf: [0.15, 0, 0], rumpf: [0.08 + grenze((d - L1 - L2) * 1.4, 0, 0.45), 0, 0] };
+    if (extra) for (var k in extra) pose[k] = extra[k];
+    f.setzePose(pose);
+  }
+  function figurSchritt(dt) {
+    var S = hof.spielerin(), f = S.figur;
+    if (!griffe || griffe.figur !== f) baueGriffe(f);
+    zielZeit -= dt;
+    var aktiv = zielZeit > 0 && (werkzeug === 'striegel' || werkzeug === 'schlauch' || werkzeug === 'hufe');
+    // Längsrichtung des Pferdes und die Seite, die zur Kamera schaut
+    var fx = Math.sin(P.kurs), fz = Math.cos(P.kurs), nx = -fz, nz = fx;
+    if ((hof.kamera.position.x - P.x) * nx + (hof.kamera.position.z - P.z) * nz < 0) { nx = -nx; nz = -nz; }
+    var laengs = aktiv ? grenze((zielP.x - P.x) * fx + (zielP.z - P.z) * fz, -1.15, 1.15) : 0.75 * stehSeite;
+    if (aktiv && Math.abs(laengs) > 0.3) stehSeite = laengs > 0 ? 1 : -1;
+    // Die Figur steht seitlich versetzt neben der Stelle, damit man sieht, was sie putzt
+    var nah = werkzeug === 'schlauch' ? NAH_SCHLAUCH : werkzeug === 'hufe' && aktiv ? 0.55 : NAH_PUTZEN + (aktiv ? 0 : 0.15);
+    var ab = laengs + stehSeite * (werkzeug === 'schlauch' ? 0.55 : 0.42);
+    var sx = P.x + fx * ab + nx * nah, sz = P.z + fz * ab + nz * nah;
+    if (!aussen) { sx = grenze(sx, box.xc - 1.55, box.xc + 1.55); var z0 = Math.min(box.zVorn, box.zHinten) + 0.35, z1 = Math.max(box.zVorn, box.zHinten) - 0.35; sz = grenze(sz, z0, z1); }
+    var dx = sx - S.x, dz = sz - S.z, e = Math.hypot(dx, dz), tempo = e > 0.04 ? Math.min(2.2, e * 4) : 0;
+    if (e > 0.001) { var w = Math.min(e, tempo * dt); S.x += dx / e * w; S.z += dz / e * w; }
+    S.tempo = tempo; S.phase += tempo * dt * 4.2;
+    // zum Ziel schauen (oder zum Pferd)
+    var bx = aktiv ? zielP.x : P.x + fx * laengs, bz = aktiv ? zielP.z : P.z + fz * laengs;
+    var soll = Math.atan2(bx - S.x, bz - S.z), diff = Math.atan2(Math.sin(soll - S.kurs), Math.cos(soll - S.kurs));
+    S.kurs += diff * Math.min(1, dt * 8);
+    f.wurzel.position.set(S.x, 0, S.z); f.wurzel.rotation.y = S.kurs;
+    if (werkzeug === 'mist' || werkzeug === 'stroh') f.setzePose('schaufeln');
+    else if (aktiv && werkzeug === 'hufe') armAuf(f, zielP, 0.08, { rumpf: [0.75, 0, 0], beinL: [-0.6, 0, 0], knieL: [0.9, 0, 0], beinR: [-0.3, 0, 0], knieR: [0.6, 0, 0], hoch: 0.66 });
+    else if (aktiv) armAuf(f, zielP, werkzeug === 'schlauch' ? 0.12 : 0.07);
+    else f.setzePose({ armR: [-0.55, 0, -0.12], ellR: [-0.95, 0, 0], armL: [-0.15, 0, 0.1], rumpf: [0.04, 0, 0] });
+    // der Schlauch hängt von der Düse zum Wasserhahn an der Boxentür
+    if (schlauchLinie && schlauchLinie.visible && griffe.duese.visible) {
+      griffe.spitze.getWorldPosition(v);
+      var hx = aussen ? P.x - fx * 2.5 + nx * 2.5 : box.xc - 1.7, hz = aussen ? P.z - fz * 2.5 + nz * 2.5 : box.zVorn, pos = schlauchLinie.geometry.attributes.position;
+      for (var i = 0; i < 10; i++) {
+        var t = i / 9;
+        pos.setXYZ(i, v.x + (hx - v.x) * t, Math.max(0.03, v.y * (1 - t) * (1 - t)), v.z + (hz - v.z) * t);
+      }
+      pos.needsUpdate = true;
     }
   }
 
@@ -227,7 +320,9 @@ var PFLEGE = (function () {
       maus.set(zx / window.innerWidth * 2 - 1, -(zy / window.innerHeight) * 2 + 1);
       wurf.setFromCamera(maus, hof.kamera);
       var ende = t ? t.point : v2.copy(wurf.ray.direction).multiplyScalar(5).add(wurf.ray.origin);
-      v.set(0.45, -0.5, -0.9).applyMatrix4(hof.kamera.matrixWorld);
+      if (!t) { zielP.copy(ende); zielZeit = 0.3; }
+      // der Strahl kommt aus der Spritzdüse in der Hand der Figur
+      if (griffe && griffe.duese.visible) griffe.spitze.getWorldPosition(v); else v.set(0.45, -0.5, -0.9).applyMatrix4(hof.kamera.matrixWorld);
       strahl.position.copy(v);
       strahl.lookAt(ende); strahl.rotateX(Math.PI / 2);
       strahl.scale.set(1, v.distanceTo(ende), 1);
@@ -248,7 +343,7 @@ var PFLEGE = (function () {
       r.netz.material.color.setHex(r.rest > 0 ? 0xe5412d : 0x1faa3c);
       r.netz.scale.setScalar(r.rest > 0 ? 1 + Math.sin(zeit * 6) * 0.1 : 0.8);
     });
-    hof.spielerin().figur.gelenke.rumpf.rotation.y = zeigerUnten ? Math.sin(zeit * 9) * 0.2 : 0;
+    figurSchritt(dt);
     hudZeit -= dt;
     if (hudZeit <= 0) {
       hudZeit = 0.3;
@@ -264,6 +359,9 @@ var PFLEGE = (function () {
     pferd.versteckt = false;
     if (drehZiel !== null) { pferd.kurs = Math.atan2(Math.sin(drehZiel), Math.cos(drehZiel)); drehZiel = null; }
     if (box.front) box.front.visible = true;
+    if (zeichenWar) { zeichenWar.visible = true; zeichenWar = null; }
+    zeigeGriff(null); if (schlauchLinie) schlauchLinie.visible = false;
+    hof.spielerin().figur.setzePose('steh');
     hof.szene.remove(strahl); hof.szene.remove(spritzer);
     hufRinge.forEach(function (r) { hof.szene.remove(r.netz); });
     hufRinge = [];

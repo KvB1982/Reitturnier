@@ -180,6 +180,7 @@ var MENSCH = (function () {
       // Knochen heraussuchen: wer macht welches Gelenk nach?
       var B = {}, liste = [];
       k.wurzel.traverse(function (o) { if (o.isBone) B[kurz(o.name)] = o; });
+      if (F.opt && F.opt.kind && B.Head) B.Head.scale.setScalar(KIND.kopf);      // kleine Kinder haben einen größeren Kopf
       // Der Ruecken beugt sich nur an einer Stelle (Spine) und der Kopf nur am Kopf-Gelenk - genau wie bei der Kloetzchen-Figur.
       // So sitzen Helm, Haare und alles, was die Haende halten, immer genau richtig.
       var FOLGT = { Hips: 'huefte', Spine: 'rumpf', Head: 'kopf', LeftArm: 'armL', RightArm: 'armR', LeftForeArm: 'ellL', RightForeArm: 'ellR', LeftUpLeg: 'beinL', RightUpLeg: 'beinR', LeftLeg: 'knieL', RightLeg: 'knieR' };

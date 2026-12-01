@@ -159,9 +159,8 @@ WELTEN.hof = (function () {
       for (var st = 0; st < 6; st++) { var stange = BAU.walze(0.02, 0.02, 0.9, 0x55595f, raufe, -0.4 + st * 0.16, 1.5, -v * 0.18, 6); stange.rotation.x = v * 0.35; }
       BAU.kasten(0.95, 0.05, 0.05, 0x55595f, raufe, 0, 1.92, -v * 0.33);
       var heu = BAU.netz(new THREE.DodecahedronGeometry(0.42, 0), 0xcdb65a, raufe, 0, 1.55, -v * 0.05); heu.scale.set(1.05, 0.9, 0.5); heu.visible = false;
-      // Einstreu: ein Strohteppich, der mit dem Zustand dicker oder duenner wird
-      var stroh = BAU.netz(new THREE.PlaneGeometry(3.7, 4.7), 0xe2c96a, szene, xc, 0.05, (zVorn + zHinten) / 2);
-      stroh.rotation.x = -Math.PI / 2; stroh.castShadow = false;
+      // Einstreu: ein welliges Strohbett mit vielen losen Halmen (js/streu.js), frisch dick und golden, alt platt und braun
+      var stroh = STREU.einstreu(szene, xc, (zVorn + zHinten) / 2, 3.7, 4.7);
       boxen.push({ nr: i, xc: xc, v: v, zVorn: zVorn, zHinten: zHinten, zc: (zVorn + zHinten) / 2, pferd: null, front: front, hafer: hafer, heu: heu, stroh: stroh, mist: [],
         trog: [xc - 1.4, zt], raufe: [xc + 1.4, zHinten - v * 0.5] });
     }
@@ -269,9 +268,11 @@ WELTEN.hof = (function () {
     var w5 = BAU.wegweiser('🐎 Koppel', { hoehe: 0.7, fuss: 1.9 }); w5.position.set(-16.6, 0, 1.3); szene.add(w5);
     baueKoppel();
     // Misthaufen und Schubkarren-Platz
-    var mist = BAU.netz(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b4a2a, szene, ORT.mist[0], 0, ORT.mist[1]); mist.scale.set(1, 0.55, 0.8);
-    MODELLE3D.setze('misthaufen', szene, { x: ORT.mist[0], z: ORT.mist[1], masse: [4.3, 2.7, 3.7], statt: [mist], fertig: function (g) { orte.mistModell = g; } });
+    // Misthaufen auf der Betonplatte mit Bretterwand (js/streu.js); der Haufen wächst mit dem Mist (hoftag.js)
+    var mh = STREU.misthaufen(szene, ORT.mist[0], ORT.mist[1] - 0.3, 0);
+    orte.mistModell = mh.haufen;
     kreise.push([ORT.mist[0], ORT.mist[1], 1.9, 0, 0]);
+    waende.push([ORT.mist[0] - 3.1, ORT.mist[1] - 2.95, ORT.mist[0] + 3.1, ORT.mist[1] - 2.65], [ORT.mist[0] - 3.35, ORT.mist[1] - 2.9, ORT.mist[0] - 3.05, ORT.mist[1] + 2.2]);
 
     // Tore zur Rennbahn und ins Gelaende
     function torbogen(x, z, text, farbe) {
@@ -458,14 +459,14 @@ WELTEN.hof = (function () {
   function zeigeZustand(P, alles) {
     var st = P.st, b = P.box;
     if (alles) { P.tier.setzeSchmutz(st.schmutz); P.tier.setzeAusruestung(st.ausruestung); }
-    b.stroh.material = BAU.mat(st.stroh > 0.66 ? 0xe8cf6e : st.stroh > 0.33 ? 0xcdb565 : 0xa8956a);
+    b.stroh.setze(st.stroh);
     b.hafer.visible = (st.hafer || 0) > 0; b.heu.visible = (st.heu || 0) > 0;
     // Mistaepfel in der Box
     var soll = Math.round(st.mist * 8);
     while (b.mist.length < soll) {
       var k = b.mist.length;
-      var m = BAU.netz(new THREE.DodecahedronGeometry(0.16, 0), 0x4a3320, szene, b.xc - 1.5 + ((k * 37) % 30) / 10, 0.13, b.zc - b.v * (0.2 + ((k * 53) % 17) / 10));
-      m.scale.y = 0.6; b.mist.push(m);
+      var m = STREU.pferdeapfel(szene, b.xc - 1.5 + ((k * 37) % 30) / 10, b.zc - b.v * (0.2 + ((k * 53) % 17) / 10), k);
+      m.position.y = 0.06; b.mist.push(m);
     }
     while (b.mist.length > soll) szene.remove(b.mist.pop());
     var sauber = Math.round((1 - st.schmutz) * 100), satt = Math.round((1 - st.hunger) * 100);
@@ -1546,7 +1547,7 @@ WELTEN.hof = (function () {
     zeigeWerkzeug: zeigeWerkzeug, setzeHinweis: setzeHinweis, zeigeZustand: zeigeZustand, zeigeSchmuck: zeigeSchmuck, nimm: nimm,
     steigeAuf: steigeAuf, steigeAb: steigeAb,
     fotoZiel: function () { var P = S.fuehrt || S.reitet || (modus === 'pflege' ? PFLEGE.pferd() : null); return fotoPunkt.set(P ? (P.x + S.x) / 2 : S.x, 1.3, P ? (P.z + S.z) / 2 : S.z); },
-    spielerin: function () { return S; }, kam: function () { return kam; }, pferde: function () { return pferde; }, boxen: function () { return boxen; }, orte: ORT
+    spielerin: function () { return S; }, meinZeichen: function () { return meinZeichen; }, kam: function () { return kam; }, pferde: function () { return pferde; }, boxen: function () { return boxen; }, orte: ORT
   };
   return API;
 })();

@@ -132,7 +132,7 @@ var FERIEN = (function () {
     GAESTE.filter(function (b) { return b.gruppe === gr; }).forEach(function (b) {
       var G = kinder[b.platz];
       if (!G) {
-        var f = baueFigur(b.outfit, { helm: false });
+        var f = baueFigur(b.outfit, { helm: false, kind: true });
         G = kinder[b.platz] = { platz: b.platz, figur: f, x: TUER[0], z: TUER[1], kurs: 0, phase: b.platz, laeuft: 0, plan: [], t: 0, frisch: true, gruss: -3 - b.platz };
         f.wurzel.visible = false; s.add(f.wurzel);
         // Gepäck: in den Armen, auf dem Rücken und an der Hauswand (immer nur eins davon ist zu sehen)
@@ -147,7 +147,7 @@ var FERIEN = (function () {
       G.wer = b; G.da = false; G.plan = []; G.modus = null; G.traegt = false; G.steigtEin = false; G.amBus = false; G.halt = 0; G.knoten = 'haus'; G.zuKnoten = null;
       G.figur.wurzel.visible = false; G.spruch = 'Hallo! Ich bin ' + b.name + '.';
       if (G.schild) { G.figur.wurzel.remove(G.schild); G.schild.material.map.dispose(); G.schild.material.dispose(); }
-      G.schild = BAU.schwebeText(b.name, 0.3, { schrift: 40 }); G.schild.position.y = 1.95; G.figur.wurzel.add(G.schild);
+      G.schild = BAU.schwebeText(b.name, 0.3, { schrift: 40 }); G.schild.position.y = 2.15; G.schild.scale.multiplyScalar(1 / KIND.groesse); G.figur.wurzel.add(G.schild);
       G.wandKoffer.visible = b.gepaeck === 'koffer'; G.wandRucksack.visible = b.gepaeck === 'rucksack';
       zeigeGepaeck(G, 'weg');
     });
@@ -165,7 +165,7 @@ var FERIEN = (function () {
     var f = G.figur;
     if (G.blase) { f.wurzel.remove(G.blase); G.blase.material.map.dispose(); G.blase.material.dispose(); }
     G.blase = BAU.schwebeText(text, 0.34, { schrift: 36, immerSichtbar: true });
-    G.blase.position.y = 2.45; G.blase.renderOrder = 5; f.wurzel.add(G.blase);
+    G.blase.position.y = 2.75; G.blase.scale.multiplyScalar(1 / KIND.groesse); G.blase.renderOrder = 5; f.wurzel.add(G.blase);
     G.blasZeit = sek || 3.2;
   }
 
