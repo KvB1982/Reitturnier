@@ -227,8 +227,9 @@ var ZUCHT = (function () {
 
   function aktionen(vor, S, P) {
     var z = d();
-    if (!z.phase || S.reitet) return;
-    if (anKalender(S)) vor(KALENDER_ORT.x, KALENDER_ORT.z - 0.4, 1.4, '📅 Stallkalender ansehen', zeigeKalender);
+    if (S.reitet) return;
+    if (anKalender(S)) vor(KALENDER_ORT.x, KALENDER_ORT.z - 0.4, 1.4, '📅 Stallkalender ansehen', z.phase ? zeigeKalender : function () { TERMINE.zeige({ karte: function (h, k) { H.karte(h, k, true); }, fertig: H.frei }); });
+    if (!z.phase) return;
     var M = stute();
     if (!M) return;
     if (z.phase === 'traechtig' && !z.stroh && tage() >= STROH_AB && !P && inStuteBox(S))
@@ -306,7 +307,7 @@ var ZUCHT = (function () {
       html = '🎉 ' + esc(fohlenName(true)) + ' ist am Tag ' + z.geboren + ' zur Welt gekommen.<br>Mama: ' + n + ' · Papa: ' + esc((hengst() || {}).name || '?') +
         '<br>Fell: ' + esc((HERDE.FELLE[e.fell] || {}).name || e.fell || '?') + ' · Tempo ' + sterne(e.tempo) + ' · Springen ' + sterne(e.sprung) + ' · Ausdauer ' + sterne(e.ausdauer);
     }
-    H.karte('<div class="klein">Stallkalender</div><h2>📅 ' + n + '</h2><div class="details">' + html + '</div>', [{ text: 'Alles klar', aktion: H.frei }], true);
+    H.karte('<div class="klein">Stallkalender</div><h2>📅 ' + n + '</h2><div class="details">' + html + '</div>', [{ text: 'Alles klar', aktion: H.frei }, { text: '📅 Alle Termine', klasse: 'zweit', aktion: function () { TERMINE.zeige({ karte: function (h, k) { H.karte(h, k, true); }, fertig: H.frei }); } }], true);
   }
   function sterne(n) { n = n || 0; return '★★★★★'.slice(0, n) + '<span style="color:#d9cbb0">' + '★★★★★'.slice(n) + '</span>'; }
 
@@ -535,7 +536,7 @@ var ZUCHT = (function () {
   }
 
   return {
-    STUTEN: STUTEN, TRAG_TAGE: TRAG_TAGE,
+    STUTEN: STUTEN, TRAG_TAGE: TRAG_TAGE, KONTROLLE: KONTROLLE, STROH_AB: STROH_AB, GEBURT_UHR: GEBURT_UHR,
     baueHof: baueHof, hofStart: hofStart, hofSchritt: hofSchritt, aktionen: aktionen, hinweis: hinweis, dringend: dringend, marke: marke,
     schont: schont, schonText: schonText, istStute: istStute, arztKnoepfe: arztKnoepfe, imGestuet: imGestuet, decke: decke, nacht: nacht,
     laeuft: function () { return !!szeneLaeuft; },
