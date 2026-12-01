@@ -93,7 +93,8 @@ var LAND = (function () {
     [300, -900, 260, 110, 0.9], [-420, 960, 170, 140, 0.8], [500, 900, 130, 140, 0.8]
   ];
   // Kuppen: große Hügel weit weg
-  var KUPPEN = [[-470, -700, 30, 260], [620, -780, 26, 240], [-780, 470, 22, 220], [300, 860, 28, 260], [870, 240, 18, 200], [-880, -320, 20, 200], [-100, 980, 24, 230]];
+  var KUPPEN = [[636, -44, 12, 55],             // der Hügel mit dem Aussichtsturm im Tiefen Wald (js/tiefwald.js)
+    [-470, -700, 30, 260], [620, -780, 26, 240], [-780, 470, 22, 220], [300, 860, 28, 260], [870, 240, 18, 200], [-880, -320, 20, 200], [-100, 980, 24, 230]];
   var FRUCHT = [[0xf0d848, 'Raps'], [0xe2c570, 'Weizen'], [0xd9c27a, 'Gerste'], [0x6f9e3f, 'Mais'], [0x9a744a, 'Acker'], [0x86b552, 'Kartoffeln'], [0x9fd36a, 'Wiese'], [0xa7cf62, 'Klee'], [0xdcb33a, 'Sonnenblumen'], [0x8fd060, 'Weide']];
 
   // ---------- kleine Werkzeuge ----------
@@ -147,7 +148,8 @@ var LAND = (function () {
     if (fertig) return;
     fertig = true;
     WASSERLAEUFE.forEach(function (w) { var L = linie(w[1]); L.name = w[0]; L.breit = w[2]; L.aussen = w[3]; L.innen = w[4]; wasser.push(L); });
-    STRASSEN.forEach(function (s) { var L = linie(s[1]); L.name = s[0]; L.breit = s[2]; L.art = s[3]; strassen.push(L); });
+    var alle = typeof TIEFWALD !== 'undefined' ? STRASSEN.concat(TIEFWALD.WEGE) : STRASSEN;          // dazu die Forst- und Waldwege im Tiefen Wald
+    alle.forEach(function (s) { var L = linie(s[1]); L.name = s[0]; L.breit = s[2]; L.art = s[3]; strassen.push(L); });
     // Wasserstand an jedem Punkt: etwas unter dem Boden daneben, weich entlang des Laufs
     wasser.forEach(function (L) {
       var roh = L.p.map(function (q) { return grund(q[0], q[1]) - 0.85; }), lv = [];
@@ -170,13 +172,15 @@ var LAND = (function () {
       });
     });
   }
+  // Feldweg, Forstweg und Waldweg: ohne Asphalt, mit Holzbrücken, nicht fürs Auto
+  function istWeg(art) { return art === 'weg' || art === 'forst' || art === 'pfad'; }
   function neueBruecke(S, W, i) {
     var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(S.p.length - 1, i + 1)], q = S.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     if (Q && innen(Q, q[0], q[1])) return;                       // im Ausrittquadrat baut der Ausritt selbst
     W.abstand(q[0], q[1], 60);
-    var rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l, lang = W.breit + (S.art === 'weg' ? 6 : 10), stand = W.stand[W.nr];
+    var rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l, lang = W.breit + (istWeg(S.art) ? 6 : 10), stand = W.stand[W.nr];
     var y = Math.max(stand + 1.1, (hoeheOhne(q[0] + rx * lang / 2, q[1] + rz * lang / 2) + hoeheOhne(q[0] - rx * lang / 2, q[1] - rz * lang / 2)) / 2 + 0.15);
-    bruecken.push({ x: q[0], z: q[1], rx: rx, rz: rz, lang: lang, breit: S.breit + 1.2, y: y, art: S.art === 'weg' ? 'holz' : 'stein', strasse: S.name });
+    bruecken.push({ x: q[0], z: q[1], rx: rx, rz: rz, lang: lang, breit: S.breit + 1.2, y: y, art: istWeg(S.art) ? 'holz' : 'stein', strasse: S.name });
   }
 
   // ---------- Gelände ----------
@@ -232,6 +236,7 @@ var LAND = (function () {
       var w = WAELDER[i], e = Math.hypot((x - w[0]) / w[2], (z - w[1]) / w[3]) + (hash(Math.floor(x / 40), Math.floor(z / 40)) - 0.5) * 0.25;
       if (e < 1) d = Math.max(d, w[4] * glatt(1, 0.8, e));
     }
+    if (typeof TIEFWALD !== 'undefined') d = Math.max(d, TIEFWALD.dichte(x, z));
     return d;
   }
   function imDorf(x, z, rand) { for (var i = 0; i < DOERFER.length; i++) { var D = DOERFER[i]; if (Math.hypot(x - D.x, z - D.z) < D.r + (rand || 0)) return D; } return null; }
@@ -264,9 +269,11 @@ var LAND = (function () {
     c.setHex(0x7ac257).lerp(f2.setHex(0x5a9e44), Math.max(0, Math.min(1, (h - 2) / 18)));
     var w = waldDichte(x, z), D = imDorf(x, z, 0), H = amHof(x, z, 0), sa = strassenAbstand(x, z, 9);
     if (w > 0.05) c.lerp(f2.setHex(0x3f7530), 0.75 * w);
+    if (w > 0.05 && typeof TIEFWALD !== 'undefined' && TIEFWALD.drin(x, z, 4)) c.lerp(f2.setHex(0x4f5a2c), 0.6 * TIEFWALD.tiefe(x, z));   // Waldboden mit Moos und Nadeln
     else if (D) c.lerp(f2.setHex(0x8cc463), 0.5);
     else if (H) c.lerp(f2.setHex(0xb9a77e), glatt(40, 22, Math.hypot(x - H.x, z - H.z)) * 0.8);
     else if (rechteckAbstand(GESTUET, x, z) < 14) c.lerp(f2.setHex(0x86c45c), 0.5);
+    else if (typeof TIEFWALD !== 'undefined' && TIEFWALD.drin(x, z, 6)) c.lerp(f2.setHex(0x6fae4a), 0.45);        // Lichtungen im Tiefen Wald
     else if (wa > 6 && sa > 2 && rechteckAbstand(Q, x, z) > 20 && rechteckAbstand(HOFR, x, z) > 30) {
       var P = parzelle(x, z);
       if (!P.leer && P.rand > 3) { c.setHex(P.frucht[0]); c.multiplyScalar(0.94 + 0.12 * hash(P.i * 3, P.k)); }
@@ -576,6 +583,8 @@ var LAND = (function () {
     var dorfweg = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     var bankett = new THREE.MeshStandardMaterial({ color: 0xbfae86, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     var feldweg = new THREE.MeshStandardMaterial({ color: 0xcbb489, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    var forstweg = new THREE.MeshStandardMaterial({ color: 0xb5a684, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    var waldpfad = new THREE.MeshStandardMaterial({ color: 0x86684a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     var weiss = new THREE.MeshBasicMaterial({ color: 0xf2f2f2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     strassen.forEach(function (S) {
       var teil = { p: S.p.filter(function (q) { return !innen(Q, q[0], q[1]); }) };
@@ -583,6 +592,7 @@ var LAND = (function () {
       // Straßen, die aus dem Ausrittquadrat kommen, nicht zerstückeln: Punkte im Quadrat fallen weg, der Rest bleibt eine Linie
       teil.breit = S.breit;
       if (S.art === 'weg') { G.add(band(teil, S.breit, feldweg, function (q, j) { return strassenHoehe(teil, q, j, 0.07); })); return; }
+      if (S.art === 'forst' || S.art === 'pfad') { G.add(band(teil, S.breit, S.art === 'forst' ? forstweg : waldpfad, function (q, j) { return strassenHoehe(teil, q, j, 0.07); })); return; }
       G.add(band(teil, S.breit + 2.2, bankett, function (q, j) { return strassenHoehe(teil, q, j, 0.05); }));
       G.add(band(teil, S.breit, S.art === 'dorf' ? dorfweg : asphalt, function (q, j) { return strassenHoehe(teil, q, j, 0.1); }));
       if (S.art === 'strasse') {
@@ -639,11 +649,12 @@ var LAND = (function () {
     while (liste.length < 2600 && versuche++ < 40000) {
       var bx = B.x0 + zuf() * (B.x1 - B.x0), bz = B.z0 + zuf() * (B.z1 - B.z0), dw = waldDichte(bx, bz);
       if (dw < 0.05 || zuf() > dw) continue;
+      if (typeof TIEFWALD !== 'undefined' && TIEFWALD.drin(bx, bz)) continue;      // dort pflanzt js/tiefwald.js selbst
       setzeBaum(bx, bz, 1.3 + zuf() * 0.9, zuf() < 0.45);
     }
     // Baumreihen (Alleen) an der Landstraße und an Feldwegen
     strassen.forEach(function (S, n) {
-      if (S.art === 'dorf') return;
+      if (S.art === 'dorf' || S.art === 'forst' || S.art === 'pfad') return;
       var abst = S.art === 'weg' ? 22 : 30, seite = S.breit / 2 + (S.art === 'weg' ? 2.2 : 3.6);
       for (i = 3; i < S.p.length - 3; i += Math.round(abst / 5)) {
         if (hash(n, Math.floor(i / 25)) < 0.45) continue;           // nur Stücke, nicht überall
@@ -657,6 +668,21 @@ var LAND = (function () {
       var ex = B.x0 + zuf() * (B.x1 - B.x0), ez = B.z0 + zuf() * (B.z1 - B.z0), P = parzelle(ex, ez);
       if (P.rand > 3 || waldDichte(ex, ez) > 0.05) continue;
       setzeBaum(ex, ez, 0.8 + zuf() * 0.9, zuf() < 0.2);
+    }
+    // ----- der Tiefe Wald (js/tiefwald.js): sehr hohe und junge Bäume, in Stücken von 100 m, die nur in der Nähe (bis 300 m) gemalt werden -----
+    if (typeof TIEFWALD !== 'undefined') {
+      var tw = {}, twZahl = 0;
+      TIEFWALD.baeume(function (x, z, gr, art) {
+        if (weg(x, z) || wasserAbstand(x, z, 4) < 2.5 || strassenAbstand(x, z, 4) < 2.2 || aufBruecke(x, z)) return;
+        var key = Math.floor(x / 100) + ',' + Math.floor(z / 100);
+        (tw[key] = tw[key] || []).push([x, hoeheOhne(x, z) - 0.15, z, gr, art]); twZahl++;
+        baumMelden(x, z, gr > 0.8 ? 0.5 : 0.3);
+      }, zuf);
+      for (k in tw) {
+        var twg = baeume(tw[k]), tk = k.split(',').map(Number);
+        G.add(twg); G.userData.stuecke.push({ g: twg, R: { x0: tk[0] * 100, x1: tk[0] * 100 + 100, z0: tk[1] * 100, z1: tk[1] * 100 + 100 }, nah: 300 });
+      }
+      G.userData.tiefwaldBaeume = twZahl;
     }
     // in Stücke von 300 m teilen: gezeichnet wird nur, was vor der Kamera und nicht zu weit weg ist (G.userData.stuecke)
     var teile = {};
@@ -679,6 +705,7 @@ var LAND = (function () {
       sperre(hx, hz, 1.0);
     }
     G.add(ballen.netz());
+    if (typeof TIEFWALD !== 'undefined') TIEFWALD.baue(K, hoeheOhne, sperre, { kasten: kastenForm, walze: walzenForm, kegel: kegelForm, kugel: kugelForm, dach: dachForm() });
     G.add(K.netz());
     // alle Bänder mit demselben Material zu einer Form zusammenkleben: viel weniger Zeichenaufrufe
     var nachMat = new Map();
@@ -791,7 +818,7 @@ var LAND = (function () {
       var d = rechteckAbstand(S.R, x, z), nah = d < fein || !S.grob;
       S.fein.visible = nah && d < weit; if (S.grob) S.grob.visible = !nah && d < weit;
     });
-    G.userData.stuecke.forEach(function (S) { S.g.visible = rechteckAbstand(S.R, x, z) < weit; });
+    G.userData.stuecke.forEach(function (S) { S.g.visible = rechteckAbstand(S.R, x, z) < (S.nah ? Math.min(weit, S.nah) : weit); });
   }
 
   // ---------- ein Dorf ----------
@@ -874,7 +901,7 @@ var LAND = (function () {
   }
   function strassenAbstandAusser(x, z, ausser, bis) {
     var m = bis;
-    for (var i = 0; i < strassen.length; i++) { var S = strassen[i]; if (S === ausser || S.art === 'weg') continue; var d = S.abstand(x, z, m + S.breit / 2) - S.breit / 2; if (d < m) m = d; }
+    for (var i = 0; i < strassen.length; i++) { var S = strassen[i]; if (S === ausser || istWeg(S.art)) continue; var d = S.abstand(x, z, m + S.breit / 2) - S.breit / 2; if (d < m) m = d; }
     return m;
   }
 
@@ -928,9 +955,10 @@ var LAND = (function () {
     function zug(p, farbe, breit) { g.strokeStyle = farbe; g.lineWidth = breit; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach(function (q, j) { if (j) g.lineTo(kx(q[0]), kz(q[1])); else g.moveTo(kx(q[0]), kz(q[1])); }); g.stroke(); }
     g.fillStyle = '#5aa9e0'; g.beginPath(); g.ellipse(kx(SEE.x), kz(SEE.z), SEE.rx * ma, SEE.rz * ma, 0, 0, 6.2832); g.fill();
     wasser.forEach(function (W) { zug(W.p, '#5aa9e0', Math.max(1.5, W.breit * ma)); });
-    strassen.forEach(function (S) { if (S.art === 'weg') { zug(S.p, '#8a6a3a', Math.max(2, 4 * ma + 1)); zug(S.p, '#f1dfae', Math.max(1.2, 4 * ma - 0.5)); } });
-    strassen.forEach(function (S) { if (S.art !== 'weg') zug(S.p, '#ffffff', Math.max(3, (S.breit + 4) * ma)); });
-    strassen.forEach(function (S) { if (S.art !== 'weg') zug(S.p, S.art === 'dorf' ? '#a9a9a9' : '#8d9098', Math.max(2, S.breit * ma)); });
+    strassen.forEach(function (S) { if (S.art === 'weg' || S.art === 'forst') { zug(S.p, '#8a6a3a', Math.max(2, 4 * ma + 1)); zug(S.p, '#f1dfae', Math.max(1.2, 4 * ma - 0.5)); } });
+    strassen.forEach(function (S) { if (S.art === 'pfad') { g.setLineDash([4, 3]); zug(S.p, '#6b4a2a', Math.max(1.2, 2.5 * ma)); g.setLineDash([]); } });
+    strassen.forEach(function (S) { if (!istWeg(S.art)) zug(S.p, '#ffffff', Math.max(3, (S.breit + 4) * ma)); });
+    strassen.forEach(function (S) { if (!istWeg(S.art)) zug(S.p, S.art === 'dorf' ? '#a9a9a9' : '#8d9098', Math.max(2, S.breit * ma)); });
     DOERFER.forEach(function (D) { g.fillStyle = 'rgba(181,72,47,0.35)'; g.beginPath(); g.arc(kx(D.x), kz(D.z), D.r * ma * 0.8, 0, 6.2832); g.fill(); });
     if (ohneSchrift) return;
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -940,6 +968,10 @@ var LAND = (function () {
     g.fillStyle = 'rgba(122,59,18,0.25)'; g.fillRect(kx(GESTUET.x0 + 6), kz(GESTUET.tor[1]), (GESTUET.x1 - GESTUET.x0 - 12) * ma, (GESTUET.z1 - 14 - GESTUET.tor[1]) * ma);
     schrift('🐴 ' + GESTUET.name, kx(GESTUET.tor[0]), kz(GESTUET.tor[1] + 40), 13);
     g.font = 'italic bold 13px sans-serif'; g.fillStyle = '#1f5f99'; g.fillText(SEE.name, kx(SEE.x), kz(SEE.z));
+    if (typeof TIEFWALD !== 'undefined') {
+      schrift(TIEFWALD.NAME, kx(600), kz(140), 15);
+      ['zelt', 'turm', 'huette', 'hirsch'].forEach(function (n) { var P = TIEFWALD.PLAETZE[n]; schrift(P.name.split(' ')[0], kx(P.x), kz(P.z), 13); });
+    }
   }
 
   return {

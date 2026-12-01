@@ -29,6 +29,11 @@ WELTEN.ausritt = (function () {
     ['lichtung', '🦌 Die Waldlichtung', 116, 368, 'Pssst! Hier wohnt der große Hirsch.'],
     ['kreuz', '🏔️ Das Gipfelkreuz', 215, 330, 'Geschafft! Höher geht es nicht. Was für eine Aussicht!']
   ];
+  // seit 02.12.2026: die Plätze im Tiefen Wald östlich vom Lindensee (js/tiefwald.js)
+  [['zeltplatz', 'zelt', 'Hier dürfen wir zelten! Am Lagerfeuer kann man Stockbrot backen.'], ['turm', 'turm', 'Komm, wir steigen hinauf! Von oben sieht man über den ganzen Wald.'],
+   ['schutzhuette', 'huette', 'Eine Schutzhütte für Wanderer. Hier bleibt man bei Regen trocken.'], ['hirschlichtung', 'hirsch', 'Pssst! Vom Hochsitz aus kann man die Hirsche beobachten.']].forEach(function (e) {
+    var P = TIEFWALD.PLAETZE[e[1]]; ORTE.push([e[0], P.name, P.x, P.z, e[2]]);
+  });
   var WEGE = {
     runde: [[0, -104], [10, -70], [38, -40], [66, -12], [80, 14], [70, 50], [58, 74], [30, 62], [0, 44], [-22, 32], [-48, -4], [-70, -44], [-40, -80]],
     tor: [[0, -130], [0, -104]],
@@ -37,7 +42,8 @@ WELTEN.ausritt = (function () {
     feld: [[0, 150], [-60, 178], [-120, 200], [-180, 225], [-235, 260], [-250, 320], [-205, 372], [-130, 362], [-70, 320], [-40, 260], [-30, 200], [0, 150]],
     bach: [[-70, -44], [-110, -10], [-140, 40], [-150, 90], [-153, 141], [-160, 185], [-120, 200]],
     muehle: [[80, 14], [130, 10], [180, 25], [224, 23]],
-    spur: [[-40, -80], [-75, -92], [-104, -88]]
+    spur: [[-40, -80], [-75, -92], [-104, -88]],
+    osten: [[224, 23], [262, 10], [300, -6], [322, -12]]          // von der Windmühle zum Forstweg in den Tiefen Wald
   };
   var STRASSE = [[-330, 112], [-230, 120], [-165, 108], [-110, 100], [-40, 112], [40, 120], [130, 112], [220, 122], [330, 110]];
   var FLUSS = [[-58, 44], [-85, 66], [-112, 95], [-128, 125], [-150, 141], [-185, 150], [-240, 172], [-330, 186]];
@@ -353,7 +359,7 @@ WELTEN.ausritt = (function () {
       var s = BAU.schwebeText(o[1], 0.8, { schrift: 44 }); s.position.set(o[2], y + 7.4, o[3]); szene.add(s);
       var stern = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xffd23c }));
       stern.position.set(o[2], y + 4.6, o[3]); szene.add(stern);
-      marken.push({ id: o[0], schild: s, stern: stern, y: y + 4.6 });
+      marken.push({ id: o[0], schild: s, stern: stern, y: y + 4.6, x: o[2], z: o[3] });
     });
     [[4.5, -96, '🌊 See · 🌳 Wald · 🌾 Felder'], [-44, -84, '🏇 Slalomwiese'], [6, 156, '🌲 Großer Wald'], [-10, 157, '🌾 Felder · 🏘️ Dorf'], [90, 8, '🌬️ Zur Windmühle'], [-76, -38, '🌉 Zum Bach'], [5, 108, '🚜 Achtung, Straße!'], [-4, 132, '🏡 Zum Pferdehof']].forEach(function (e, n) {
       var w = BAU.wegweiser(e[2], { hoehe: 0.55, fuss: 1.7 }); w.position.set(e[0], hoehe(e[0], e[1]), e[1]); w.rotation.y = n * 0.9; szene.add(w); sperre(e[0], e[1], 0.5);
@@ -447,7 +453,8 @@ WELTEN.ausritt = (function () {
     BAU.kasten(1.2, 0.4, 3.2, 0x2d8fd0, boot, 0, 0, 0); BAU.kasten(1.0, 0.1, 2.9, 0xb9843c, boot, 0, 0.12, 0); BAU.kasten(1.1, 0.08, 0.3, 0x9a6b3f, boot, 0, 0.26, 0.2);
     MODELLE3D.setze('boot', boot, { y: -0.42, dreh: Math.PI / 2, breite: 3.6, statt: boot.children.slice() });
     SITZE = [{ x: -7.5, z: 52.4, pose: 'sitzen', kurs: 1.2, fx: 1.2, fz: -0.6, text: '🧺 Auf die Picknickdecke setzen', decke: true },
-      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }, huetteSitz()];
+      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }, huetteSitz()].concat(TIEFWALD.sitze());
+    baueLagerfeuer();
     // Steine, Wasserringe, Schwimmer und Fisch für die Spiele am See
     stein = BAU.netz(new THREE.SphereGeometry(0.09, 7, 5), 0x7d7f86, szene); stein.scale.y = 0.45; stein.visible = false;
     for (i = 0; i < 8; i++) {
@@ -514,6 +521,61 @@ WELTEN.ausritt = (function () {
     MODELLE3D.setze('wohnhaus', szene, { x: 24, y: 0.4, z: -166, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2] });
   }
 
+  // ---------- Tiefer Wald: Lagerfeuer, Zelt, Aussichtsturm und Hochsitz (die Bauten selbst: js/tiefwald.js) ----------
+  var feuer = null, feuerAn = false;
+  function baueLagerfeuer() {
+    var F0 = TIEFWALD.FEUER, y = boden(F0.x, F0.z);
+    feuer = new THREE.Group(); feuer.position.set(F0.x, y + 0.15, F0.z); feuer.visible = false; szene.add(feuer);
+    feuer.flammen = [[0xff7a1a, 0.42, 1.1, 0, 0], [0xffb02e, 0.3, 0.85, 0.12, 0.08], [0xffe27a, 0.18, 0.6, -0.08, -0.05]].map(function (f) {
+      var m = new THREE.Mesh(new THREE.ConeGeometry(f[1], f[2], 7), new THREE.MeshBasicMaterial({ color: f[0], transparent: true, opacity: 0.85, depthWrite: false }));
+      m.position.set(f[3], f[2] / 2, f[4]); m.userData.h = f[2]; feuer.add(m); return m;
+    });
+    var glut = new THREE.Mesh(new THREE.CircleGeometry(0.55, 10), new THREE.MeshBasicMaterial({ color: 0xff5010 })); glut.rotation.x = -Math.PI / 2; glut.position.y = 0.02; feuer.add(glut);
+  }
+  function lagerfeuerSchritt(px, pz) {
+    if (!feuer) return;
+    feuer.visible = feuerAn && Math.hypot(px - TIEFWALD.FEUER.x, pz - TIEFWALD.FEUER.z) < 160;
+    if (!feuer.visible) return;
+    feuer.flammen.forEach(function (m, n) { var k = 0.8 + 0.25 * Math.sin(zeit * (11 + n * 3)) * Math.sin(zeit * (5.3 + n)); m.scale.set(1, k, 1); m.position.y = m.userData.h * k / 2; m.rotation.y = zeit * (1 + n); });
+    if (Math.hypot(px - TIEFWALD.FEUER.x, pz - TIEFWALD.FEUER.z) < 12 && Math.random() < 0.02) KERN.ton(900 + Math.random() * 1400, 0.03, 'square', 0.02);    // knistern
+  }
+  function holzNass() { var w = STAND.daten.wetter; return w === 'regen' || w === 'gewitter'; }
+  function feuerAnzuenden() {
+    if (holzNass()) { KERN.meldung('🌧️ Das Holz ist zu nass. Warte, bis der Regen aufhört.', 'knapp'); return; }
+    feuerAn = true; KERN.klang('perfekt');
+    sage('Wie das knistert! Setz dich auf einen Baumstamm, dann backen wir Stockbrot.', 6);
+    if (!getan.feuer) { getan.feuer = true; lohn(3, '🔥 Das Lagerfeuer brennt!'); }
+  }
+  function feuerLoeschen() {
+    feuerAn = false; [300, 220].forEach(function (f, i) { KERN.ton(f, 0.25, 'sawtooth', 0.04, i * 0.15); });
+    KERN.meldung('💧 Feuer gelöscht. Brav, im Wald muss jedes Feuer aus sein!', 'gut');
+  }
+  function stockbrot() {
+    pose('essen', 2.6); freundin.setzePose('essen');
+    [0, 0.6, 1.2].forEach(function (t) { KERN.ton(1200 + Math.random() * 500, 0.03, 'square', 0.03, t); });
+    if (!getan.stockbrot) { getan.stockbrot = true; lohn(3, '🌭 Mmmh, Stockbrot vom Lagerfeuer!'); }
+    else KERN.meldung(['🌭 Knusprig!', '🍞 Noch ein Stockbrot!', '🔥 Lecker warm!'][Math.floor(Math.random() * 3)], 'gut');
+  }
+  // Aussicht: oben auf dem Turm (dreht sich langsam rundherum) oder auf dem Hochsitz (schaut zur Hirschlichtung)
+  function steigeHinauf(turm) {
+    var T = turm ? TIEFWALD.TURM : TIEFWALD.HOCHSITZ, gy = boden(T.x, T.z);
+    var blick = { x: T.x, y: gy + T.hoch + (turm ? 1.7 : 1.3), z: T.z, w: turm ? kamW + Math.PI : T.blick, dreh: turm, tief: turm ? 9 : 3.5 };
+    setzen({ x: I.x, z: I.z, pose: 'steh', kurs: I.kurs, fx: 0, fz: 0, blick: blick, text: '' });
+    [392, 494, 587].forEach(function (f, i) { KERN.ton(f, 0.12, 'triangle', 0.08, i * 0.2); });
+    sage(turm ? 'Wow! Von hier oben sieht man über den ganzen Wald bis zum Lindensee!' : 'Ganz leise sein … Siehst du die Hirsche auf der Lichtung?', 6);
+    if (!getan[turm ? 'turm' : 'hochsitz']) { getan[turm ? 'turm' : 'hochsitz'] = true; lohn(2, turm ? '🗼 Was für eine Aussicht!' : '🪜 Auf dem Hochsitz'); }
+    if (!turm) sieh('hirsch');
+  }
+  function tiefwaldAktion() {
+    var F0 = TIEFWALD.FEUER, i;
+    if (Math.hypot(I.x - F0.x, I.z - F0.z) < 1.7) return feuerAn ? { text: '💧 Feuer löschen', tun: feuerLoeschen } : { text: '🔥 Lagerfeuer anzünden', tun: feuerAnzuenden };
+    if (opt.hof && !nacht) for (i = 0; i < TIEFWALD.ZELTE.length; i++) if (Math.hypot(I.x - TIEFWALD.ZELTE[i][0], I.z - TIEFWALD.ZELTE[i][1]) < 2.8) return { text: '⛺ Im Zelt übernachten', tun: function () { fragUebernachten('zelt'); } };
+    var T = TIEFWALD.TURM, H = TIEFWALD.HOCHSITZ;
+    if (Math.hypot(I.x - T.x, I.z - T.z) < 5) return { text: '🗼 Auf den Aussichtsturm steigen', tun: function () { steigeHinauf(true); } };
+    if (Math.hypot(I.x - H.x, I.z - H.z) < 3.5) return { text: '🪜 Auf den Hochsitz klettern', tun: function () { steigeHinauf(false); } };
+    return null;
+  }
+
   // ---------- Felder, Traktoren, Kühe, Schafe und die wilden Tiere ----------
   function herde(art, x, z, zahl, scheu, streu) {
     var H = { art: art, x: x, z: z, x0: x, z0: z, scheu: scheu, tiere: [], flucht: 0 };
@@ -558,6 +620,7 @@ WELTEN.ausritt = (function () {
     herde('kuh', (kf[0] + kf[2]) / 2, (kf[1] + kf[3]) / 2 - 12, 5, 0, 16);
     // wilde Tiere
     herde('reh', 20, -50, 3, 18, 4); herde('reh', 150, 290, 3, 18, 4); herde('hirsch', 112, 376, 1, 13, 0);
+    herde('reh', 600, 40, 3, 18, 4); herde('hirsch', 616, 54, 1, 13, 0); herde('fuchs', 400, 30, 1, 14, 0);     // im Tiefen Wald
     herde('hase', -150, 222, 3, 11, 5); herde('hase', -30, -62, 2, 11, 4); herde('fuchs', 70, 262, 1, 14, 0);
     herde('storch', -160, 152, 2, 0, 5); herde('storch', -64, 62, 1, 0, 0);
     schafe = herde('schaf', -96, 176, 9, 0, 7); schafe.zustand = 'links';
@@ -816,42 +879,48 @@ WELTEN.ausritt = (function () {
       sage(sturm ? 'Puh, das war laut! Jetzt können wir weiter.' : 'Schau, es hört auf zu regnen!', 5, true);
     }, 2200);
   }
-  function fragUebernachten() {
-    var alt = modus; modus = 'karte';
+  // art = 'zelt': im Zelt am Zeltplatz im Tiefen Wald (seit 02.12.2026), sonst in der Waldhütte
+  function fragUebernachten(art) {
+    var alt = modus, zelt = art === 'zelt'; modus = 'karte';
     var frueh = STAND.daten.stunde < 17, name = mitPferd ? KERN.esc(mein.name) : '';
-    KERN.zeigeKarte('mitte', '<h2>🛏️ In der Waldhütte übernachten</h2><div class="details">' +
+    KERN.zeigeKarte('mitte', '<h2>' + (zelt ? '⛺ Im Zelt übernachten' : '🛏️ In der Waldhütte übernachten') + '</h2><div class="details">' +
       (frueh ? 'Es ist erst ' + WETTER.uhr() + ' Uhr. Wollt ihr wirklich schon schlafen gehen? ' : 'Es ist ' + WETTER.uhr() + ' Uhr, langsam wird es Zeit fürs Bett. ') +
-      'Du kuschelst dich ins Federbett' + (mitFreundin ? ', Lotte schläft auf der Eckbank' : '') + (mitPferd ? ', und ' + name + ' wartet vor der Hütte' : '') + '.' +
+      (zelt ? 'Du kriechst in deinen Schlafsack' + (mitFreundin ? ', Lotte schläft im Zelt nebenan' : '') + (mitPferd ? ', und ' + name + ' döst angebunden am Baum' : '') + '.'
+        : 'Du kuschelst dich ins Federbett' + (mitFreundin ? ', Lotte schläft auf der Eckbank' : '') + (mitPferd ? ', und ' + name + ' wartet vor der Hütte' : '') + '.') +
       '<br>Morgen früh um <b>7 Uhr</b> geht es von hier aus weiter.</div>',
-      [{ text: '🌙 Gute Nacht', aktion: uebernachte }, { text: 'Doch nicht', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = alt; } }]);
+      [{ text: '🌙 Gute Nacht', aktion: function () { uebernachte(art); } }, { text: 'Doch nicht', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = alt; } }]);
   }
-  function uebernachte() {
+  function uebernachte(art) {
+    var zelt = art === 'zelt';
     KERN.schliesseKarte(); modus = 'karte'; KERN.setzeAktion(null); REITEN.zweit(null); setzeHinweis(null);
     if (I.sitzt) { I.sitzt = null; ich.setzeHoehe(0.8); }
-    HOFTAG.blende('🌙<br>Gute Nacht in der Waldhütte!<br><small>🔥 Der Ofen knistert, draußen ruft eine Eule … 💤</small>', true);
+    HOFTAG.blende(zelt ? '🌙<br>Gute Nacht im Zelt!<br><small>✨ Über dem Wald funkeln die Sterne, das Feuer glimmt noch … 💤</small>' : '🌙<br>Gute Nacht in der Waldhütte!<br><small>🔥 Der Ofen knistert, draußen ruft eine Eule … 💤</small>', true);
     [392, 330, 262].forEach(function (f, i) { KERN.ton(f, 0.5, 'sine', 0.12, i * 0.35); });
     setTimeout(function () {
-      var n = HOFTAG.neuerTag(mitPferd), d = STAND.daten, erste = !d.huettenNaechte;
-      d.huettenNaechte = (d.huettenNaechte || 0) + 1;
+      var n = HOFTAG.neuerTag(mitPferd), d = STAND.daten, erste = zelt ? !d.zeltNaechte : !d.huettenNaechte;
+      if (zelt) d.zeltNaechte = (d.zeltNaechte || 0) + 1; else d.huettenNaechte = (d.huettenNaechte || 0) + 1;
+      feuerAn = false;
       sturmLauf = null; sturmIn = 1e9; dauer = 0;
       // morgens: man steht neben dem Bett, Lotte am Tisch, das Pferd vor der Tür
-      var p = huWelt(-1.4, -0.9), q = huWelt(-0.4, -0.2);
-      I.x = p[0]; I.z = p[1]; I.kurs = Math.atan2(HU.sw, HU.cw); I.tempo = 0; I.pose = null; I.poseZeit = 0; ich.setzePose('steh'); ich.setzeHoehe(0.8);
+      var Z0 = TIEFWALD.ZELTE[0], F0 = TIEFWALD.FEUER;
+      var p = zelt ? [Z0[0] - 2.4, Z0[1] + 1.2] : huWelt(-1.4, -0.9), q = zelt ? [F0.x + 2.4, F0.z - 2.2] : huWelt(-0.4, -0.2);
+      I.x = p[0]; I.z = p[1]; I.kurs = zelt ? Math.atan2(F0.x - p[0], F0.z - p[1]) : Math.atan2(HU.sw, HU.cw); I.tempo = 0; I.pose = null; I.poseZeit = 0; ich.setzePose('steh'); ich.setzeHoehe(0.8);
       B.x = q[0]; B.z = q[1]; freundin.setzePose('steh'); freundin.setzeHoehe(0.8);
       kamW = I.kurs + Math.PI;
-      if (mitPferd && Math.hypot(M.x - HU.x, M.z - HU.z) > 9) { var v = huWelt(1.0, 5.6); M.setze(v[0], v[1], HU.w); }
+      if (zelt) { if (mitPferd && Math.hypot(M.x - F0.x, M.z - F0.z) > 14) M.setze(F0.x + 5, F0.z + 8, 0); }
+      else if (mitPferd && Math.hypot(M.x - HU.x, M.z - HU.z) > 9) { var v = huWelt(1.0, 5.6); M.setze(v[0], v[1], HU.w); }
       if (szene.userData.licht) szene.userData.licht.wetterBereit = false;
       if (erste) { muenzen += 5; d.muenzen += 5; }
       STAND.speichere();
       HOFTAG.blende(null, false);
       [523, 659, 784].forEach(function (f, i) { KERN.ton(f, 0.3, 'triangle', 0.12, 0.4 + i * 0.16); });
       setTimeout(function () {
-        KERN.zeigeKarte('mitte', '<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen in der Waldhütte!</h2>' +
-          '<div class="details">Ihr habt herrlich geschlafen.' + (mitPferd ? ' ' + KERN.esc(mein.name) + ' hat brav vor der Hütte gewartet.' : '') +
+        KERN.zeigeKarte('mitte', '<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen ' + (zelt ? 'am Zeltplatz!' : 'in der Waldhütte!') + '</h2>' +
+          '<div class="details">' + (zelt ? 'Die Vögel zwitschern, über dem Lindensee liegt Morgennebel.' : 'Ihr habt herrlich geschlafen.') + (mitPferd ? ' ' + KERN.esc(mein.name) + ' hat brav ' + (zelt ? 'am Baum' : 'vor der Hütte') + ' gewartet.' : '') +
           ' Gestern hast du <b>' + n.gestern + ' von ' + n.anzahl + '</b> Aufgaben geschafft.' +
           (n.heim.length ? '<br>Die Hofkinder haben ' + n.heim.join(' und ') + ' in den Stall gebracht.' : '') +
           '<br>Die Pferde auf dem Hof haben Hunger, und die Boxen müssen gemistet werden.' + n.fohlenNacht + '</div>' +
-          (erste ? '<div class="lohn">+5 🪙 für deine erste Nacht in der Waldhütte</div>' : '') +
+          (erste ? '<div class="lohn">+5 🪙 für deine erste Nacht ' + (zelt ? 'im Zelt' : 'in der Waldhütte') + '</div>' : '') +
           '<h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + HOFTAG.aufgabenHtml(),
           [{ text: 'Auf geht’s!', aktion: function () { KERN.schliesseKarte(); modus = 'fuss'; } }]);
         sage('Guten Morgen! Hast du auch so gut geschlafen?', 5);
@@ -1247,7 +1316,7 @@ WELTEN.ausritt = (function () {
       if (e < 26 && (H.art === 'kuh' || H.art === 'schaf')) SOUND.spiel(H.art, 0.45, 0.92 + Math.random() * 0.16, 0, { pause: 9 + Math.random() * 6 });
       if (H.scheu && H.flucht <= 0 && e < (pt > 3 ? H.scheu * 1.5 : pt > 0.4 ? H.scheu * 0.55 : 3)) {      // weglaufen: im Schritt kommt man näher heran
         H.flucht = 5; var w = Math.atan2(H.x - px, H.z - pz) + (Math.random() - 0.5), nx = H.x + Math.sin(w) * 46, nz = H.z + Math.cos(w) * 46;
-        if (boden(nx, nz) > 0.4 && nx > RAND.x0 && nx < RAND.x1 && nz > RAND.z0 && nz < RAND.z1) { H.x = nx; H.z = nz; }
+        if (boden(nx, nz) > 0.4 && ((nx > RAND.x0 && nx < RAND.x1 && nz > RAND.z0 && nz < RAND.z1) || TIEFWALD.drin(nx, nz, -10))) { H.x = nx; H.z = nz; }
         if (H.art === 'reh' || H.art === 'hirsch') KERN.ton(160, 0.05, 'square', 0.05);
       } else if (H.scheu && e > 150 && (H.x !== H.x0 || H.z !== H.z0)) { H.x = H.x0; H.z = H.z0; H.tiere.forEach(function (T) { T.x = H.x + T.dx; T.z = H.z + T.dz; }); }
       H.flucht -= dt;
@@ -1311,7 +1380,7 @@ WELTEN.ausritt = (function () {
     }
     if (muehlRad) muehlRad.rotation.z += dt * 0.5;
     // Sterne, Äpfel, Hufeisen, Enten
-    marken.forEach(function (m) { m.stern.visible = !gefunden[m.id]; m.stern.rotation.y = zeit * 2; m.stern.position.y = m.y + Math.sin(zeit * 3 + m.y) * 0.3; });
+    marken.forEach(function (m) { var mw = Math.hypot(m.x - kamera.position.x, m.z - kamera.position.z) < 420; m.schild.visible = mw; m.stern.visible = mw && !gefunden[m.id]; m.stern.rotation.y = zeit * 2; m.stern.position.y = m.y + Math.sin(zeit * 3 + m.y) * 0.3; });
     aepfel.forEach(function (a, n) { if (a.da) { a.netz.position.set(a.x, a.y + Math.sin(zeit * 2.5 + n) * 0.15, a.z); a.netz.rotation.y = zeit; } });
     hufeisen.forEach(function (a, n) { if (a.da) { a.netz.position.set(a.x, a.y + Math.sin(zeit * 2 + n) * 0.15, a.z); a.netz.rotation.y = zeit * 1.5; } });
     entenRuf = Math.max(0, entenRuf - dt);
@@ -1329,7 +1398,7 @@ WELTEN.ausritt = (function () {
     LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
     LAND.schritt(landG, dt, kamera.position.x, kamera.position.z);           // die Hengste im Gestüt
     stuecke.forEach(function (s) {
-      s.g.visible = Math.hypot(s.x - kamera.position.x, s.z - kamera.position.z) < (s.weit || 450);
+      s.g.visible = Math.hypot(s.x - kamera.position.x, s.z - kamera.position.z) < Math.min(s.weit || 450, szene.fog.far + 60);
       if (s.fertig || !s.g.visible) return;
       s.zahl = 0; s.g.traverse(function (t) { if (t.isInstancedMesh) { s.zahl++; if (!t.userData.knapp) { t.userData.knapp = true; t.computeBoundingSphere(); t.frustumCulled = true; } } });
       if (s.zahl > 6 || MODELLE3D.aus() || zeit - (s.t0 = s.t0 || zeit) > 30) s.fertig = true;
@@ -1389,8 +1458,12 @@ WELTEN.ausritt = (function () {
     // Kamera (auch bei einer Karte, die man zu Fuß geöffnet hat, bleibt sie bei einem selbst)
     if (modus === 'fuss') warFuss = true; else if (modus === 'ritt') warFuss = false;
     if (modus === 'fuss' || (modus !== 'ritt' && warFuss)) {
-      var c = Math.cos(0.5), kd = I.sitzt ? 5.5 : 7.5, iy = ich.wurzel.position.y;
-      if (huetteDrin) {             // in der Hütte schaut die Kamera von der Tür aus steil von oben in den Raum
+      var c = Math.cos(0.5), kd = I.sitzt ? 5.5 : 7.5, iy = ich.wurzel.position.y, BL = I.sitzt && I.sitzt.blick;
+      if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
+        if (BL.dreh) BL.w += dt * 0.09;
+        var bw = BL.w + (BL.dreh ? 0 : Math.sin(zeit * 0.22) * 0.55);
+        kamera.position.set(BL.x, BL.y, BL.z); kamBlick.set(BL.x + Math.sin(bw) * 60, BL.y - BL.tief, BL.z + Math.cos(bw) * 60); kamera.lookAt(kamBlick);
+      } else if (huetteDrin) {             // in der Hütte schaut die Kamera von der Tür aus steil von oben in den Raum
         kamW += winkel(HU.w - kamW) * Math.min(1, dt * 3);
         var hl = huLokal(I.x, I.z), hk = huWelt(hl[0] * 0.5, Math.min(2.7, hl[1] + 2.4));
         kamZiel.set(hk[0], iy + 4.6, hk[1]);
@@ -1398,10 +1471,12 @@ WELTEN.ausritt = (function () {
         kamW += winkel(I.kurs + Math.PI - kamW) * Math.min(1, dt * (I.tempo > 1 ? 0.9 : 0));        // die Kamera dreht sich langsam hinter die Spielerin
         kamZiel.set(I.x + Math.sin(kamW) * c * kd, iy + 1 + Math.sin(0.5) * kd, I.z + Math.cos(kamW) * c * kd);
       }
-      kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
-      kamera.position.lerp(kamZiel, 1 - Math.exp(-4 * dt));
-      kamBlick.lerp(hv.set(I.x, iy + 1.1, I.z), 1 - Math.exp(-6 * dt));
-      kamera.lookAt(kamBlick);
+      if (!BL) {
+        kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
+        kamera.position.lerp(kamZiel, 1 - Math.exp(-4 * dt));
+        kamBlick.lerp(hv.set(I.x, iy + 1.1, I.z), 1 - Math.exp(-6 * dt));
+        kamera.lookAt(kamBlick);
+      }
       sonne.folge(I.x, iy, I.z);
     } else {
       REITEN.folge(kamera, M, dt, { boden: hoehe, hinten: 9, hoch: 4.4 });
@@ -1412,6 +1487,10 @@ WELTEN.ausritt = (function () {
       huette.innen.visible = Math.hypot((modus === 'fuss' ? I.x : M.x) - HU.x, (modus === 'fuss' ? I.z : M.z) - HU.z) < 45;
       huette.feuer.material.emissiveIntensity = 1.2 + 0.35 * Math.sin(zeit * 13) * Math.sin(zeit * 7.3);
     }
+    // tief im Wald wird es dunkler und dunstiger (js/wetter.js liest szene.userData.tief)
+    var tz = nacht || (I.sitzt && I.sitzt.blick) ? 0 : TIEFWALD.tiefe(kamera.position.x, kamera.position.z);
+    szene.userData.tief = (szene.userData.tief || 0) + (tz - (szene.userData.tief || 0)) * Math.min(1, dt * 0.8);
+    lagerfeuerSchritt(modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
     var px = modus === 'fuss' ? I.x : M.x, pz = modus === 'fuss' ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
@@ -1600,7 +1679,9 @@ WELTEN.ausritt = (function () {
     var amPferd = mitPferd && Math.hypot(I.x - M.x, I.z - M.z) < 2.7, amAnderen = mitFreundin && Math.hypot(I.x - F.x, I.z - F.z) < 2.6;
     var zumSee = [SEE[0] - I.x, SEE[1] - I.z], ul = Math.hypot(zumSee[0], zumSee[1]) || 1, ufer = boden(I.x + zumSee[0] / ul * 4, I.z + zumSee[1] / ul * 4) < WASSER - 0.05 && ul < 60;
     var amBach = !ufer && fluss.abstand(I.x, I.z, 9) < 8 && !bruecke;
-    if (I.sitzt && I.sitzt.tee && I.poseZeit <= 0) { aktuell = { text: '☕ Tee trinken', tun: teeTrinken }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
+    if (I.sitzt && I.sitzt.blick) aktuell = { text: '⬇️ Wieder hinuntersteigen', tun: aufstehen };
+    else if (I.sitzt && I.sitzt.feuer && feuerAn && I.poseZeit <= 0) { aktuell = { text: '🌭 Stockbrot backen', tun: stockbrot }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
+    else if (I.sitzt && I.sitzt.tee && I.poseZeit <= 0) { aktuell = { text: '☕ Tee trinken', tun: teeTrinken }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
     else if (I.sitzt) aktuell = I.sitzt.decke && I.poseZeit <= 0 && !getan.satt ? { text: '🍰 Picknick essen', tun: function () { picknick(); getan.essen = (getan.essen || 0) + 1; if (getan.essen >= 3) getan.satt = true; } } : I.poseZeit <= 0 ? { text: '🧍 Aufstehen', tun: aufstehen } : null;
     else if (I.poseZeit > 0 && I.pose !== 'angeln') aktuell = null;
     else if (angel) aktuell = { text: angel.phase === 'biss' ? '🎣 Ziehen!' : '🎣 Angel einholen', tun: angle };
@@ -1608,13 +1689,15 @@ WELTEN.ausritt = (function () {
     else if (amPferd && !imWasser) aktuell = { text: '🐴 Auf ' + mein.name + ' steigen', tun: steigeAuf };
     else if (amAnderen && mitPferd) aktuell = { text: '🔄 Auf ' + ihr.name + ' umsteigen', tun: function () { tausche(); steigeAuf(); } };
     else {
-      for (i = 0; i < SITZE.length; i++) if (Math.hypot(I.x - SITZE[i].x, I.z - SITZE[i].z) < 2.4) aktuell = { text: SITZE[i].text, tun: (function (s) { return function () { setzen(s); }; })(SITZE[i]) };
+      if (Math.hypot(I.x - TIEFWALD.FEUER.x, I.z - TIEFWALD.FEUER.z) < 1.7) aktuell = tiefwaldAktion();          // direkt an der Feuerstelle
+      if (!aktuell) for (i = 0; i < SITZE.length; i++) if (Math.hypot(I.x - SITZE[i].x, I.z - SITZE[i].z) < (SITZE[i].feuer ? 1.4 : 2.4)) aktuell = { text: SITZE[i].text, tun: (function (s) { return function () { setzen(s); }; })(SITZE[i]) };
       if (!aktuell && steg !== null) aktuell = steg > 6.3 ? { text: '🎣 Angeln', tun: angle } : steg > 1 ? { text: '🦆 Enten füttern', tun: fuettereEnten } : null;
       if (!aktuell && Math.hypot(I.x + 200, I.z - 384) < 4.2) aktuell = { text: '🍦 Ein Eis kaufen (2 🪙)', tun: kaufeEis };
       if (!aktuell) for (i = 0; i < pilze.length; i++) if (pilze[i].da && Math.hypot(I.x - pilze[i].x, I.z - pilze[i].z) < 1.8) aktuell = { text: '🍄 Pilz sammeln', tun: (function (p) { return function () { sammlePilz(p); }; })(pilze[i]) };
       if (!aktuell && (ufer || amBach) && !stein.fl) aktuell = { text: '🪨 Stein flitschen lassen', tun: function () { if (ufer) wirfStein(zumSee[0], zumSee[1]); else { fluss.abstand(I.x, I.z, 12); var q = fluss.p[fluss.nr]; wirfStein(q[0] - I.x + 0.01, q[1] - I.z); } } };
       if (!aktuell && Math.hypot(I.x + 72, I.z + 48) < 24) aktuell = { text: '🌸 Blume pflücken', tun: pfluecke };
       if (!aktuell && huetteDrin) aktuell = huetteAktion();
+      if (!aktuell) aktuell = tiefwaldAktion();
       if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
     }
     if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
@@ -1846,7 +1929,7 @@ WELTEN.ausritt = (function () {
       fohlenTier.wurzel.visible = !!mitFohlen;
       if (mitFohlen) fohlenTier.wurzel.scale.setScalar(0.46 + 0.54 * fo.wuchs);
       getan = {}; warFuss = false; gefunden = {}; gesehen = {}; blumenZahl = 0; pilzZahl = 0; hufeisenZahl = 0; kalt = false; entenRuf = 0; aktuell = null; angel = null; fuehrt = false;
-      apfelZahl = 0; muenzen = 0; dauer = 0; nass = 0; redeZeit = 0; tippZeit = 0; naechsteRede = 25; rennen = null; rennPause = 55; slalom = null; ringSerie = null; schreck = 0;
+      apfelZahl = 0; muenzen = 0; dauer = 0; nass = 0; feuerAn = false; redeZeit = 0; tippZeit = 0; naechsteRede = 25; rennen = null; rennPause = 55; slalom = null; ringSerie = null; schreck = 0;
       aepfel.concat(hufeisen).forEach(function (a) { a.da = true; a.netz.visible = true; });
       pilze.forEach(function (p) { p.da = true; p.g.visible = true; }); ringe.forEach(function (r) { r.da = true; r.netz.visible = true; });
       staemme.forEach(function (s) { s.gesprungen = false; });

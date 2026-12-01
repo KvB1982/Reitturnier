@@ -123,7 +123,7 @@ var FAHRT = (function () {
     WELTEN.ausritt.fernbild(szene, { dx: O.x, dy: -0.5, dz: O.z });
     NATUR.berge(szene, O.x, O.z + 50, 1900, 4);
     // Straßen fürs Fahren und fürs Navi: alle Straßen und Wege im Land und die Straße durchs Ausrittquadrat
-    strassen = LAND.strassen().slice();
+    strassen = LAND.strassen().filter(function (S) { return S.art !== 'forst' && S.art !== 'pfad'; });
     var aus = WELTEN.ausritt.strasse(); aus.breit = 8.4; aus.art = 'strasse'; aus.name = 'Wiesenstraße';
     strassen.push(aus);
     navi = AUTO.netz(strassen.map(function (S) { return { name: S.name, p: S.p }; }));
