@@ -193,7 +193,7 @@ WELTEN.ausritt = (function () {
   function fernbild(ziel, o) {
     o = o || {};
     daten();
-    var G = new THREE.Group(); G.position.set(0, o.dy || 0, o.dz || 0); ziel.add(G);
+    var G = new THREE.Group(); G.position.set(o.dx || 0, o.dy || 0, o.dz || 0); ziel.add(G);
     var ohne = o.ohne || [], Z = 8, nx = HALB * 2 / Z, x0 = MITTE[0] - HALB, z0 = MITTE[1] - HALB, pos = [], col = [], c = new THREE.Color(), i, k, H = [], F = [];
     function weg(x, z) { return ohne.some(function (R) { return x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1; }); }
     for (k = 0; k <= nx; k++) for (i = 0; i <= nx; i++) { var x = x0 + i * Z, z = z0 + k * Z, h = boden(x, z); H.push(h); bodenFarbe(x, z, h, c); F.push(c.r, c.g, c.b); }
@@ -208,7 +208,7 @@ WELTEN.ausritt = (function () {
     var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, roughness: 0.15 });
     var see = new THREE.Mesh(new THREE.CircleGeometry(SEE[2] + 12, 32), wm); see.rotation.x = -Math.PI / 2; see.position.set(SEE[0], WASSER, SEE[1]); G.add(see);
     var fl = LAND.band(fluss, 17, wm, function () { return WASSER; }); G.add(fl);
-    var st = LAND.band(strasse, 8.4, new THREE.MeshStandardMaterial({ color: 0x7d8088, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), function (q) { return boden(q[0], q[1]) + 0.09; }); G.add(st);
+    var st = LAND.band(strasse, 8.4, new THREE.MeshStandardMaterial({ color: 0x7d8088, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), function (q) { return Math.max(boden(q[0], q[1]), 0.46) + 0.09; }); G.add(st);      // über den Fluss: so hoch wie die Brücke
     // einfache Bäume, so dicht wie im Ausritt
     var zf = 23, liste = [];
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
@@ -1575,6 +1575,9 @@ WELTEN.ausritt = (function () {
     verlaesst: function () { raeumeAuf(); },
     landkarte: zeigeLandkarte, tasteGedrueckt: function (code) { if (code === 'KeyK') zeigeLandkarte(); }, sturm: function (sek) { sturmIn = sek; return sturmLauf; },
     fernbild: fernbild,
+    // für die Autofahrt (js/fahrt.js): Straße und Boden im Ausrittquadrat, die gemalte Landkarte
+    strasse: function () { daten(); return strasse; }, boden: function (x, z) { daten(); return boden(x, z); },
+    karte: function () { daten(); return { bild: maleKarte(), x0: KMITTE[0] - KHALB, z0: KMITTE[1] - KHALB, spann: KHALB * 2 }; },
     zustand: function () { return { M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; } } }; },
     steigeAb: steigeAb, steigeAuf: steigeAuf, fuehre: fuehre, tausche: tausche
   };
