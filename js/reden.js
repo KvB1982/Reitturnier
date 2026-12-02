@@ -343,7 +343,8 @@ var REDEN = (function () {
     var ich = typeof SPEICHER !== 'undefined' && SPEICHER.ich() ? SPEICHER.ich().name : 'du';
     var meins = PFERDE.hol(STAND.meins());
     return String(text || '').replace(/\{ich\}/g, ich).replace(/\{pferd\}/g, pflegePferd(wer))
-      .replace(/\{meins\}/g, meins ? meins.name : 'dein Pferd').replace(/\{fohlen\}/g, d.fohlen && d.fohlen.name ? d.fohlen.name : 'das Fohlen');
+      .replace(/\{meins\}/g, meins ? meins.name : 'dein Pferd').replace(/\{fohlen\}/g, d.fohlen && d.fohlen.name ? d.fohlen.name : 'das Fohlen')
+      .replace(/^./, function (c) { return c.toUpperCase(); });     // „das Fohlen wächst …“ am Satzanfang groß
   }
 
   // ---------- Welches Gespräch kommt dran? ----------
@@ -368,39 +369,83 @@ var REDEN = (function () {
   }
 
   // ---------- Vorlesen ----------
-  var VOR_NAME = 'reitturnier_vorlesen', vorlesen = false, ton = null;
+  // Es sprechen nur Aufnahmen (sprache/<person>/<name>.mp3, Liste SPRACHE in sprache/sprache.js).
+  // Die Stimme des Geräts spricht nie (Kristian am 02.12.2026: „keine rohe Computerstimme mehr“).
+  // Gibt es zu einem Satz keine Aufnahme, bleibt es still und der Satz steht nur in der Blase.
+  var VOR_NAME = 'reitturnier_vorlesen', vorlesen = false, ton = null, tonIch = null;
+  var ICH_WARTEN = 5;             // so lange wartet die Person höchstens, bis deine Antwort zu Ende ist
   try { vorlesen = localStorage.getItem(VOR_NAME) === '1'; } catch (e) { /* egal */ }
-  function stumm() {
-    if (ton) { try { ton.pause(); } catch (e) { /* egal */ } ton = null; }
-    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e2) { /* egal */ } }
+  function halt(t) { if (t) { try { t.pause(); } catch (e) { /* egal */ } } }
+  // alles = auch deine eigene Antwort anhalten (sonst darf sie zu Ende sprechen)
+  function stumm(alles) {
+    halt(ton); ton = null;
+    if (alles) { halt(tonIch); tonIch = null; }
+  }
+  function liste() { return typeof SPRACHE !== 'undefined' && SPRACHE ? SPRACHE : {}; }
+  // Welche Aufnahme passt zu diesem Satz? (oder null)
+  var nachText = null;
+  function aufnahme(text, schluessel, wer) {
+    var L = liste(), name = wer + '/' + schluessel;
+    // genau dieser Satz (heißt ein Pferd inzwischen anders, passt er nicht mehr)
+    if (L[name] === text) return name;
+    // mit ~ am Ende: derselbe Satz für Kinder ohne Pflegepferd (dann mit "Mücke")
+    if (L[name + '~'] === text) return name + '~';
+    // Sätze mit deinem Namen oder dem Namen deines Pferdes: die Aufnahme ohne den Namen
+    if (L[name + '_ohne']) return name + '_ohne';
+    // sonst irgendeine Aufnahme dieser Person mit genau diesem Satz (Diebstahl: die Sätze werden zusammengesetzt)
+    if (!nachText) { nachText = {}; Object.keys(L).forEach(function (k) { nachText[k.split('/')[0] + '|' + L[k]] = k; }); }
+    return nachText[wer + '|' + text] || null;
   }
   // schluessel = Name der Aufnahme (zum Beispiel 'emma_sprung' oder 'emma_sprung_1' für die Antwort auf die zweite Auswahl)
   function liesVor(text, schluessel, wer) {
     stumm();
     if (!vorlesen || !text) return;
-    // Gibt es eine Aufnahme mit genau diesem Satz? (Heißt ein Pferd inzwischen anders, passt sie nicht mehr.)
-    // Mit ~ am Ende: derselbe Satz noch einmal für Kinder ohne Pflegepferd (dann mit "Mücke").
-    var name = wer + '/' + schluessel, L = typeof SPRACHE !== 'undefined' && SPRACHE ? SPRACHE : {};
-    if (L[name] !== text && L[name + '~'] === text) name += '~';
-    if (L[name] === text) {
-      try {
-        var t = ton = new Audio('sprache/' + name + '.mp3');
-        t.onerror = function () { if (ton === t) { ton = null; stimme(text, wer); } };      // Datei fehlt: dann liest das Gerät
-        var p = t.play();
-        if (p && p.catch) p.catch(function () { /* egal */ });
-        return;
-      } catch (e) { /* dann die Gerätestimme */ }
-    }
-    stimme(text, wer);
-  }
-  // Die Stimme des Geräts (klingt je nach Gerät anders)
-  function stimme(text, wer) {
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    var name = aufnahme(text, schluessel, wer);
+    if (!name) return;
     try {
-      var u = new SpeechSynthesisUtterance(text.replace(/[^\wäöüÄÖÜß .,!?:;'-]/g, ' '));
-      u.lang = 'de-DE'; u.rate = 1; u.pitch = (PERSONEN.brief(wer) || {}).junge ? 1.05 : 1.3;
-      window.speechSynthesis.speak(u);
-    } catch (e3) { /* egal */ }
+      var t = ton = new Audio('sprache/' + name + '.mp3');
+      t.onerror = function () { if (ton === t) ton = null; };
+      var los = function () { if (ton !== t || t.gestartet) return; t.gestartet = true; var p = t.play(); if (p && p.catch) p.catch(function () { /* egal */ }); };
+      // Sprichst du gerade selbst noch? Dann kurz warten, bis du fertig bist (höchstens ICH_WARTEN Sekunden).
+      var I = tonIch;
+      if (I && !I.ended) {
+        I.addEventListener('ended', function () { setTimeout(los, 250); }, { once: true });
+        I.addEventListener('error', los, { once: true });
+        setTimeout(los, ICH_WARTEN * 1000);
+      } else los();
+    } catch (e) { /* dann eben still */ }
+  }
+
+  // ---------- Deine eigene Stimme ----------
+  // Deine Antworten sind auch aufgenommen: als Mädchen mit der Stimme Jessica (sprache/ich_m/),
+  // als Junge mit Charlie (sprache/ich_j/). Kristian am 02.12.2026: „mädchen jessica, junge charlie“.
+  // Der Name der Datei kommt aus dem Text der Antwort; dieselbe Rechnung steht in tools/sprache.mjs (ichName).
+  function ohneBild(t) { return String(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim(); }
+  function ichName(t) {
+    t = ohneBild(t);
+    var h = 5381, i;
+    for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    var kurz = t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28);
+    return (kurz || 'a') + '_' + (h % 46656).toString(36);
+  }
+  function ichOrdner() {
+    // die Figur, die gerade spielt (Einstellung „Ich bin: Mädchen / Junge“)
+    var ich = null;
+    try { ich = typeof KERN !== 'undefined' && KERN.spieler ? KERN.spieler() : null; } catch (e) { /* egal */ }
+    return ich && ich.outfit && ich.outfit.art === 'junge' ? 'ich_j' : 'ich_m';
+  }
+  // Du sagst deine Antwort (roh = der Text auf dem Knopf, noch mit {pferd} und so weiter)
+  function sprichIch(roh) {
+    stumm(true);
+    if (!vorlesen || !roh) return;
+    var name = ichOrdner() + '/' + ichName(roh);
+    if (!liste()[name]) return;
+    try {
+      var t = tonIch = new Audio('sprache/' + name + '.mp3');
+      t.onerror = function () { if (tonIch === t) tonIch = null; };
+      var p = t.play();
+      if (p && p.catch) p.catch(function () { if (tonIch === t) tonIch = null; });
+    } catch (e) { /* egal */ }
   }
 
   // ---------- Die Sprechblase ----------
@@ -418,7 +463,7 @@ var REDEN = (function () {
       vorlesen = !vorlesen;
       try { localStorage.setItem(VOR_NAME, vorlesen ? '1' : '0'); } catch (e) { /* egal */ }
       zeigeTon();
-      if (vorlesen && laeuft) liesVor(laeuft.gesagt, laeuft.schluessel, laeuft.wer); else stumm();
+      if (vorlesen && laeuft) liesVor(laeuft.gesagt, laeuft.schluessel, laeuft.wer); else stumm(true);
     });
     return kasten;
   }
@@ -449,6 +494,7 @@ var REDEN = (function () {
   function antworte(a, nr) {
     if (!laeuft) return;
     var L = laeuft, s = PERSONEN.stand(L.wer), g = L.gespraech, neuesHerz = false;
+    sprichIch(a.text);
     // Freundschaft: nur einmal am Tag je Person (Geschichten dürfen immer)
     if (a.herz && (L.immerHerz || s.tag !== KALENDER.tag())) { neuesHerz = PERSONEN.freund(L.wer, a.herz); if (!L.immerHerz) s.tag = KALENDER.tag(); }
     if (a.merker) { d.merker = d.merker || {}; d.merker[a.merker] = true; }
@@ -542,7 +588,7 @@ var REDEN = (function () {
     SAETZE: SAETZE,
     GESPRAECHE: GESPRAECHE, starte: starte, ende: function () { ende(); }, schritt: schritt, passt: passt, fuelle: fuelle, waehle: waehle,
     offen: function () { return !!laeuft; }, mit: function () { return laeuft ? laeuft.wer : null; },
-    liesVor: liesVor,
+    liesVor: liesVor, ichName: ichName,
     vorlesen: function (an) { if (an !== undefined) { vorlesen = !!an; try { localStorage.setItem(VOR_NAME, vorlesen ? '1' : '0'); } catch (e) { /* egal */ } } return vorlesen; },
     // zum Testen: Antwort Nummer n wählen
     waehleAntwort: function (n) { if (laeuft && laeuft.knoepfe[n]) laeuft.knoepfe[n](); }
