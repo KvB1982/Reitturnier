@@ -436,10 +436,11 @@ var LAND = (function () {
   var dachFormen = {};
   function dachForm() {
     if (dachFormen.d) return dachFormen.d;
+    // Jedes Dreieck steht gegen den Uhrzeigersinn, wenn man von außen draufschaut: nur dann malt die Grafikkarte die Außenseite
     var b = 0.5, t = 0.5, h = 1, P = [
-      -b, 0, -t, b, 0, -t, b, h, 0, -b, 0, -t, b, h, 0, -b, h, 0,      // Nordseite
-      b, 0, t, -b, 0, t, -b, h, 0, b, 0, t, -b, h, 0, b, h, 0,         // Südseite
-      -b, 0, t, -b, 0, -t, -b, h, 0, b, 0, -t, b, 0, t, b, h, 0        // Giebel
+      -b, 0, -t, b, h, 0, b, 0, -t, -b, 0, -t, -b, h, 0, b, h, 0,      // Nordseite
+      b, 0, t, -b, h, 0, -b, 0, t, b, 0, t, b, h, 0, -b, h, 0,         // Südseite
+      -b, 0, t, -b, h, 0, -b, 0, -t, b, 0, -t, b, h, 0, b, 0, t        // Giebel
     ];
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     dachFormen.d = g; return g;
