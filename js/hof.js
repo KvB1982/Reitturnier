@@ -1312,7 +1312,7 @@ WELTEN.hof = (function () {
       tabs.appendChild(b);
     });
     var liste = document.getElementById('ladenListe');
-    LADEN.filter(function (w) { return (w.kat || 'pferd') === ladenTab; }).forEach(function (w) {
+    LADEN.filter(function (w) { return (w.kat || 'pferd') === ladenTab && !w.ort; }).forEach(function (w) {
       var z = document.createElement('div');
       z.className = 'eintrag';
       z.innerHTML = '<div class="bild">' + (EXTRA_BILD[w.id] || ART_BILD[w.art]) + '</div><div class="text">' + (w.farbe ? '<span class="farbtupfer" style="background:' + w.farbe + '"></span>' : '') + w.name + '</div>';

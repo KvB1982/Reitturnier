@@ -577,6 +577,45 @@ var REDEN = (function () {
       nicht_jetzt: 'Für die nächste Untersuchung ist es noch zu früh. Schau im Stallkalender nach und komm in ein paar Tagen wieder.',
       schonen: 'Alles in Ordnung! Eine Stute mit Fohlen im Bauch darf nicht springen und nicht rennen. Spazierengehen und die Weide tun ihr aber gut.'
     },
+    // Die Leute auf dem Markt in den Dörfern (js/dorfleben.js)
+    baeckerin: {
+      hallo: 'Guten Morgen! Ich bin Frau Krüger, die Bäckerin. Alles ist heute früh frisch aus dem Ofen gekommen. Was darf es sein?',
+      wieder: 'Hallo, schön dich zu sehen! Was darf es heute sein?',
+      danke: 'Vielen Dank! Lass es dir schmecken.',
+      bote_bitte: 'Das ist lieb von dir! Pass gut darauf auf und grüß schön von mir.',
+      bote_danke: 'Oh, das ist für mich? Wie schön, vielen Dank fürs Bringen! Hier, für deine Mühe.'
+    },
+    bauer: {
+      hallo: 'Moin! Ich bin Bauer Henning. Alles von meinem Feld, heute Morgen geerntet. Die Möhren mögen Pferde am liebsten.',
+      wieder: 'Moin! Na, was brauchst du heute?',
+      danke: 'Danke dir! Bis zum nächsten Mal.',
+      bote_bitte: 'Prima, dass du das übernimmst! Mit dem Pferd bist du schneller als ich mit dem Trecker.',
+      bote_danke: 'Na, das ging ja schnell! Danke fürs Bringen. Hier, das hast du dir verdient.'
+    },
+    blumenfrau: {
+      hallo: 'Hallo! Ich bin Rosi. Riech mal, wie die Blumen duften! Mit einem Strauß kannst du jemandem eine große Freude machen.',
+      wieder: 'Hallo, da bist du ja wieder! Wem möchtest du heute eine Freude machen?',
+      danke: 'Danke schön! Die halten bestimmt eine ganze Woche.',
+      bote_bitte: 'Wie lieb von dir! Bitte nicht galoppieren, sonst fallen die Blüten ab.',
+      bote_danke: 'Oh, wie hübsch! Danke, dass du den weiten Weg gemacht hast. Hier, für dich.'
+    },
+    sattlerin: {
+      hallo: 'Guten Tag! Ich bin Frau Wolter, die Sattlerin. Ich nähe alles selbst, aus bestem Leder und Stoff. Diese Farben bekommst du nur bei mir.',
+      wieder: 'Guten Tag! Schau dich ruhig um, es gibt wieder schöne Sachen.',
+      danke: 'Danke! Das wird deinem Pferd wunderbar stehen.',
+      bote_bitte: 'Sehr gut! Ich habe es extra fest genäht. Gute Reise!'
+    },
+    imker: {
+      hallo: 'Guten Tag! Ich bin Herr Baumann, der Imker. Meine Bienen fliegen über alle Wiesen hier. Probier mal den Honig!',
+      wieder: 'Guten Tag! Die Bienen waren wieder fleißig. Was möchtest du?',
+      danke: 'Danke! Und keine Angst vor Bienen, die tun dir nichts.',
+      bote_bitte: 'Wunderbar! Aber vorsichtig, die Gläser dürfen nicht klirren.',
+      bote_danke: 'Ah, darauf habe ich schon gewartet! Danke fürs Bringen. Das ist für dich.'
+    },
+    // Einwohner, die im Dorf unterwegs sind und grüßen
+    dorf_frau: { gruss1: 'Guten Tag!', gruss2: 'Hallo! Schön, dich zu sehen.', gruss3: 'Na, kommst du vom Pferdehof?', gruss4: 'Grüß dich! Auf dem Markt ist heute viel los.' },
+    dorf_mann: { gruss1: 'Guten Tag!', gruss2: 'Moin, moin!', gruss3: 'Na, alles gut bei den Pferden?', gruss4: 'Schönen Tag noch!' },
+    dorf_kind: { gruss1: 'Hallo!', gruss2: 'Bist du vom Pferdehof? Cool!', gruss3: 'Ich will auch mal reiten lernen!', gruss4: 'Tschüss!' },
     // Lotte (js/zucht.js)
     lotte: {
       geburt_verpasst: 'Heute Nacht ist das Fohlen gekommen! Ich habe ganz leise zugeschaut. Es steht schon und trinkt bei seiner Mama.',

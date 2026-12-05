@@ -147,6 +147,14 @@ var LADEN = [
   { id: 'schl_tuerkis', art: 'schleife', name: 'Mähnenschleifen türkis', farbe: '#1abc9c', preis: 15 },
   { id: 'decke_flieder', art: 'decke', name: 'Sattel flieder', farbe: '#b07cff', preis: 40 },
   { id: 'decke_schwarz', art: 'decke', name: 'Sattel schwarz', farbe: '#1c1c1c', preis: 40 },
+  // ----- Nur bei der Sattlerin auf dem Markt in Eichfelde (ort: 'sattlerei', js/dorfleben.js) -----
+  { id: 'gam_rot', art: 'gamaschen', name: 'Gamaschen kirschrot', farbe: '#c0182b', preis: 35, ort: 'sattlerei' },
+  { id: 'gam_tuerkis', art: 'gamaschen', name: 'Gamaschen türkis', farbe: '#1abc9c', preis: 35, ort: 'sattlerei' },
+  { id: 'ohr_lila', art: 'ohren', name: 'Fliegenhaube lila', farbe: '#8e44ad', preis: 40, ort: 'sattlerei' },
+  { id: 'ohr_rot', art: 'ohren', name: 'Fliegenhaube kirschrot', farbe: '#c0182b', preis: 40, ort: 'sattlerei' },
+  { id: 'schl_weiss', art: 'schleife', name: 'Mähnenschleifen weiß', farbe: '#f5f5f5', preis: 18, ort: 'sattlerei' },
+  { id: 'decke_blau', art: 'decke', name: 'Sattel königsblau', farbe: '#1f3fbf', preis: 50, ort: 'sattlerei' },
+  { id: 'decke_rosa', art: 'decke', name: 'Sattel rosa', farbe: '#ff8fc0', preis: 50, ort: 'sattlerei' },
 
   // ----- Für dich (kat: 'ich'). art = kappe | frisur | oberteil | extra | farben; wert = was angezogen wird -----
   { id: 'k_schleife', kat: 'ich', art: 'kappe', wert: 'schleife', name: 'Reitkappe mit Schleife', preis: 25 },
