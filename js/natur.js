@@ -60,11 +60,12 @@ var NATUR = (function () {
       H.voegel.push(sch);
     }
     // jedes Bild: (dt, Zeit, Kamera, Mittelpunkt für die Vögel)
-    H.schritt = function (dt, zeit, kamera, mx, mz) {
-      var L = szene.userData.licht, hell = L ? Math.max(0.16, Math.min(1, L.hemi.intensity / 1.5)) : 1, kp = kamera.position;
+    // wirt: die Szene, deren Licht und Himmelsfarbe gilt (wenn diese Szene als Gast in einer anderen hängt, js/verbund.js)
+    H.schritt = function (dt, zeit, kamera, mx, mz, wirt) {
+      var szene2 = wirt || szene, L = szene2.userData.licht, hell = L ? Math.max(0.16, Math.min(1, L.hemi.intensity / 1.5)) : 1, kp = kamera.position;
       H.kuppel.position.set(kp.x, -30, kp.z);
-      H.kuppel.material.color.copy(szene.background);
-      H.wolkenMat.color.copy(szene.background).lerp(weiss, 0.8).multiplyScalar(0.35 + 0.65 * hell);
+      H.kuppel.material.color.copy(szene2.background);
+      H.wolkenMat.color.copy(szene2.background).lerp(weiss, 0.8).multiplyScalar(0.35 + 0.65 * hell);
       if (L) {
         hf.copy(L.ri).normalize();
         H.sonne.position.set(kp.x + hf.x * 1300, kp.y + hf.y * 1300, kp.z + hf.z * 1300);

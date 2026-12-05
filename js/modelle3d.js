@@ -72,7 +72,8 @@ var MODELLE3D = (function () {
           d.position.set(b[0], b[1], b[2]); d.scale.setScalar(s); d.rotation.set(0, b[5] !== undefined ? b[5] : i * 1.7, 0); d.updateMatrix();
           im.setMatrixAt(i, d.matrix);
         });
-        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+        im.castShadow = true; im.receiveShadow = true;
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true;      // stehen fest: nur malen, wenn sie im Bild sind
         gruppe.add(im);
       });
       eltern.add(gruppe);

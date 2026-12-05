@@ -30,12 +30,14 @@ const ALLE = ['hof', 'ausritt', 'rennen', 'gelaende', 'dressur', 'voltigieren', 
 const KNOPF = { hof: 'Pferdehof', ausritt: 'Ausritt', rennen: 'Galopprennen', gelaende: 'Military', dressur: 'Dressur', voltigieren: 'Voltigieren', springen: 'Springen' };
 // Obergrenzen. Wer sie reißt, hat etwas schwerer gemacht und soll das im Pull Request begründen (und die Zahl hier anheben).
 const GRENZE = {
-  hof: { aufrufe: 500, dreiecke: 1.0e6 }, ausritt: { aufrufe: 500, dreiecke: 1.2e6 },   // Ausritt 1,15 → 1,2 Mio. (05.12.2026): Der Boden ist an Straßen doppelt so fein, damit keine Fahrbahn mehr schief im Hang hängt
+  hof: { aufrufe: 500, dreiecke: 1.0e6 }, ausritt: { aufrufe: 560, dreiecke: 1.3e6 },   // Ausritt 1,15 → 1,2 Mio. (05.12.2026): Der Boden ist an Straßen doppelt so fein, damit keine Fahrbahn mehr schief im Hang hängt.
+  // Ausritt 500 → 560 Aufrufe und 1,2 → 1,3 Mio. (05.12.2026, js/verbund.js): Der Ausritt beginnt am Hoftor, und dort sieht man jetzt den echten Hof
+  // mit Stall, Plätzen, Pferden und Kindern statt einer Attrappe. Pferde und Kinder des Hofs werden von draußen nur bis 60 m gemalt (GAST_FIGUR in js/hof.js).
   rennen: { aufrufe: 170, dreiecke: 0.56e6 }, gelaende: { aufrufe: 130, dreiecke: 0.37e6 },
   dressur: { aufrufe: 175, dreiecke: 0.34e6 }, voltigieren: { aufrufe: 175, dreiecke: 0.55e6 }, springen: { aufrufe: 270, dreiecke: 0.72e6 },
   // Springen stand auf 240 bei gemessenen 235: Die Zahl hängt davon ab, was im Augenblick der Messung im Bild ist (bei GitHub einmal 249). Deshalb 270.
   // nach allen Welten in einer Sitzung, zurück im Menü: so viel darf auf der Grafikkarte liegen bleiben
-  sitzung: { formen: 1500, bilder: 330 }
+  sitzung: { formen: 1550, bilder: 340 }      // 1500 → 1550 und 330 → 340 (05.12.2026): Hof und Ausritt sind ein Bild und bleiben beide liegen (js/verbund.js); gemessen 1476 bis 1523 und 321 bis 333
 };
 
 const wahl = process.argv.slice(2);

@@ -1197,17 +1197,10 @@
   // ---------- Aufräumen: Eine verlassene Welt gibt ihren Platz auf der Grafikkarte frei ----------
   // Der Hof bleibt, weil man von überall dorthin zurückkommt. Alles andere wird beim nächsten Besuch
   // von selbst wieder zur Grafikkarte geschickt (das dauert einen Augenblick, dafür wird der Speicher nicht voll).
-  var WELT_BLEIBT = ['hof'], ausrittLiegt = false;
+  // Hof und Ausritt bleiben beide: Sie sind ein Bild (js/verbund.js), jede Szene hängt als Gast in der anderen.
+  var WELT_BLEIBT = ['hof', 'ausritt'];
   function raeumeWelt(alt, neu) {
     if (!alt || alt === neu || !alt.szene) return;
-    // Hof und Ausritt gehören zusammen (man läuft einfach hinüber): Zwischen den beiden bleibt alles auf der
-    // Grafikkarte, damit der Wechsel nicht ruckelt. Erst wenn man woandershin geht, wird der Ausritt aufgeräumt.
-    if (alt === WELTEN.ausritt && neu === WELTEN.hof) { ausrittLiegt = true; return; }
-    if (ausrittLiegt && neu !== WELTEN.ausritt && neu !== WELTEN.hof && WELTEN.ausritt.szene) {
-      ausrittLiegt = false;
-      try { TECHNIK.raeume(WELTEN.ausritt.szene, [szene, neu && neu.szene, WELTEN.hof.szene].filter(Boolean)); } catch (f2) { TECHNIK.merke(f2, 'aufräumen'); }
-    }
-    if (alt === WELTEN.ausritt) ausrittLiegt = false;
     for (var i = 0; i < WELT_BLEIBT.length; i++) if (WELTEN[WELT_BLEIBT[i]] === alt) return;
     var behalte = [szene];
     if (neu && neu.szene) behalte.push(neu.szene);
