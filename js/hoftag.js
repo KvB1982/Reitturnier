@@ -105,7 +105,7 @@ var HOFTAG = (function () {
     setTimeout(function () {
       var n = neuerTag(), gestern = n.gestern, anzahl = n.anzahl, heim = n.heim, fohlenNacht = n.fohlenNacht;
       if (frueh) d.muenzen += 3;
-      if (art === 'rad') { S.x = RAD[0] - 1.2; S.z = RAD[1] + 1.5; S.kurs = Math.PI; } else { S.x = BETT[0] + 0.4; S.z = BETT[1] + 1.3; S.kurs = 0; }
+      if (art === 'rad') { window.RAD.zumStaender(); S.x = RAD[0] - 1.2; S.z = RAD[1] + 1.5; S.kurs = Math.PI; } else { S.x = BETT[0] + 0.4; S.z = BETT[1] + 1.3; S.kurs = 0; }
       letzteStunde = 7;
       STAND.speichere();
       blende(null, false);
@@ -634,8 +634,9 @@ var HOFTAG = (function () {
     var s2 = BAU.kasten(0.05, 0.6, 0.05, rot, g, 0, 0.6, 0.42); s2.rotation.x = 0.3;
     BAU.kasten(0.16, 0.05, 0.26, 0x2a1c12, g, 0, 0.9, -0.36); BAU.kasten(0.5, 0.04, 0.04, 0x8a8f96, g, 0, 0.95, 0.36);
     BAU.kasten(0.26, 0.2, 0.2, 0xb9843c, g, 0, 0.82, 0.56);
-    MODELLE3D.setze('fahrrad', g, { dreh: Math.PI, laenge: 1.8, statt: g.children.slice() });
-    C.kreise.push([RAD[0], RAD[1], 0.5, 0, 0]);
+    // Seit 05.12.2026 kann man mit dem Fahrrad wirklich fahren (js/fahrrad.js, js/hof.js): Das Fahrrad im Bild kommt von dort,
+    // dieses hier bleibt unsichtbar. Das Schild und „Nach Hause fahren“ bleiben.
+    g.visible = false;
     var w = BAU.wegweiser('🚲 Nach Hause', { hoehe: 0.6, fuss: 1.8 }); w.position.set(RAD[0] + 1.6, 0, RAD[1] - 1.2); szene.add(w);
   }
   var KATZENWEG = [[11, 7.4], [14.5, 1.5], [10.5, -7.5], [13, -11.5], [5, 9.5], [-4, 9.3], [15, 9.5]];

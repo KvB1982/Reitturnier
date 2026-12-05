@@ -1217,6 +1217,7 @@ var LAND = (function () {
 
   return {
     schritt: schritt, hengstNah: hengstNah,
+    GANG_TEMPO: [0, 3.3, 5.4, 9.0],          // Schritt, Trab, Galopp in m/s: auf dem Hof und draußen gleich (js/hof.js, js/ausritt.js)
     DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
     rechteckAbstand: rechteckAbstand, vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
     farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,

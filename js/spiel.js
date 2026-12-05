@@ -1215,8 +1215,13 @@
     schliesseKarte();
     el('countdown').textContent = '';
     ring.visible = false;
-    for (var k in taste) taste[k] = false;
-    finger = {}; wisch.lenk = 0; wisch.hoch = 0;
+    // Hof und Land gehören zusammen (nahtlos): Wer über den Hofrand geht, behält den Finger auf dem Bildschirm
+    // und die gedrückten Tasten. Früher wurde der Finger hier vergessen: Man blieb am Hofrand stehen, und auf dem iPad
+    // zählte danach jeder neue Finger als zweiter Finger (Kamera statt Laufen) – draußen ging dann nichts mehr.
+    if (!(alt && alt !== w && alt.nahtlos && w.nahtlos)) {
+      for (var k in taste) taste[k] = false;
+      finger = {}; wisch.lenk = 0; wisch.hoch = 0;
+    }
     welt = w;
     Z.modus = 'welt';
     document.body.className = 'im-welt ' + (w.klasse || '');
@@ -1625,6 +1630,7 @@
     steuerung: function () { return steuerung; }, baueWeg: baueWeg,
     zeit: function () { return Z.zeit; },
     // Finger-Steuerknueppel loslassen (wenn eine Welt die Finger fuer etwas anderes braucht, z. B. die Kamera)
+    fingerDa: function (id) { return !!finger[id]; },
     stoppeFinger: function () { for (var id in finger) { finger[id].lenk = 0; finger[id].hoch = 0; finger[id].achse = 'aus'; } wischLenkung(); },
     speichereSpieler: speichereSpieler, baueMenue: function () { baueMenue(); }
   };

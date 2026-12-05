@@ -96,6 +96,8 @@ WELTEN.hof = (function () {
     S = { x: ORT.start[0], z: ORT.start[1], kurs: -Math.PI / 2, phase: 0, tempo: 0, traegt: null, fuehrt: null };
     S.figur = baueFigur(KERN.spieler().outfit, { helm: false });
     szene.add(S.figur.wurzel);
+    // dein Fahrrad (js/fahrrad.js): Es steht am Schild „Nach Hause“ neben dem Wohnhaus, solange du nicht damit unterwegs bist
+    S.radBild = RAD.baue(szene);
     S.last = new THREE.Group(); S.figur.gelenke.rumpf.add(S.last); S.last.position.set(0, 0.2, 0.3);
     S.strick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3a2a1c }));
     S.strick.frustumCulled = false; S.strick.visible = false;
@@ -180,6 +182,7 @@ WELTEN.hof = (function () {
     if (!gebaut) return;
     HOFTAG.nebenher(dt, z);
     if (nah) gastLeben(dt, z);
+    zeigeRad(dt);
     if (kam) {             // jedes Bild und erst nach dem Leben auf dem Hof: Dort werden Pferde und Kinder immer wieder sichtbar gemacht
       var bl = kam.getWorldDirection(gastBlick), bn = Math.hypot(bl.x, bl.z) || 1;
       gastSicht(kam.position.x, kam.position.z + LAND.DZ, bl.x / bn, bl.z / bn);
@@ -584,7 +587,7 @@ WELTEN.hof = (function () {
       } else if (art === 'putzplatz' || art === 'steh') {
         P.gang = 'steh'; t.setzeKopfTief(0);
       } else if (art === 'geritten') {
-        if (P.ort !== 'kind') P.gang = P.tempo < 0.15 ? 'steh' : P.tempo < 2.7 ? 'schritt' : P.tempo < 5.4 ? 'trab' : 'galopp';       // die Hofkinder traben und galoppieren auf den Plätzen, die Spielerin auf der Koppel
+        if (P.ort !== 'kind') P.gang = P.tempo < 0.15 ? 'steh' : P.tempo < 4.3 ? 'schritt' : P.tempo < 7.2 ? 'trab' : 'galopp';       // die Hofkinder traben und galoppieren auf den Plätzen, die Spielerin auf der Koppel
         t.setzeKopfTief(0);
       } else if (art === 'maschine' || art === 'longe') {
         var O = art === 'maschine' ? ORT.maschine : ORT.longe, r = art === 'maschine' ? O.r - 1.6 : O.r - 1.8;
@@ -820,7 +823,7 @@ WELTEN.hof = (function () {
     if (S.x > HR.x0 && S.x < HR.x1 && S.z > HR.z0 && S.z < HR.z1) return null;
     // die Kamera geht mit hinaus: Ort und Blick in Land-Metern
     var kp = VERBUND.ort(kamera.position.clone(), 'land'), kb = VERBUND.ort(blickJetzt.clone(), 'land');
-    return { x: S.x, z: S.z - LAND.DZ, kurs: S.kurs, w: kam.w, ritt: !!S.reitet, kp: [kp.x, kp.y, kp.z], kb: [kb.x, kb.y, kb.z] };
+    return { x: S.x, z: S.z - LAND.DZ, kurs: S.kurs, w: kam.w, ritt: !!S.reitet, gang: gangWahl, tempo: S.reitet ? S.reitet.tempo : S.tempo, rad: !!S.rad, kp: [kp.x, kp.y, kp.z], kb: [kb.x, kb.y, kb.z] };
   }
   // wer nicht hinaus darf, wird ein Stück zurück auf den Hof geschoben
   function zurueckSchieben() {
@@ -836,12 +839,14 @@ WELTEN.hof = (function () {
     }
   }
 
-  // ---------- Reiten auf dem Hof: nur im Schritt. Auf der Koppel auch Trab und Galopp, ohne Sattel ----------
+  // ---------- Reiten auf dem Hof: Schritt, Trab und Galopp, überall (seit 05.12.2026). Auf der Koppel ohne Sattel ----------
+  // Dieselben Tempi gelten draußen im Land (LAND.GANG_TEMPO, js/ausritt.js liest sie auch): Am Hofrand ändert sich nichts.
+  // Der Schritt ist mit Absicht flotter als echt: Er muss schneller sein als das Führen am Strick (3,0 m/s).
   var reitMeldung = 0;
-  var GANG_TEMPO = [0, 1.8, 4.0, 7.2], GANG_NAME = ['', 'Schritt', 'Trab', 'Galopp'];
+  var GANG_TEMPO = LAND.GANG_TEMPO, GANG_NAME = ['', 'Schritt', 'Trab', 'Galopp'];
   var gangWahl = 1, nassZeit = 0, imBach = false, koppelLob = 0;
   // Wer galoppiert gerade über die Koppel? (für den Herdentrieb, auch das Fohlen fragt danach)
-  function herde() { var P = S && S.reitet; return P && P.tempo > 3 && aufKoppel(P.x, P.z) ? P : null; }
+  function herde() { var P = S && S.reitet; return P && P.tempo > 4.2 && aufKoppel(P.x, P.z) ? P : null; }
   function schneller(v) {
     gangWahl = Math.max(1, Math.min(3, gangWahl + v));
     KERN.ton(v > 0 ? 700 + gangWahl * 60 : 520, 0.08, 'triangle', 0.12);
@@ -857,7 +862,7 @@ WELTEN.hof = (function () {
   }
   function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z); }
   function darfAufsteigen() { var P = aufsteigPferd(); return !!P && !HOFLEBEN.fuehrtFohlen() && !ZUCHT.schont(P); }
-  function steigeAuf() {
+  function steigeAuf(still) {
     var P = aufsteigPferd();
     if (!P) return;
     if (imStall()) { KERN.meldung('Im Stall wird nicht aufgestiegen. Führe ' + P.def.name + ' erst nach draußen.', 'knapp'); return; }
@@ -865,7 +870,7 @@ WELTEN.hof = (function () {
     if (HOFLEBEN.krank(P)) { KERN.meldung(P.def.name + ' ist krank und kann nicht geritten werden.', 'knapp'); return; }
     if (ZUCHT.schont(P)) { KERN.meldung(ZUCHT.schonText(P), 'knapp'); return; }
     var koppel = aufKoppel(P.x, P.z);
-    S.fuehrt = null; S.reitet = P; P.ort = 'geritten'; P.tempo = 0; gangWahl = 1;
+    S.fuehrt = null; S.reitet = P; P.ort = 'geritten'; P.tempo = 0;
     // auf der Koppel ohne Sattel, nur mit Halfter und Zügeln
     P.ohneSattel = koppel;
     P.tier.setzeSattel(!koppel, P.st.ausruestung.decke); P.tier.setzeZaum(true, true);
@@ -874,7 +879,7 @@ WELTEN.hof = (function () {
     f.wurzel.position.set(0, koppel ? 1.6 : 1.66, 0.02); f.wurzel.rotation.set(0, 0, 0);
     f.gehe(0, 0); f.setzeHoehe(0, true); f.setzePose('reiten', true); f.setzeHelm(true);
     S.x = P.x; S.z = P.z; S.kurs = P.kurs;
-    KERN.ton(660, 0.1, 'triangle', 0.14); KERN.meldung(koppel ? 'Hü! Auf der Koppel darfst du traben und galoppieren.' : 'Hü! Auf dem Hof nur im Schritt.', 'gut');
+    if (!still) { KERN.ton(660, 0.1, 'triangle', 0.14); KERN.meldung('Hü! ' + GANG_NAME[gangWahl] + '. Rechts unten wählst du Schritt, Trab oder Galopp.', 'gut'); }
   }
   function steigeAb(still) {
     var P = S.reitet;
@@ -891,9 +896,8 @@ WELTEN.hof = (function () {
   }
   function reiteAufHof(dt, ex, ez, st) {
     var P = S.reitet, alt = { x: P.x, z: P.z }, koppel = aufKoppel(P.x, P.z);
-    // Auf der Koppel bestimmt die gewählte Gangart das Tempo, überall sonst bleibt es beim Schritt
-    if (!koppel && gangWahl > 1) { gangWahl = 1; KERN.meldung('Auf dem Hof geht es im Schritt weiter.', 'gut'); }
-    var soll = st * GANG_TEMPO[koppel ? gangWahl : 1];
+    // die gewählte Gangart bestimmt das Tempo, überall
+    var soll = st * GANG_TEMPO[gangWahl];
     var nass = koppel && zumBach(P.x, P.z) < 1.3;
     if (nass) soll = Math.min(soll, 4.6);                          // im Bach geht es etwas langsamer
     P.tempo += (soll - P.tempo) * Math.min(1, dt * (soll > P.tempo ? 1.3 : 2.6));
@@ -924,11 +928,11 @@ WELTEN.hof = (function () {
       for (var j = 0; j < staemme.length; j++) {
         var B = staemme[j], rx = B.x - P.x, rz = B.z - P.z, laengs = rx * B.tx + rz * B.tz, quer = rx * -B.tz + rz * B.tx;
         var zu = Math.sin(P.kurs) * -B.tz + Math.cos(P.kurs) * B.tx;          // wie gerade reitet das Pferd auf den Stamm zu?
-        if (Math.abs(laengs) < B.lang && Math.abs(quer) < 2.4 && Math.abs(quer) > 0.6 && zu * quer > 0.45 * Math.abs(quer) && P.tempo > 3.2) { P.sprung = { t: 0, dauer: 4.4 / Math.max(3.5, P.tempo) }; KERN.ton(880, 0.08, 'triangle', 0.1); break; }
+        if (Math.abs(laengs) < B.lang && Math.abs(quer) < 2.4 && Math.abs(quer) > 0.6 && zu * quer > 0.45 * Math.abs(quer) && P.tempo > 4.2) { P.sprung = { t: 0, dauer: 4.4 / Math.max(3.5, P.tempo) }; KERN.ton(880, 0.08, 'triangle', 0.1); break; }
       }
       if (!P.sprung) { var vorher = P.x + P.z; stossStamm(P, 0.75); if (vorher !== P.x + P.z && P.tempo > 2) P.tempo *= 0.5; }
     }
-    if (koppel && P.tempo > 2.7) { P.st.fit = Math.min(1, (P.st.fit || 0) + dt * 0.003); P.st.hunger = Math.min(1, P.st.hunger + dt * 0.0012); }
+    if (koppel && P.tempo > 4) { P.st.fit = Math.min(1, (P.st.fit || 0) + dt * 0.003); P.st.hunger = Math.min(1, P.st.hunger + dt * 0.0012); }
     if ((P.x > STALL.x0 - 1.1 && P.x < STALL.x1 + 1.1 && P.z > STALL.z0 - 1 && P.z < STALL.z1 + 1) || HOFTAG.imHaus(P.x, P.z)) {
       P.x = alt.x; P.z = alt.z; P.tempo = 0;
       if (reitMeldung <= 0) { reitMeldung = 4; KERN.meldung('Im Stall wird nicht geritten. Steig vorher ab.', 'knapp'); }
@@ -948,6 +952,7 @@ WELTEN.hof = (function () {
     if (HOFLEBEN.fuehrtFohlen()) { zurueckSchieben(); KERN.meldung('Das Fohlen bleibt auf dem Hof. Bring es erst in seine Box oder auf die Weide.', 'knapp'); return; }
     // Nachtwanderung (js/nachtwanderung.js): Hat man Lotte zugesagt, geht es zu Fuß durchs Tor in die Nacht hinaus.
     if (NACHT.bereit()) {
+      if (S.rad) abRad(true);
       if (S.reitet || S.fuehrt) { zurueckSchieben(); KERN.meldung('🏮 Zur Nachtwanderung gehen alle zu Fuß. Bring dein Pferd erst in die Box.', 'knapp'); return; }
       HOFTAG.loslassen(); STURM.loslassen(); trage(null);
       NACHT.brichAuf();
@@ -963,6 +968,48 @@ WELTEN.hof = (function () {
     if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt, durch: durch } });
     else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, durch: durch, zurueck: function (erg) { HOFTAG.vergeht(erg && erg.durch && typeof erg.durch === 'object' ? Math.min(0.5, (erg.dauer || 0) / 60) : 0.5); API.start({ zurueckVon: 'ausritt', durch: erg && erg.durch }); } });
   }
+  // ---------- Fahrrad (js/fahrrad.js): aufsteigen, fahren, absteigen. Draußen im Land geht es in js/ausritt.js genauso weiter ----------
+  function radNah() { var o = RAD.ort(); return !RAD.faehrt() && RAD.aufHof() && Math.hypot(S.x - o.x, S.z - (o.z + LAND.DZ)) < RAD.NAH; }
+  function radFrei() { return modus === 'frei' && !S.reitet && !S.fuehrt && !S.traegt && !HOFLEBEN.fuehrtFohlen() && !HOFTAG.schiebt() && !STURM.pose() && !HOFTAG.pose(); }
+  function aufsRad(still) {
+    var o = RAD.ort();
+    S.rad = true; RAD.setzeFaehrt(true);
+    if (!still) { S.x = o.x; S.z = o.z + LAND.DZ; S.kurs = o.kurs; S.tempo = 0; KERN.ton(700, 0.08, 'triangle', 0.12); RAD.klingeln(); KERN.meldung('🚲 Los geht’s! Der Finger zeigt, wohin du fährst.', 'gut'); }
+    S.figur.setzeHelm(true); S.figur.wurzel.rotation.order = 'YXZ';
+  }
+  function abRad(still) {
+    if (!S.rad) return;
+    S.rad = false; RAD.setzeFaehrt(false); RAD.setze(S.x, S.z - LAND.DZ, S.kurs);
+    var f = S.figur;
+    f.setzePose('steh', true); f.setzeHoehe(0.8, true); f.setzeHelm(false); f.wurzel.rotation.z = 0;
+    S.x += Math.cos(S.kurs) * 0.75; S.z -= Math.sin(S.kurs) * 0.75; S.tempo = 0; stoss(S, 0.35);
+    if (!still) KERN.ton(520, 0.1, 'triangle', 0.14);
+  }
+  function fahreRad(dt, ex, ez, st) {
+    var alt = { x: S.x, z: S.z }, B = S.radBild;
+    var lenk = RAD.fahre(S, dt, ex, ez, st, RAD.TEMPO.hof);
+    if ((S.x > STALL.x0 - 0.8 && S.x < STALL.x1 + 0.8 && S.z > STALL.z0 - 0.8 && S.z < STALL.z1 + 0.8) || HOFTAG.imHaus(S.x, S.z)) {
+      S.x = alt.x; S.z = alt.z; S.tempo = 0;
+      reitMeldung -= dt; if (reitMeldung <= 0) { reitMeldung = 4; KERN.meldung('🚲 Drinnen wird nicht Fahrrad gefahren. Steig vorher ab.', 'knapp'); }
+    }
+    stoss(S, 0.45); stossStamm(S, 0.45);
+    // steht etwas im Weg, wird das Fahrrad langsamer
+    if (S.tempo > 1 && Math.hypot(S.x - alt.x, S.z - alt.z) < S.tempo * dt * 0.45) S.tempo = Math.max(0.6, S.tempo - dt * 16);
+    RAD.setze(S.x, S.z - LAND.DZ, S.kurs);
+    RAD.stelle(B, S.x, 0, S.z, S.kurs, { dt: dt, tempo: S.tempo, lenk: lenk });
+    var f = S.figur;
+    f.gehe(0, 0); f.setzePose(RAD.pose(B), true); f.bewege(dt);
+    f.wurzel.position.set(S.x - Math.sin(S.kurs) * 0.2, 0, S.z - Math.cos(S.kurs) * 0.2);
+    f.wurzel.rotation.y = S.kurs; f.wurzel.rotation.z = B.neig;
+    S.strick.visible = false;
+  }
+  // das abgestellte Fahrrad: Es steht hier im Bild, solange es auf dem Hof steht (draußen zeigt es js/ausritt.js)
+  function zeigeRad(dt) {
+    if (!S || !S.radBild) return;
+    var o = RAD.ort(), hier = !RAD.faehrt() && RAD.aufHof();
+    S.radBild.g.visible = !!S.rad || hier;
+    if (hier) RAD.stelle(S.radBild, o.x, 0, o.z + LAND.DZ, o.kurs, { dt: dt, geparkt: true });
+  }
   function bewegeSpielerin(dt) {
     var t = KERN.taste, w = KERN.wisch;
     var sx = (t.rechts ? 1 : 0) - (t.links ? 1 : 0) - w.lenk, sz = (t.langsamer ? 1 : 0) - (t.schneller ? 1 : 0) - w.hoch;
@@ -972,6 +1019,7 @@ WELTEN.hof = (function () {
     var st = Math.min(1, Math.hypot(ex, ez));
     if (modus !== 'frei') st = 0;
     if (S.reitet) { reiteAufHof(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (modus === 'frei' && raus()) gehInsGruene(raus()); return; }
+    if (S.rad) { fahreRad(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (modus === 'frei' && raus()) gehInsGruene(raus()); return; }
     var tempo = st * (S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 3.0 : HOFTAG.schiebt() ? 3.1 : 4.2);
     S.tempo += (tempo - S.tempo) * Math.min(1, dt * 10);
     if (st > 0.05) {
@@ -1190,11 +1238,11 @@ WELTEN.hof = (function () {
       HOFTAG.vergeht(f); if (f > 0.25) HOFTAG.zaehle('ritt', 1);
       STAND.speichere();
       API.start({ zurueckVon: ort, durch: erg && erg.durch });
-      HOFLEBEN.nachRitt(P);
+      if (f > 0.25) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
       zeigeZustand(P, true);
       // im Sattel über den Hofrand hereingeritten: dann sitzt man auch auf dem Hof gleich wieder oben
       var d = erg && erg.durch;
-      if (d && typeof d === 'object' && d.ritt && S.fuehrt === P && P.ort === 'hand') { P.x = S.x; P.z = S.z; P.kurs = S.kurs; steigeAuf(); }
+      if (d && typeof d === 'object' && d.ritt && S.fuehrt === P && P.ort === 'hand') { P.x = S.x; P.z = S.z; P.kurs = S.kurs; steigeAuf(true); if (S.reitet) { gangWahl = d.gang || gangWahl; P.tempo = d.tempo || 0; } }
     }
     if (welt === 'springen') KERN.springen({ turnier: !!opt.turnier, pferd: daten, zurueck: zurueck });
     else {
@@ -1415,6 +1463,8 @@ WELTEN.hof = (function () {
   function kamZeiger(typ, e, welt) {
     var z = kam.zeiger, W = welt || API;
     if (typ === 'start') {
+      // Finger, die es gar nicht mehr gibt (ihr Loslassen kam nie an), zählen nicht mit: sonst wäre jeder neue Finger „der zweite“
+      for (var alt0 in z) if (!KERN.fingerDa(alt0) && kam.rechts != alt0) delete z[alt0];
       z[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (e.button === 2) kam.rechts = e.pointerId;
       if (kam.rechts !== null || Object.keys(z).length >= 2) { W.ohneKnueppel = true; KERN.stoppeFinger(); }
@@ -1505,16 +1555,15 @@ WELTEN.hof = (function () {
     // das Land draußen gehört zum Bild (js/verbund.js): Es zeigt nur, was von hier aus in Sicht ist
     if (VERBUND.pruefe(API)) WELTEN.ausritt.gastSchritt(dt, zeit, kamera.position.x, kamera.position.y + VERBUND.HOCH, kamera.position.z - LAND.DZ, szene);
     // Aktion in der Naehe
-    aktion = modus === 'frei' ? findeAktion() : null;
+    aktion = modus === 'frei' && !S.rad ? findeAktion() : null;
+    zeigeRad(dt);
     KERN.setzeAktion(aktion && aktion.text ? aktion.text : null);
     var zw = [];
     if (modus === 'frei') {
       if (S.reitet) {
         zw.push({ text: '🥾 Absteigen', tun: function () { steigeAb(); } });
-        if (aufKoppel(S.x, S.z)) {                   // auf der Koppel: Gangart wählen
-          if (gangWahl < 3) zw.push({ text: '⏫ ' + GANG_NAME[gangWahl + 1], tun: function () { schneller(1); } });
-          if (gangWahl > 1) zw.push({ text: '⏬ ' + GANG_NAME[gangWahl - 1], tun: function () { schneller(-1); } });
-        }
+        if (gangWahl < 3) zw.push({ text: '⏫ ' + GANG_NAME[gangWahl + 1], tun: function () { schneller(1); } });      // Gangart wählen, überall
+        if (gangWahl > 1) zw.push({ text: '⏬ ' + GANG_NAME[gangWahl - 1], tun: function () { schneller(-1); } });
       }
       else if (darfAufsteigen()) zw.push({ text: '🐴 Aufsteigen', tun: steigeAuf });
       // Steht ein Hofkind in der Nähe? Dann kann man es ansprechen.
@@ -1522,7 +1571,13 @@ WELTEN.hof = (function () {
       if (nahe) zw.push({ text: '💬 Mit ' + nahe.name + ' reden', tun: (function (id) { return function () { REDEN.starte(id); }; })(nahe.id) });
       zw = zw.concat(HOFTAG.zweit(), HOFLEBEN.zweit());
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
-      var mb = !S.fuehrt && !S.reitet && zw.length < 3 ? inBoxVon(S.x, S.z) : null;
+      // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.
+      if (S.rad) zw = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
+      else if (radFrei()) {
+        if (radNah()) zw.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
+        else if (!RAD.aufHof() && Math.hypot(S.x - RAD.STAENDER.x, S.z - RAD.STAENDER.z) < 3) zw.unshift({ text: '🚲 Fahrrad holen', tun: function () { RAD.zumStaender(); KERN.klang('gut'); KERN.meldung('🚲 Mia hat dein Fahrrad geholt. Es steht wieder am Schild „Nach Hause“.', 'gut'); } });
+      }
+      var mb = !S.fuehrt && !S.reitet && !S.rad && zw.length < 3 ? inBoxVon(S.x, S.z) : null;
       if (mb && mb.pferd && mb.pferd.ort === 'box' && !STAND.istMeins(mb.pferd.def.id)) zw.push({ text: '⭐ Zu meinem Pferd machen', tun: (function (B) { return function () { frageMeins(B); }; })(mb.pferd) });
     }
     if (meinStern) {
@@ -1532,7 +1587,7 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Auf dem Hof geht es nur im Schritt. Auf der Koppel im Westen darfst du traben und galoppieren. Über den Rand des Hofs reitest du ins Grüne, in jede Richtung.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
     var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || ZUCHT.marke() || EREIGNISSE.marke() : null;
@@ -1571,7 +1626,7 @@ WELTEN.hof = (function () {
     '• <b>🎵 Musik:</b> Auf dem Hof wechseln sich jetzt mehrere Stücke ab.';
 
   var API = {
-    name: '🏡 Pferdehof',
+    name: '🏡 Pferdehof', nahtlos: true,
     text: 'Das Leben auf dem Pferdehof: Such dir im Stall ein Pferd aus, putze und füttere es und führe es zum Trainingsplatz, zum Turnier, zur Rennbahn oder ins Gelände. Für Siege gibt es Münzen für den Reitladen.',
     knopf: '🏡 Zum Pferdehof',
     klasse: 'welt-hof', mitSturm: true,
@@ -1584,6 +1639,8 @@ WELTEN.hof = (function () {
       KERN.betrete(API); hinweisText = 0;        // ein Hinweis von draußen verschwindet beim nächsten Bild
       modus = 'frei'; kamFest = null; kamSprung = true;
       kamKnoepfe(); kam.zeiger = {}; kam.rechts = null; kam.taste = null; API.ohneKnueppel = false;
+      if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; }
+      RAD.setzeFaehrt(false);
       zeigeWerkzeug(null);
       if (opt.zurueckVon && ORT[opt.zurueckVon] && (S.fuehrt || opt.zurueckVon === 'ausritt')) {
         var t = ORT[opt.zurueckVon].tor;
@@ -1598,6 +1655,7 @@ WELTEN.hof = (function () {
           // die Kamera kommt von draußen mit herein: kein Sprung
           if (d.kp && d.kb) { kamera.position.set(d.kp[0], d.kp[1], d.kp[2]); blickJetzt.set(d.kb[0], d.kb[1], d.kb[2]); VERBUND.ort(kamera.position, 'hof'); VERBUND.ort(blickJetzt, 'hof'); kamSprung = false; }
         }
+        if (d && d.rad && !S.fuehrt) { aufsRad(true); S.tempo = d.tempo || 0; }
         if (S.fuehrt) { S.fuehrt.x = S.x + 1.2; S.fuehrt.z = S.z + 1.8; }
         if (d && S.fuehrt) { S.fuehrt.x = S.x - Math.sin(S.kurs) * 1.8 + Math.cos(S.kurs) * 0.9; S.fuehrt.z = S.z - Math.cos(S.kurs) * 1.8 - Math.sin(S.kurs) * 0.9; S.fuehrt.kurs = S.kurs; }
       }
@@ -1615,7 +1673,7 @@ WELTEN.hof = (function () {
           '• <b>🗺️ Radar und Landkarte:</b> Beim Ausritt zeigt der Radar oben rechts mit dem 🏡, wo es nach Hause geht. Antippen öffnet die Landkarte.<br>' +
           '• <b>⭐ Dein Pferd:</b> Du kümmerst dich jetzt nur noch um <b>' + meinPferd().def.name + '</b>. Die Box hat einen <b>goldenen Rahmen</b> und ein gelbes Schild. Die anderen Pferde versorgen die anderen Kinder vom Hof. Reiten darfst du trotzdem alle. In einer anderen Box kannst du mit dem Knopf ⭐ ein anderes Pferd zu deinem machen. Krank werden Pferde jetzt nur noch selten.<br>' +
           '• <b>Ausritt:</b> Im Süden ist ein neues <b>Tor ins Grüne</b>. Dahinter liegt eine riesige Landschaft mit Wäldern, Bergen, Feldern, einem Bach, einem Dorf und einer Windmühle. Unterwegs: Tiere, Slalom, Ringstechen, Wettreiten mit Lotte.<br>' +
-          '• <b>Aufsteigen:</b> Mit einem Pferd an der Hand kannst du draußen aufsteigen (Knopf rechts unten). Auf dem Hof geht es im Schritt, draußen auch im Trab und Galopp. Unterwegs kannst du absteigen, führen und das <b>Pferd wechseln</b>.<br>' +
+          '• <b>Aufsteigen:</b> Mit einem Pferd an der Hand kannst du draußen aufsteigen (Knopf rechts unten). Schritt, Trab und Galopp wählst du mit den Knöpfen rechts unten. Unterwegs kannst du absteigen, führen und das <b>Pferd wechseln</b>.<br>' +
           '• <b>Mistgabel:</b> Sie lehnt westlich am Stall. Damit gabelst du Pferdeäpfel auf, wirfst sie in die Schubkarre und kippst sie am Misthaufen aus.<br>' +
           '• <b>Futterwagen:</b> Er steht in der Stallgasse. Im Vorratsraum beladen, dann alle Pferde nacheinander füttern.<br>' +
           '• <b>Putzen:</b> Pferde müssen jetzt von <b>beiden Seiten</b> sauber werden (🔄). Draußen gibt es einen <b>Putzplatz</b>, zum Beispiel für nach dem Ausritt.<br>' +
@@ -1662,7 +1720,7 @@ WELTEN.hof = (function () {
       if (modus === 'pflege') { PFLEGE.ende(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { REDEN.ende(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // fuer die Pflege
     setzeModus: function (m) { modus = m; API.ohneKnueppel = m === 'pflege'; },
     setzeKamera: function (k) { kamFest = k; },
