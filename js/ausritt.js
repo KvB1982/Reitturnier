@@ -301,6 +301,14 @@ WELTEN.ausritt = (function () {
     });
     // rundherum: das große Land mit Flüssen, Straßen, Dörfern, Bauernhöfen und Wäldern (js/land.js)
     landG = LAND.baue(szene, { ohne: [LAND.Q, LAND.HOFR], hof: true, sperre: baum, baum: baum });
+    // Leben in den Dörfern: Markt, Einwohner, Einkaufen, Botengänge (js/dorfleben.js)
+    DORF.baue({ szene: szene, hoehe: hoehe, sperre: baum, klebe: klebe, tipp: function (t, sek) { tipp(t, sek); }, lohn: lohn,
+      karte: function (html, knoepfe) { if (modus !== 'karte') dorfVorher = modus; dorfOffen = true; modus = 'karte'; M.eigen = 0; M.wunsch = 0; KERN.zeigeKarte('mitte', html, knoepfe); },
+      zu: function () { KERN.schliesseKarte(); dorfOffen = false; if (modus === 'karte') modus = dorfVorher; },
+      pferd: function () { return mitPferd ? mein : null; },
+      iss: function () { if (modus === 'fuss') pose('essen', 2.4); },
+      streichle: function () { if (modus === 'fuss') pose('streicheln', 2.2); },
+      frisst: function () { meins.setzeKopfTief(1); dorfFrisst = 3; } });
     NATUR.berge(szene, MITTE[0], MITTE[1], 1900, 4);
     himmel = NATUR.himmel(szene, { wolken: 18, voegel: 4, hoch: 22 });
     // Wasser: See und Bach
@@ -1047,6 +1055,7 @@ WELTEN.ausritt = (function () {
 
   // ---------- Reden, Hinweise, Lohn ----------
   // Bei der Nachtwanderung (nacht) schweigen die Sprüche und Tipps vom Tag: Dann redet nur js/nachtwanderung.js (mit "immer").
+  var dorfVorher = 'ritt', dorfFrisst = 0, dorfOffen = false;
   function sage(text, sek, immer) { if (!mitFreundin || (nacht && !immer)) return; redeZeit = sek || 5; setzeHinweis('Lotte: „' + text + '“'); }
   function tipp(text, sek, immer) { if ((nacht && !immer) || (redeZeit > 0 && tippZeit <= 0)) return; tippZeit = sek || 3.5; redeZeit = Math.max(redeZeit, 0.01); setzeHinweis(text); }
   function setzeHinweis(text) {
@@ -1207,6 +1216,7 @@ WELTEN.ausritt = (function () {
     var amTor = M.z < -116 && Math.abs(M.x) < 9 && dauer > 8;
     aktuell = rennen && rennen.phase === 'frage' ? { text: '🏁 Wettreiten!', tun: starteRennen } : amTor ? { text: '🏡 Nach Hause reiten', tun: nachHause } : null;
     if (!aktuell && !rennen && !slalom) aktuell = hengstAktion(M.x, M.z, 14);
+    if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = DORF.aktion(M.x, M.z, false);
     zweitListe = M.tempo < 0.7 && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
     return lenk;
   }
@@ -1559,12 +1569,15 @@ WELTEN.ausritt = (function () {
     szene.userData.tief = (szene.userData.tief || 0) + (tz - (szene.userData.tief || 0)) * Math.min(1, dt * 0.8);
     lagerfeuerSchritt(modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    if (dorfFrisst > 0) { dorfFrisst -= dt; if (dorfFrisst <= 0 && modus === 'ritt') meins.setzeKopfTief(0); }
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
-    var px = modus === 'fuss' ? I.x : M.x, pz = modus === 'fuss' ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
+    var anzFuss = modus === 'fuss' || (dorfOffen && modus === 'karte' && dorfVorher === 'fuss');   // am Marktstand bleibt die Anzeige, wie sie war
+    var px = anzFuss ? I.x : M.x, pz = anzFuss ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
     var blick = modus === 'fuss' ? kamW + Math.PI : M.kurs, rel = Math.round(winkel(Math.atan2(-px, -124 - pz) - blick) / (Math.PI / 4));
     var pfeil = { '0': '⬆️', '1': '↖️', '2': '⬅️', '3': '↙️', '4': '⬇️', '-4': '⬇️', '-1': '↗️', '-2': '➡️', '-3': '↘️' }[rel];
     KERN.setzeHud((AR && AR.kachel ? AR.kachel : REITEN.kachel('Entdeckt', '⭐ ' + Object.keys(gefunden).length + ' / ' + ORTE.length)) + REITEN.kachel('Tiere', '🔭 ' + Object.keys(gesehen).length + ' / ' + Object.keys(TIERNAMEN).length) +
-      REITEN.kachel(modus === 'fuss' ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', modus === 'fuss' ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
+      REITEN.kachel(anzFuss ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', anzFuss ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
       (slalom ? REITEN.kachel('Slalom', slalom.t.toFixed(1) + ' s') : REITEN.kachel('Zum Hof', pfeil + ' ' + Math.round(hofWeit / 10) * 10 + ' m')) + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()));
     bewegeSturm(dt);
     if (radar) { radar.el.style.display = modus === 'ritt' || modus === 'fuss' ? 'block' : 'none'; radarZeit -= dt; if (radarZeit <= 0 && (modus === 'ritt' || modus === 'fuss')) { radarZeit = 0.12; zeichneRadar(); } }
@@ -1766,6 +1779,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell && huetteDrin) aktuell = huetteAktion();
       if (!aktuell) aktuell = tiefwaldAktion();
       if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
+      if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
     }
     if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
@@ -1899,6 +1913,9 @@ WELTEN.ausritt = (function () {
     g.font = '24px sans-serif'; g.fillText('🏡', qh[0], qh[1] + 1);
     AUSREISSER.radar(g, punkt, m);
     NACHT.radar(g, punkt, m);
+    // Botengang (js/dorfleben.js): das Paket zeigt, wohin es geht (am Rand, wenn das Ziel weiter weg ist)
+    var bz = nacht ? null : DORF.boteZiel();
+    if (bz) { var qb = punkt(bz.x, bz.z), db = Math.hypot(qb[0] - m, qb[1] - m), rb = m - 26; if (db > rb) { qb[0] = m + (qb[0] - m) / db * rb; qb[1] = m + (qb[1] - m) / db * rb; } g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 15, 0, 6.2832); g.fill(); g.font = '20px sans-serif'; g.fillStyle = '#000'; g.fillText('📦', qb[0], qb[1] + 1); }
     if (!nacht) TERMINE.pins().forEach(function (T) { var q = punkt(T.x, T.z); if (Math.hypot(q[0] - m, q[1] - m) > m - 16) return; g.font = '22px sans-serif'; g.fillText(T.bild, q[0], q[1]); });      // heutige Termine (js/termine.js)
     pfeilAuf(g, m, m, o[2], 13, '#2a6fd6');
     var sturm = WETTER.gewitter();
@@ -1939,6 +1956,9 @@ WELTEN.ausritt = (function () {
       schrift(T.name + ' · ' + T.uhr, Math.max(90, Math.min(630, q[0])), q[1] + (ganz ? 22 : 30), ganz ? 13 : 15);
     });
     if (termine.length) { var leg = document.getElementById('landkarteHeute'); if (leg) leg.innerHTML = '📅 Heute: ' + termine.map(function (T) { return T.bild + ' ' + T.uhr + ' Uhr ' + KERN.esc(T.name); }).join(' · '); }
+    DORF.maerkte().forEach(function (Mk) { var q = P(Mk.x, Mk.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🧺', q[0] + (ganz ? 12 : 0), q[1] + (ganz ? 12 : 0)); if (!ganz) schrift('Markt', q[0], q[1] + 20, 14); });
+    var bz = DORF.boteZiel();
+    if (bz) { var qb = P(bz.x, bz.z); qb[0] = Math.max(16, Math.min(704, qb[0])); qb[1] = Math.max(16, Math.min(704, qb[1])); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 17, 0, 6.2832); g.fill(); g.strokeStyle = '#d11f3a'; g.lineWidth = 3; g.stroke(); g.font = '22px sans-serif'; g.fillText('📦', qb[0], qb[1] + 1); schrift('Hierhin bringen', Math.max(80, Math.min(640, qb[0])), qb[1] + 28, 14); }
     var qh = P(HOF_ORT[0], HOF_ORT[1] - 30);
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(qh[0], qh[1], 19, 0, 6.2832); g.fill(); g.strokeStyle = '#e8413c'; g.lineWidth = 3; g.stroke();
     g.font = '26px sans-serif'; g.fillText('🏡', qh[0], qh[1] + 1); schrift('Pferdehof', qh[0] + 68, qh[1], 16);

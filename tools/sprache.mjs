@@ -29,11 +29,13 @@ export const STIMMEN = { emma: 'Laura', jonas: 'Will', lotte: 'Lily', hanna: 'Sa
   // Frau Hollmann im Gestüt teilt sich die Stimme mit Lotte (Kristian am 30.11.2026)
   hollmann: 'Lily',
   // Tierärztin Dr. Sommer teilt sich die Stimme mit Mia (30.11.2026, alle Stimmen waren vergeben)
-  tieraerztin: 'Matilda' };
+  tieraerztin: 'Matilda',
+  // die Leute in den Dörfern (05.12.2026, js/dorfleben.js): Sie teilen sich Stimmen mit den Leuten vom Hof, weil alle vergeben sind
+  baeckerin: 'Sarah', bauer: 'Chris', blumenfrau: 'Rachel', sattlerin: 'Alice', imker: 'Will', dorf_frau: 'Matilda', dorf_mann: 'Liam', dorf_kind: 'Aria' };
 // Deine eigene Stimme (Kristian am 02.12.2026: „mädchen jessica, junge charlie“)
 export const ICH_STIMMEN = { ich_m: 'Jessica', ich_j: 'Charlie' };
 // Leute ohne Hof-Gespräche: Sie haben nur feste Sätze (REDEN.SAETZE in js/reden.js)
-const NUR_SAETZE = ['hollmann', 'tieraerztin'];
+const NUR_SAETZE = ['hollmann', 'tieraerztin', 'baeckerin', 'bauer', 'blumenfrau', 'sattlerin', 'imker', 'dorf_frau', 'dorf_mann', 'dorf_kind'];
 // Ferienkinder haben eine eigene gemeinsame Liste (gast) und bekommen die Gespräche für alle (*) nicht
 const GAESTE = ['frieda', 'tom', 'nele', 'carla', 'oskar', 'jule'];
 // Das Pflegepferd jeder Person, so wie es am Anfang heißt
