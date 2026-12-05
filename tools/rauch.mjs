@@ -30,7 +30,7 @@ const ALLE = ['hof', 'ausritt', 'rennen', 'gelaende', 'dressur', 'voltigieren', 
 const KNOPF = { hof: 'Pferdehof', ausritt: 'Ausritt', rennen: 'Galopprennen', gelaende: 'Military', dressur: 'Dressur', voltigieren: 'Voltigieren', springen: 'Springen' };
 // Obergrenzen. Wer sie reißt, hat etwas schwerer gemacht und soll das im Pull Request begründen (und die Zahl hier anheben).
 const GRENZE = {
-  hof: { aufrufe: 500, dreiecke: 1.0e6 }, ausritt: { aufrufe: 500, dreiecke: 1.15e6 },
+  hof: { aufrufe: 500, dreiecke: 1.0e6 }, ausritt: { aufrufe: 500, dreiecke: 1.2e6 },   // Ausritt 1,15 → 1,2 Mio. (05.12.2026): Der Boden ist an Straßen doppelt so fein, damit keine Fahrbahn mehr schief im Hang hängt
   rennen: { aufrufe: 170, dreiecke: 0.56e6 }, gelaende: { aufrufe: 130, dreiecke: 0.37e6 },
   dressur: { aufrufe: 175, dreiecke: 0.34e6 }, voltigieren: { aufrufe: 175, dreiecke: 0.55e6 }, springen: { aufrufe: 270, dreiecke: 0.72e6 },
   // Springen stand auf 240 bei gemessenen 235: Die Zahl hängt davon ab, was im Augenblick der Messung im Bild ist (bei GitHub einmal 249). Deshalb 270.

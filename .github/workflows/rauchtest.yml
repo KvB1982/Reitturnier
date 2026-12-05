@@ -15,5 +15,7 @@ jobs:
           node-version: 22
       - name: Test-Browser holen
         run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - name: Land prüfen (Straßen, Häuser)
+        run: node tools/land.mjs
       - name: Jede Welt starten
         run: node tools/rauch.mjs
