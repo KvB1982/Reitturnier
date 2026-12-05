@@ -724,13 +724,11 @@ var HOFTAG = (function () {
 
   // ---------- Die Landschaft rundherum ----------
   // Das große Land (js/land.js) mit Landstraße, Dörfern, Flüssen und Wäldern, und im Süden das Ausrittgelände
-  // (js/ausritt.js, nur von weitem). Was man hier sieht, ist dasselbe, durch das man beim Ausritt reitet.
-  var land = null;
+  // (js/ausritt.js). Was man hier sieht, ist dasselbe, durch das man beim Ausritt reitet.
   function baueUmland() {
     var i;
-    land = LAND.baue(szene, { dy: -0.5, dz: LAND.DZ, ohne: [LAND.Q, LAND.HOFR], hof: true });
-    WELTEN.ausritt.fernbild(szene, { dy: -0.5, dz: LAND.DZ, ohne: [LAND.HOFR] });
-    NATUR.berge(szene, 0, 170 + LAND.DZ, 1900, 4);
+    // Das Land selbst baut der Hof nicht mehr: Er hängt die Szene vom Ausritt ein (js/verbund.js). So ist es draußen
+    // und vom Hof aus haargenau dasselbe Land, mit allen Bäumen, Wegen und Orten.
     flaeche(19, -31, 22.5, -9, 0xd9c9a3, 0.022);                // die Zufahrt von der Landstraße
     // Windmühle
     muehle = new THREE.Group(); muehle.position.set(-118, LAND.hoeheOhne(-118, -270) - 0.5, -270 + LAND.DZ); szene.add(muehle);
@@ -746,7 +744,6 @@ var HOFTAG = (function () {
     for (i = 0; i < 4; i++) BAU.walze(0.05, 0.05, 6, 0x6b4a2a, ballon, i < 2 ? -1.2 : 1.2, -10.5, i % 2 ? -1.2 : 1.2, 4);
   }
   // jedes Bild: nur die Stücke des Landes in der Nähe malen
-  function landSicht(kamera, weit) { if (land && kamera) LAND.sicht(land, kamera.position.x, kamera.position.z, weit); }
 
   function baue(ctx) {
     C = ctx; szene = ctx.szene; S = ctx.S;
@@ -800,6 +797,11 @@ var HOFTAG = (function () {
     if (!P && bello.da) vor(bello.x, bello.z, 1.6, '🐶 Bello streicheln', streichleBello);
   }
 
+  // Mühle und Ballon bewegen sich auch, wenn man gerade draußen im Land ist und den Hof nur von weitem sieht
+  function nebenher(dt, z) {
+    if (muehle) muehle.rad.rotation.z += dt * 0.5;
+    if (ballon) { var bw = z * 0.012; ballon.position.set(Math.sin(bw) * 190, 78 + Math.sin(z * 0.2) * 3, Math.cos(bw) * 150 - 40); }
+  }
   function schritt(dt, z) {
     zeit = z;
     schaufelZeit = Math.max(0, schaufelZeit - dt);
@@ -820,8 +822,7 @@ var HOFTAG = (function () {
       f.m.rotation.x += dt * 9;
       if (f.t >= 1) { f.m.visible = false; f.t = 9; if (f.fertig) f.fertig(); }
     });
-    if (muehle) muehle.rad.rotation.z += dt * 0.5;
-    if (ballon) { var bw = z * 0.012; ballon.position.set(Math.sin(bw) * 190, 78 + Math.sin(z * 0.2) * 3, Math.cos(bw) * 150 - 40); }
+    nebenher(dt, z);
     // Abendlicht: Fenster und Laternen
     var h = d.stunde, an = Math.max(0, Math.min(1, (h - 18.8) / 1.5));
     fenster.forEach(function (m) { m.emissiveIntensity = an * 0.9; });
@@ -840,7 +841,7 @@ var HOFTAG = (function () {
   }
 
   return {
-    baue: baue, landSicht: landSicht, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
+    baue: baue, nebenher: nebenher, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
     zaehle: zaehle, nacht: nacht, neuerTag: neuerTag, aufgabenHtml: aufgabenHtml, blende: blende, zeigeAufgaben: zeigeAufgaben, zeigeZimmer: zeigeZimmer,
     schiebt: function () { return !!schiebt(); }, loslassen: function () { stelleKarreAb(); stelleGabelWeg(true); },
     pose: function () { return schaufelZeit > 0 ? 'schaufeln' : schiebt() ? 'schieben' : gabel && gabel.inHand ? 'gabel' : null; },

@@ -5,7 +5,7 @@
 //  Himmelsrichtungen: x = Osten, z = Sueden.  Die Kamera schaut immer nach Norden.
 WELTEN.hof = (function () {
   'use strict';
-  var gebaut = false, szene, kamera, sonne;
+  var gebaut = false, baut = false, szene, kamera, sonne;
   var S = null;                 // Spielerin: { x, z, kurs, phase, tempo, traegt, fuehrt, figur }
   var pferde = [];              // alle Pferde des Hofs
   var maedchen = [];            // die anderen Reitmaedchen
@@ -69,9 +69,10 @@ WELTEN.hof = (function () {
   }
 
   function baue() {
+    baut = true;
     szene = new THREE.Scene();
     sonne = BAU.licht(szene, { schatten: 34, nebelNah: 90, nebelFern: 520 });
-    kamera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 1600);
+    kamera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 3400);      // so weit wie draußen (Berge, Himmel)
 
     // Boden
     // die Wiese des Hofs; rundherum geht das große Land weiter (js/land.js, gebaut in js/hoftag.js)
@@ -123,6 +124,74 @@ WELTEN.hof = (function () {
     FAHRT.baueHof(ctx);
     ZUCHT.baueHof(ctx);
     gebaut = true;
+    // Das Land draußen gehört zum Bild dazu (js/verbund.js): gleich mitbauen, dann stockt später nichts
+    try { WELTEN.ausritt.vorbauen(); } catch (f) { TECHNIK.merke(f, 'Ausritt vorbauen'); }
+  }
+  // ---------- Der Hof als Gast: Man ist draußen im Land und sieht den Hof von dort (js/verbund.js) ----------
+  var gastLichter = null, gastPferd = null;
+  function alsGast(an) {
+    if (!gebaut) return;
+    if (!gastLichter) { gastLichter = []; (function such(o) { if (o.isLight) gastLichter.push(o); o.children.forEach(function (c) { if (!c.isScene) such(c); }); })(szene); }      // nur die eigenen Lichter, nicht die der eingehängten Szene
+    // Sonne und Himmelslicht bringt der Wirt mit. Die Laternen bleiben draußen aus (sie leuchten nur ein paar Meter weit).
+    gastLichter.forEach(function (l) { if (an) { l.userData.warAn = l.visible; l.visible = false; } else if (l.userData.warAn !== undefined) { l.visible = l.isPointLight ? l.userData.warAn : true; } });
+    if (sonne.regen) sonne.regen.linien.visible = false;
+    S.figur.wurzel.visible = !an; if (an) S.strick.visible = false;
+    orte.zeiger.visible = false; if (marke) marke.visible = false; if (an && meinStern) meinStern.visible = false;
+    // das Pferd, das man mitgenommen hat, ist jetzt draußen (dort steht sein Doppelgänger): hier unsichtbar
+    if (an) { gastPferd = S.fuehrt || S.reitet || null; if (gastPferd) gastPferd.tier.wurzel.visible = false; }
+    else { if (gastPferd) gastPferd.tier.wurzel.visible = true; gastPferd = null; }
+    if (an) { dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); szene.userData.unterDach = false; }
+    else gastZeigeAlles();
+  }
+  // ---------- Von draußen gesehen: Kleines und Fernes wird nicht gemalt (sonst wäre es fürs iPad zu viel) ----------
+  // Jedes Teil des Hofs bekommt einmal eine Kugel (Mitte und Größe). Große Teile (Stall, Zäune, Plätze) sieht man von weit,
+  // kleine (Eimer, Bänke) erst aus der Nähe. Pferde und Kinder sieht man bis 70 m, und nur, wenn sie vor der Kamera sind.
+  // Was im Stall unter dem Dach steht, sieht man von draußen gar nicht.
+  var gastTeile = null, gastZahl = 0, GAST_FIGUR = 60;
+  function gastSammle() {
+    gastTeile = []; gastZahl = szene.children.length;
+    var kiste = new THREE.Box3(), kugel = new THREE.Sphere();
+    szene.children.forEach(function (c) {
+      if (c.isScene || c.isLight || c === S.figur.wurzel || c.userData.immerDa) return;
+      kiste.setFromObject(c);
+      if (kiste.isEmpty()) return;
+      kiste.getBoundingSphere(kugel);
+      var lebt = kugel.radius < 4 && c.position.x * c.position.x + c.position.z * c.position.z > 0.01;      // steht an einem eigenen Ort: Pferd, Kind, Eimer …
+      gastTeile.push({ o: c, r: kugel.radius, x: kugel.center.x, z: kugel.center.z, lebt: lebt, weg: false });
+    });
+  }
+  // kx, kz: wo die Kamera ist (Hof-Meter); bx, bz: wohin sie schaut
+  function gastSicht(kx, kz, bx, bz) {
+    if (!gastTeile || gastZahl !== szene.children.length) { var alt = gastTeile; gastSammle(); if (alt) alt.forEach(function (T) { if (T.weg) for (var j = 0; j < gastTeile.length; j++) if (gastTeile[j].o === T.o) gastTeile[j].weg = true; }); }
+    for (var i = 0; i < gastTeile.length; i++) {
+      var T = gastTeile[i], o = T.o;
+      if (!o.visible && !T.weg) continue;                    // das hat das Spiel selbst versteckt
+      var x = T.lebt ? o.position.x : T.x, z = T.lebt ? o.position.z : T.z, ex = x - kx, ez = z - kz, e = Math.hypot(ex, ez) - T.r, da;
+      if (T.lebt) da = e < GAST_FIGUR && ex * bx + ez * bz > -4 && !(x > STALL.x0 && x < STALL.x1 && z > STALL.z0 && z < STALL.z1);
+      else da = e < Math.max(90, T.r * 40);
+      if (!da) { if (o.visible) { o.visible = false; T.weg = true; } } else if (T.weg) { o.visible = true; T.weg = false; }
+    }
+  }
+  function gastZeigeAlles() {
+    if (gastTeile) gastTeile.forEach(function (T) { if (T.weg) { T.o.visible = true; T.weg = false; } });
+  }
+  // jedes Bild, solange man draußen ist: Das Leben auf dem Hof geht weiter (nur wenn man nah genug ist, um es zu sehen)
+  function gastSchritt(dt, z, nah, kam) {
+    if (!gebaut) return;
+    HOFTAG.nebenher(dt, z);
+    if (nah) gastLeben(dt, z);
+    if (kam) {             // jedes Bild und erst nach dem Leben auf dem Hof: Dort werden Pferde und Kinder immer wieder sichtbar gemacht
+      var bl = kam.getWorldDirection(gastBlick), bn = Math.hypot(bl.x, bl.z) || 1;
+      gastSicht(kam.position.x, kam.position.z + LAND.DZ, bl.x / bn, bl.z / bn);
+    }
+  }
+  var gastBlick = new THREE.Vector3();
+  function gastLeben(dt, z) {
+    zeit = z;
+    HOFKINDER.schritt(dt, zeit); FERIEN.schritt(dt);
+    bewegePferde(dt);
+    bewegeMaedchen(dt);
+    if (gastPferd) gastPferd.tier.wurzel.visible = false;
   }
 
   function baueStall() {
@@ -277,19 +346,19 @@ WELTEN.hof = (function () {
     waende.push([ORT.mist[0] - 3.1, ORT.mist[1] - 2.95, ORT.mist[0] + 3.1, ORT.mist[1] - 2.65], [ORT.mist[0] - 3.35, ORT.mist[1] - 2.9, ORT.mist[0] - 3.05, ORT.mist[1] + 2.2]);
 
     // Tore zur Rennbahn und ins Gelaende
-    function torbogen(x, z, text, farbe) {
+    function torbogen(x, z, text, farbe, aussen) {
       var g = new THREE.Group(); g.position.set(x, 0, z); szene.add(g);
       BAU.walze(0.18, 0.2, 4.2, 0x7a4a2a, g, -2.6, 2.1, 0); BAU.walze(0.18, 0.2, 4.2, 0x7a4a2a, g, 2.6, 2.1, 0);
       BAU.kasten(6.2, 1.1, 0.2, farbe, g, 0, 4.2, 0);
       var t = BAU.tafel(text, 0.7, { grund: null, farbe: '#ffffff', schrift: 60 }); t.position.set(0, 4.2, -0.12); t.rotation.y = Math.PI; g.add(t);
-      var t2 = t.clone(); t2.position.z = 0.12; t2.rotation.y = 0; g.add(t2);
+      var t2 = aussen ? BAU.tafel(aussen, 0.7, { grund: null, farbe: '#ffffff', schrift: 60 }) : t.clone(); t2.position.set(0, 4.2, 0.12); t2.rotation.y = 0; g.add(t2);      // von draußen gelesen
       waende.push([x - 2.8, z - 0.2, x - 2.4, z + 0.2], [x + 2.4, z - 0.2, x + 2.8, z + 0.2]);
     }
     torbogen(ORT.rennbahn.tor[0], ORT.rennbahn.tor[1] + 2.5, '🏁 Galopprennbahn', 0x2f6fb5);
     torbogen(ORT.gelaende.tor[0], ORT.gelaende.tor[1] + 2.5, '🌲 Geländestrecke', 0x2f7d3a);
     szene.add(BAU.zaun([[-60, 47], [-37, 47]], { farbe: 0x8a5a33 })); szene.add(BAU.zaun([[-31, 47], [-3.4, 47]], { farbe: 0x8a5a33 })); szene.add(BAU.zaun([[3.4, 47], [33, 47]], { farbe: 0x8a5a33 })); szene.add(BAU.zaun([[39, 47], [62, 47]], { farbe: 0x8a5a33 }));
     waende.push([-60, 46.8, -36.8, 47.2], [-31.2, 46.8, -3.2, 47.2], [3.2, 46.8, 33.2, 47.2], [38.8, 46.8, 62, 47.2]);
-    torbogen(0, 47, '🌳 Ausritt ins Grüne', 0x6a9a2a);
+    torbogen(0, 47, '🌳 Ausritt ins Grüne', 0x6a9a2a, '🏡 Zum Pferdehof');
     szene.add(BAU.zaun([[-3.4, 47], [-3.4, 56]], { farbe: 0x8a5a33 })); szene.add(BAU.zaun([[3.4, 47], [3.4, 56]], { farbe: 0x8a5a33 }));
     bauePutzplatz();
 
@@ -746,11 +815,12 @@ WELTEN.hof = (function () {
   }
   // Bis hierhin reicht der Hof (in Hof-Metern). Wer darüber hinausgeht, ist draußen im Land: Dann geht es
   // im Ausritt an genau derselben Stelle weiter (LAND.HOFSPERRE, dieselbe Grenze gilt im Ausritt andersherum).
-  var vorgebaut = false;
   var HR = { x0: LAND.HOFSPERRE.x0, x1: LAND.HOFSPERRE.x1, z0: LAND.HOFSPERRE.z0 + LAND.DZ, z1: LAND.HOFSPERRE.z1 + LAND.DZ };
   function raus() {
     if (S.x > HR.x0 && S.x < HR.x1 && S.z > HR.z0 && S.z < HR.z1) return null;
-    return { x: S.x, z: S.z - LAND.DZ, kurs: S.kurs, w: kam.w, ritt: !!S.reitet };
+    // die Kamera geht mit hinaus: Ort und Blick in Land-Metern
+    var kp = VERBUND.ort(kamera.position.clone(), 'land'), kb = VERBUND.ort(blickJetzt.clone(), 'land');
+    return { x: S.x, z: S.z - LAND.DZ, kurs: S.kurs, w: kam.w, ritt: !!S.reitet, kp: [kp.x, kp.y, kp.z], kb: [kb.x, kb.y, kb.z] };
   }
   // wer nicht hinaus darf, wird ein Stück zurück auf den Hof geschoben
   function zurueckSchieben() {
@@ -1342,12 +1412,12 @@ WELTEN.hof = (function () {
     document.body.appendChild(k);
   }
   // Maus: rechte Taste ziehen dreht und neigt. Finger: mit zwei Fingern drehen, neigen und zoomen.
-  function kamZeiger(typ, e) {
-    var z = kam.zeiger;
+  function kamZeiger(typ, e, welt) {
+    var z = kam.zeiger, W = welt || API;
     if (typ === 'start') {
       z[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (e.button === 2) kam.rechts = e.pointerId;
-      if (kam.rechts !== null || Object.keys(z).length >= 2) { API.ohneKnueppel = true; KERN.stoppeFinger(); }
+      if (kam.rechts !== null || Object.keys(z).length >= 2) { W.ohneKnueppel = true; KERN.stoppeFinger(); }
     } else if (typ === 'zug' && z[e.pointerId]) {
       var p = z[e.pointerId], ids = Object.keys(z), dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (kam.rechts === e.pointerId) { kam.zw -= dx * 0.008; kam.ze += dy * 0.006; kam.w = kam.zw; kam.e = kam.ze; }
@@ -1363,20 +1433,25 @@ WELTEN.hof = (function () {
     } else if (typ === 'ende') {
       delete z[e.pointerId];
       if (kam.rechts === e.pointerId) kam.rechts = null;
-      if (kam.rechts === null && Object.keys(z).length < 2 && modus !== 'pflege') API.ohneKnueppel = false;
+      if (kam.rechts === null && Object.keys(z).length < 2 && (W !== API || modus !== 'pflege')) W.ohneKnueppel = false;
     }
+  }
+  // Knöpfe, Tasten und Finger stellen ein Ziel ein (zw, ze, zd), die Kamera folgt weich. Gibt zurück, um wie viel sie sich gedreht hat.
+  // Draußen im Land benutzt der Ausritt zu Fuß dieselbe Kamera (js/ausritt.js): Am Hofrand ändert sich deshalb nichts.
+  function kamGlatt(dt) {
+    if (kam.taste === 'links') kam.zw += dt * 1.6; else if (kam.taste === 'rechts') kam.zw -= dt * 1.6;
+    else if (kam.taste === 'nah') kam.zd *= Math.exp(-dt * 1.4); else if (kam.taste === 'fern') kam.zd *= Math.exp(dt * 1.4);
+    else if (kam.taste === 'hoch') kam.ze += dt * 0.9; else if (kam.taste === 'flach') kam.ze -= dt * 0.9;
+    kamGrenzen();
+    var k = Math.min(1, dt * 8), dw = (kam.zw - kam.w) * k;
+    kam.w += dw; kam.e += (kam.ze - kam.e) * k; kam.d += (kam.zd - kam.d) * k;
+    return dw;
   }
   function bewegeKamera(dt) {
     var imStall = (S.x > STALL.x0 - 0.5 && S.x < STALL.x1 + 0.5 && S.z > STALL.z0 && S.z < STALL.z1) || HOFTAG.imHaus(S.x, S.z);
     drinnen += ((imStall ? 1 : 0) - drinnen) * Math.min(1, dt * 4);
     SOUND.setzeDrinnen(drinnen);
-    // Knoepfe und Tasten
-    if (kam.taste === 'links') kam.zw += dt * 1.6; else if (kam.taste === 'rechts') kam.zw -= dt * 1.6;
-    else if (kam.taste === 'nah') kam.zd *= Math.exp(-dt * 1.4); else if (kam.taste === 'fern') kam.zd *= Math.exp(dt * 1.4);
-    else if (kam.taste === 'hoch') kam.ze += dt * 0.9; else if (kam.taste === 'flach') kam.ze -= dt * 0.9;
-    kamGrenzen();
-    var k = Math.min(1, dt * 8);
-    kam.w += (kam.zw - kam.w) * k; kam.e += (kam.ze - kam.e) * k; kam.d += (kam.zd - kam.d) * k;
+    kamGlatt(dt);
     var weit = kam.d > 45;
     dach.visible = (drinnen < 0.5 || weit) && !kamFest;
     HOFTAG.zeigeDach(dach.visible);
@@ -1427,7 +1502,8 @@ WELTEN.hof = (function () {
       P.longeZeit = (P.longeZeit || 0) + dt * (P.tempo > 0.5 ? 1 : 0);
     }
     bewegeKamera(dt);
-    HOFTAG.landSicht(kamera, szene.fog ? szene.fog.far + 20 : 560);
+    // das Land draußen gehört zum Bild (js/verbund.js): Es zeigt nur, was von hier aus in Sicht ist
+    if (VERBUND.pruefe(API)) WELTEN.ausritt.gastSchritt(dt, zeit, kamera.position.x, kamera.position.y + VERBUND.HOCH, kamera.position.z - LAND.DZ, szene);
     // Aktion in der Naehe
     aktion = modus === 'frei' ? findeAktion() : null;
     KERN.setzeAktion(aktion && aktion.text ? aktion.text : null);
@@ -1503,10 +1579,10 @@ WELTEN.hof = (function () {
       opt = opt || {};
       if (!gebaut) baue();
       API.szene = szene; API.kamera = kamera;
+      VERBUND.pruefe(API);                                // das Land draußen hängt als Gast mit im Bild (js/verbund.js)
       S.figur.setzeOutfit(KERN.spieler().outfit);
-      KERN.betrete(API);
+      KERN.betrete(API); hinweisText = 0;        // ein Hinweis von draußen verschwindet beim nächsten Bild
       modus = 'frei'; kamFest = null; kamSprung = true;
-      if (!vorgebaut) { vorgebaut = true; setTimeout(function () { try { WELTEN.ausritt.vorbauen(); } catch (f) { TECHNIK.merke(f, 'Ausritt vorbauen'); } }, 2500); }
       kamKnoepfe(); kam.zeiger = {}; kam.rechts = null; kam.taste = null; API.ohneKnueppel = false;
       zeigeWerkzeug(null);
       if (opt.zurueckVon && ORT[opt.zurueckVon] && (S.fuehrt || opt.zurueckVon === 'ausritt')) {
@@ -1519,6 +1595,8 @@ WELTEN.hof = (function () {
         if (d) {
           S.x = Math.max(HR.x0 + 0.5, Math.min(HR.x1 - 0.5, d.x)); S.z = Math.max(HR.z0 + 0.5, Math.min(HR.z1 - 0.5, d.z + LAND.DZ)); S.kurs = d.kurs;
           if (typeof d.w === 'number') { kam.w = d.w; kam.zw = d.w; }
+          // die Kamera kommt von draußen mit herein: kein Sprung
+          if (d.kp && d.kb) { kamera.position.set(d.kp[0], d.kp[1], d.kp[2]); blickJetzt.set(d.kb[0], d.kb[1], d.kb[2]); VERBUND.ort(kamera.position, 'hof'); VERBUND.ort(blickJetzt, 'hof'); kamSprung = false; }
         }
         if (S.fuehrt) { S.fuehrt.x = S.x + 1.2; S.fuehrt.z = S.z + 1.8; }
         if (d && S.fuehrt) { S.fuehrt.x = S.x - Math.sin(S.kurs) * 1.8 + Math.cos(S.kurs) * 0.9; S.fuehrt.z = S.z - Math.cos(S.kurs) * 1.8 - Math.sin(S.kurs) * 0.9; S.fuehrt.kurs = S.kurs; }
@@ -1565,6 +1643,9 @@ WELTEN.hof = (function () {
       ZUCHT.hofStart();
     },
     schritt: schritt,
+    // für js/verbund.js und den Ausritt: bauen ohne zu starten, die Szene, die Rolle als Gast, die gemeinsame Kamera
+    vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
+    alsGast: alsGast, gastSchritt: gastSchritt, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     tipp: function (e) { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else kamZeiger(typ, e); },

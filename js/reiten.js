@@ -157,7 +157,7 @@ var BAU = (function () {
       var im = new THREE.InstancedMesh(geo, material, daten.length);
       daten.forEach(function (b, i) { fn(b, i); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
       im.castShadow = true; im.receiveShadow = true;
-      im.frustumCulled = false;
+      im.computeBoundingSphere(); im.frustumCulled = true;      // die Bäume stehen fest: nur malen, wenn sie im Bild sind
       g.add(im);
       return im;
     }
