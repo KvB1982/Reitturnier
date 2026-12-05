@@ -57,6 +57,8 @@ WELTEN.ausritt = (function () {
   var meins, freund, fohlenTier, M = null, F = null, ich, freundin, I, B, FO;
   var modus = 'aus', zeit = 0, dauer = 0, kamW = 0, aktuell = null, zweitListe = [];
   var nacht = false;          // true = Nachtwanderung zu Fuß mit Lotte und den Ferienkindern (js/nachtwanderung.js)
+  var radBild = null, radMeldung = 0;
+  var wieHof = false, gang = 1, GANG_NAME = ['', 'Schritt', 'Trab', 'Galopp'], GANG_ART = ['steh', 'schritt', 'trab', 'galopp'];
   var mitPferd = true, mitFreundin = true, fuehrt = false, mein = null, ihr = null, startId = null, alle = [];
   var gefunden = {}, gesehen = {}, getan = {}, muenzen = 0, apfelZahl = 0, blumenZahl = 0, pilzZahl = 0, hufeisenZahl = 0, nass = 0, kalt = false;
   var redeZeit = 0, naechsteRede = 25, hinweisAlt = null, tippZeit = 0;
@@ -429,6 +431,7 @@ WELTEN.ausritt = (function () {
     M = REITEN.neu(meins, { hoehe: hoehe, grenze: grenze, herde: true, drehung: 1.7, beschleunigung: 3.5 });
     F = REITEN.neu(freund, { hoehe: hoehe, grenze: grenze, herde: true, drehung: 2.2, laut: 0.4, beschleunigung: 4.5 });
     ich = baueFigur(KERN.spieler().outfit, { helm: true }); szene.add(ich.wurzel);
+    radBild = RAD.baue(szene);              // dein Fahrrad (js/fahrrad.js)
     freundin = baueFigur({ jacke: '#c0392b', hose: '#f4f1e8', stiefel: '#2a1c12', haare: '#5a3a1e', helm: '#1c1c1c', frisur: 'zoepfe', art: 'maedchen' }, { helm: true }); szene.add(freundin.wurzel);
     I = { x: 0, z: 0, kurs: 0, phase: 0, tempo: 0, sitzt: null, pose: null, poseZeit: 0 };
     B = { x: 0, z: 0, kurs: 0, phase: 0 };
@@ -458,6 +461,7 @@ WELTEN.ausritt = (function () {
     sicht(kx, kz, wirt.fog ? wirt.fog.far : 520);
     LAND.schritt(landG, dt, kx, kz);
     gastKam.position.set(kx, ky, kz);
+    zeigeRad(dt);
     himmel.schritt(dt, z, gastKam, kx, kz, wirt);
   }
   // nur die Stücke von Land und Wald zeichnen, die in der Nähe der Kamera sind (das große Land: js/land.js)
@@ -1093,9 +1097,9 @@ WELTEN.ausritt = (function () {
     if (modus !== 'ritt') return;
     if (rennen) beendeRennen(null);
     modus = 'fuss'; fuehrt = false;
-    M.eigen = 0; M.wunsch = 0;
+    M.eigen = 0; M.wunsch = 0; M.festerGang = null;
     setzAb(ich, I, M); I.sitzt = null; I.pose = null; I.tempo = 0; I.poseZeit = 0;
-    kamW = M.kurs + Math.PI;
+    if (!wieHof) kamW = M.kurs + Math.PI;
     if (mitFreundin) { setzAb(freundin, B, F); freund.setzeKopfTief(1); }
     meins.setzeKopfTief(1);
     if (!still) { KERN.ton(520, 0.1, 'triangle', 0.14); sage('Gute Idee, ich steige auch ab. Die Pferde dürfen grasen.', 5); }
@@ -1161,7 +1165,7 @@ WELTEN.ausritt = (function () {
   function beginne() {
     KERN.schliesseKarte();
     modus = 'ritt';
-    document.body.className = 'im-welt welt-ausritt mit-lenken mit-tempo';
+    document.body.className = 'im-welt welt-ausritt' + (wieHof ? '' : ' mit-lenken mit-tempo');
     sage(nacht ? 'Alle da? Dann los! Immer den Leuchtbändern nach. Und bleibt schön zusammen.' : 'Los geht’s! Folge einfach dem Weg, ich bleibe bei dir.', 7, true);
     if (opt.zuFuss || !mitPferd) { steigeAb(true); if (mitPferd) { fuehrt = true; meins.setzeKopfTief(0); if (mitFreundin) freund.setzeKopfTief(0); } }
     // ohne Pferd steht man gleich am Tor (das Pferd, neben dem man sonst absteigt, ist dann weit weg versteckt)
@@ -1203,10 +1207,29 @@ WELTEN.ausritt = (function () {
     });
   }
 
+  function waehleGang(v) {
+    gang = Math.max(1, Math.min(3, gang + v));
+    KERN.ton(v > 0 ? 700 + gang * 60 : 520, 0.08, 'triangle', 0.12);
+    KERN.meldung(GANG_NAME[gang] + (gang === 3 ? '! Juhu!' : ''), gang === 3 ? 'perfekt' : 'gut');
+  }
   function reite(dt) {
     dauer += dt;
     var lenk = REITEN.lenkung();
-    M.eigen = Math.max(0, Math.min(9.6, (M.eigen || 0) + REITEN.gas() * 4.5 * dt));
+    if (wieHof) {
+      // wie auf dem Hof: Der Finger (oder die Pfeiltasten) zeigt, wohin es geht, die Gangart bestimmt das Tempo
+      var t = KERN.taste, w = KERN.wisch, sx = (t.rechts ? 1 : 0) - (t.links ? 1 : 0) - w.lenk, sz = (t.langsamer ? 1 : 0) - (t.schneller ? 1 : 0) - w.hoch;
+      var kc = Math.cos(kamW), ks = Math.sin(kamW), ex = sx * kc + sz * ks, ez = -sx * ks + sz * kc, st = Math.min(1, Math.hypot(ex, ez));
+      M.eigen = st * LAND.GANG_TEMPO[gang]; lenk = 0;
+      if (st > 0.05) {
+        var diff = winkel(Math.atan2(ex, ez) - M.kurs);
+        lenk = Math.max(-1, Math.min(1, diff * 2));
+        if (M.tempo < 1.5) M.kurs += lenk * 1.6 * dt * (1 - M.tempo / 1.5);          // aus dem Stand dreht das Pferd auf der Stelle, wie auf dem Hof
+      }
+      M.festerGang = M.tempo < 4.3 ? 'schritt' : M.tempo < 7.2 ? 'trab' : 'galopp';
+    } else {
+      M.festerGang = null;
+      M.eigen = Math.max(0, Math.min(9.6, (M.eigen || 0) + REITEN.gas() * 4.5 * dt));
+    }
     var tief = aufBruecke(M.x, M.z) ? 0 : Math.max(0, WASSER - boden(M.x, M.z));
     M.wunsch = M.eigen * (tief > 0.5 ? 0.4 : tief > 0.08 ? 0.7 : 1);
     if (rennen && rennen.phase === 'start') M.wunsch = 0;
@@ -1217,11 +1240,15 @@ WELTEN.ausritt = (function () {
     naechsteRede -= dt;
     if (naechsteRede <= 0 && redeZeit <= 0 && !rennen) { naechsteRede = 30 + Math.random() * 25; sage(WETTER.regnet() ? 'Brr, es regnet. Macht nichts, wir sind nicht aus Zucker!' : SPRUECHE[Math.floor(Math.random() * SPRUECHE.length)], 5); }
     spieleZuPferd(dt);
-    var amTor = M.z < -116 && Math.abs(M.x) < 9 && dauer > 8;
+    var amTor = !wieHof && M.z < -116 && Math.abs(M.x) < 9 && dauer > 8;
     aktuell = rennen && rennen.phase === 'frage' ? { text: '🏁 Wettreiten!', tun: starteRennen } : amTor ? { text: '🏡 Nach Hause reiten', tun: nachHause } : null;
     if (!aktuell && !rennen && !slalom) aktuell = hengstAktion(M.x, M.z, 14);
     if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = DORF.aktion(M.x, M.z, false);
-    zweitListe = M.tempo < 0.7 && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
+    zweitListe = (wieHof || M.tempo < 0.7) && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
+    if (wieHof) {
+      if (gang < 3) zweitListe.push({ text: '⏫ ' + GANG_NAME[gang + 1], tun: function () { waehleGang(1); } });
+      if (gang > 1) zweitListe.push({ text: '⏬ ' + GANG_NAME[gang - 1], tun: function () { waehleGang(-1); } });
+    }
     return lenk;
   }
 
@@ -1485,8 +1512,8 @@ WELTEN.ausritt = (function () {
       // seit 02.12.2026 von allen Seiten: Wer 1,5 m über die Hofgrenze geht oder reitet, ist auf dem Hof (an derselben Stelle)
       var wo = ichOrt(), HS = LAND.HOFSPERRE;
       if (wo[0] > HS.x0 + 1.5 && wo[0] < HS.x1 - 1.5 && wo[1] > HS.z0 + 1.5 && wo[1] < HS.z1 - 1.5) {
-        var kbl = modus === 'fuss' ? kamBlick : kamera.userData.blick;
-        heimDurch({ x: wo[0], z: wo[1], kurs: modus === 'fuss' ? I.kurs : M.kurs, w: modus === 'fuss' ? kamW : WELTEN.hof.kam().w, ritt: modus === 'ritt',
+        var kbl = modus === 'fuss' || wieHof ? kamBlick : kamera.userData.blick;
+        heimDurch({ x: wo[0], z: wo[1], kurs: modus === 'fuss' ? I.kurs : M.kurs, w: modus === 'fuss' || wieHof ? kamW : WELTEN.hof.kam().w, ritt: modus === 'ritt', gang: gang, tempo: modus === 'ritt' ? M.tempo : I.tempo, rad: RAD.faehrt(),
           kp: [kamera.position.x, kamera.position.y, kamera.position.z], kb: kbl ? [kbl.x, kbl.y, kbl.z] : null });
         return;
       }
@@ -1515,6 +1542,7 @@ WELTEN.ausritt = (function () {
       M.schritt(dt, lenk, zeit);
       if (modus === 'ritt') ich.huefte.position.y = M.gang === 'trab' ? Math.abs(Math.sin(M.phase)) * 0.06 : 0;
     }
+    zeigeRad(dt);
     bewegeFreundin(dt);
     bewegeFohlen(dt);
     spieleAmSee(dt);
@@ -1532,13 +1560,16 @@ WELTEN.ausritt = (function () {
     sonne.basis.nah = 140 + (70 + HKd * 2 - 140) * kamNah; sonne.basis.fern = 700 + (260 + HKd * 5 - 700) * kamNah;
     // Kamera (auch bei einer Karte, die man zu Fuß geöffnet hat, bleibt sie bei einem selbst)
     if (modus === 'fuss') warFuss = true; else if (modus === 'ritt') warFuss = false;
-    if (modus === 'fuss' || (modus !== 'ritt' && warFuss)) {
-      var c = Math.cos(0.5), kd = I.sitzt ? 5.5 : 7.5, iy = ich.wurzel.position.y, BL = I.sitzt && I.sitzt.blick, blickHoch = 1.1;
+    var zuF = modus === 'fuss' || (modus !== 'ritt' && warFuss);
+    if (zuF || wieHof) {
+      // K = um wen die Kamera kreist: zu Fuß die Spielerin, beim freien Reiten das Pferd (dieselbe Kamera, kein Wechsel beim Auf- und Absteigen)
+      var K = zuF ? { x: I.x, z: I.z, y: ich.wurzel.position.y, kurs: I.kurs, tempo: I.tempo, d: I.sitzt ? 5.5 : I.rad ? 9 : 7.5, hoch: 1.1 } : { x: M.x, z: M.z, y: M.y, kurs: M.kurs, tempo: M.tempo, d: 10.5, hoch: 1.7 };
+      var c = Math.cos(0.5), kd = K.d, iy = K.y, BL = zuF && I.sitzt && I.sitzt.blick, blickHoch = K.hoch;
       if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
         if (BL.dreh) BL.w += dt * 0.09;
         var bw = BL.w + (BL.dreh ? 0 : Math.sin(zeit * 0.22) * 0.55);
         kamera.position.set(BL.x, BL.y, BL.z); kamBlick.set(BL.x + Math.sin(bw) * 60, BL.y - BL.tief, BL.z + Math.cos(bw) * 60); kamera.lookAt(kamBlick);
-      } else if (huetteDrin) {             // in der Hütte schaut die Kamera von der Tür aus steil von oben in den Raum
+      } else if (huetteDrin && zuF) {             // in der Hütte schaut die Kamera von der Tür aus steil von oben in den Raum
         kamW += winkel(HU.w - kamW) * Math.min(1, dt * 3);
         var hl = huLokal(I.x, I.z), hk = huWelt(hl[0] * 0.5, Math.min(2.7, hl[1] + 2.4));
         kamZiel.set(hk[0], iy + 4.6, hk[1]);
@@ -1547,18 +1578,19 @@ WELTEN.ausritt = (function () {
         // Am Hofrand (nh = 1) steht sie haargenau wie auf dem Hof. Je weiter man hinausgeht, desto flacher und näher wird sie
         // und dreht sich langsam hinter die Spielerin, damit man die Landschaft sieht.
         var HK = WELTEN.hof.kam(), nh = kamNah, gedreht = WELTEN.hof.kamGlatt(dt);
-        kamW += gedreht + winkel(I.kurs + Math.PI - kamW) * Math.min(1, dt * (I.tempo > 1 ? 0.9 : 0)) * (1 - nh);
+        // je schneller (Trab, Galopp, Fahrrad), desto zügiger dreht sie sich hinter einen
+        kamW += gedreht + winkel(K.kurs + Math.PI - kamW) * Math.min(1, dt * (K.tempo > 1 ? 0.9 + Math.max(0, K.tempo - 4.6) * 0.16 : 0)) * (1 - nh);
         var schmal = window.innerWidth < window.innerHeight ? 1.35 : 1, ke = 0.5 + (HK.e - 0.5) * nh, kd2 = kd + (HK.d * schmal - kd) * nh, kc = Math.cos(ke);
-        kamZiel.set(I.x + Math.sin(kamW) * kc * kd2, iy + 1 - 0.5 * nh + Math.sin(ke) * kd2, I.z + Math.cos(kamW) * kc * kd2);
-        blickHoch = 1.1 + (0.5 + Math.max(0, 0.6 - ke) * 2.2 - 1.1) * nh;
+        kamZiel.set(K.x + Math.sin(kamW) * kc * kd2, iy + 1 - 0.5 * nh + Math.sin(ke) * kd2, K.z + Math.cos(kamW) * kc * kd2);
+        blickHoch = K.hoch + (0.5 + Math.max(0, 0.6 - ke) * 2.2 - 1.1) * nh;
       }
       if (!BL) {
         kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
         kamera.position.lerp(kamZiel, 1 - Math.exp(-(4 + 2 * kamNah) * dt));
-        kamBlick.lerp(hv.set(I.x, iy + blickHoch, I.z), 1 - Math.exp(-6 * dt));
+        kamBlick.lerp(hv.set(K.x, iy + blickHoch, K.z), 1 - Math.exp(-6 * dt));
         kamera.lookAt(kamBlick);
       }
-      sonne.folge(I.x, iy, I.z);
+      sonne.folge(K.x, iy, K.z);
     } else {
       REITEN.folge(kamera, M, dt, { boden: hoehe, hinten: 9, hoch: 4.4 });
       kamBlick.set(M.x, M.y + 1.5, M.z);
@@ -1578,7 +1610,7 @@ WELTEN.ausritt = (function () {
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
     var anzFuss = modus === 'fuss' || (dorfOffen && modus === 'karte' && dorfVorher === 'fuss');   // am Marktstand bleibt die Anzeige, wie sie war
     var px = anzFuss ? I.x : M.x, pz = anzFuss ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
-    var blick = modus === 'fuss' ? kamW + Math.PI : M.kurs, rel = Math.round(winkel(Math.atan2(-px, -124 - pz) - blick) / (Math.PI / 4));
+    var blick = modus === 'fuss' || wieHof ? kamW + Math.PI : M.kurs, rel = Math.round(winkel(Math.atan2(-px, -124 - pz) - blick) / (Math.PI / 4));
     var pfeil = { '0': '⬆️', '1': '↖️', '2': '⬅️', '3': '↙️', '4': '⬇️', '-4': '⬇️', '-1': '↗️', '-2': '➡️', '-3': '↘️' }[rel];
     KERN.setzeHud((AR && AR.kachel ? AR.kachel : REITEN.kachel('Entdeckt', '⭐ ' + Object.keys(gefunden).length + ' / ' + ORTE.length)) + REITEN.kachel('Tiere', '🔭 ' + Object.keys(gesehen).length + ' / ' + Object.keys(TIERNAMEN).length) +
       REITEN.kachel(anzFuss ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', anzFuss ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
@@ -1710,6 +1742,54 @@ WELTEN.ausritt = (function () {
   }
 
   // ---------- zu Fuß gehen ----------
+  // ---------- Fahrrad (js/fahrrad.js): Auf dem Hof steigt man auf, hier draußen fährt man einfach weiter ----------
+  function radNah() { var o = RAD.ort(); return !RAD.faehrt() && !RAD.aufHof() && Math.hypot(I.x - o.x, I.z - o.z) < RAD.NAH; }
+  function aufsRad(still) {
+    var o = RAD.ort();
+    I.rad = true; RAD.setzeFaehrt(true);
+    if (!still) { I.x = o.x; I.z = o.z; I.kurs = o.kurs; I.tempo = 0; KERN.ton(700, 0.08, 'triangle', 0.12); RAD.klingeln(); }
+    ich.setzeHelm(true); ich.wurzel.rotation.order = 'YXZ'; I.pose = null; I.poseZeit = 0;
+  }
+  function abRad(still) {
+    if (!I.rad) return;
+    I.rad = false; RAD.setzeFaehrt(false); RAD.setze(I.x, I.z, I.kurs);
+    ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); ich.setzeHelm(mitPferd || nacht); ich.wurzel.rotation.z = 0;
+    I.x += Math.cos(I.kurs) * 0.75; I.z -= Math.sin(I.kurs) * 0.75; I.tempo = 0; I.radius = 0.35; fussGrenze(I);
+    if (!still) KERN.ton(520, 0.1, 'triangle', 0.14);
+  }
+  function radeln(dt, ex, ez, st) {
+    var alt = { x: I.x, z: I.z };
+    var bruecke = aufBruecke(I.x, I.z), tief = bruecke || aufSteg(I.x, I.z) !== null ? 0 : WASSER - boden(I.x, I.z);
+    // auf Wegen und Straßen rollt es am besten, über die Wiese etwas langsamer
+    var aufWeg = wegAbstand(I.x, I.z, 5) < 3 || LAND.strassenAbstand(I.x, I.z, 9) < 6;
+    var lenk = RAD.fahre(I, dt, ex, ez, st, tief > 0.05 ? RAD.TEMPO.wasser : aufWeg ? RAD.TEMPO.weg : RAD.TEMPO.wiese);
+    // nicht ins tiefe Wasser und nicht in die Hütte
+    var zuTief = !(aufSteg(I.x, I.z) !== null || aufBruecke(I.x, I.z) || boden(I.x, I.z) > WASSER - 0.45);
+    if (zuTief || inHuette(I.x, I.z)) {
+      I.x = alt.x; I.z = alt.z; I.tempo = 0;
+      radMeldung -= dt; if (radMeldung <= 0) { radMeldung = 5; KERN.meldung(zuTief ? '🚲 Hier ist das Wasser zu tief für das Fahrrad.' : '🚲 In die Hütte geht es nur zu Fuß. Steig vorher ab.', 'knapp'); }
+    }
+    I.radius = 0.5; fussGrenze(I);
+    if (I.tempo > 1 && Math.hypot(I.x - alt.x, I.z - alt.z) < I.tempo * dt * 0.45) I.tempo = Math.max(0.6, I.tempo - dt * 16);
+    if (tief > 0.05 && I.tempo > 1) { nass += dt; if (nass > 0.3) { nass = 0; KERN.huf(0.07, 2800 + Math.random() * 900); } }
+    var iy = fussHoehe(I.x, I.z), vx = Math.sin(I.kurs), vz = Math.cos(I.kurs);
+    RAD.setze(I.x, I.z, I.kurs);
+    RAD.stelle(radBild, I.x, iy, I.z, I.kurs, { dt: dt, tempo: I.tempo, lenk: lenk });
+    radBild.g.rotation.x = -Math.atan((fussHoehe(I.x + vx, I.z + vz) - fussHoehe(I.x - vx, I.z - vz)) / 2);        // bergauf und bergab neigt es sich mit
+    ich.gehe(0, 0); ich.setzePose(RAD.pose(radBild), true); ich.bewege(dt);
+    ich.wurzel.position.set(I.x - vx * 0.2, iy, I.z - vz * 0.2); ich.wurzel.rotation.y = I.kurs; ich.wurzel.rotation.z = radBild.neig;
+    if (!nacht) entdecke(I.x, I.z);
+    aktuell = I.tempo < 1.2 ? DORF.aktion(I.x, I.z, true) : null;
+    zweitListe = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
+    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(null);
+  }
+  // das abgestellte Fahrrad: Hier im Bild steht es, solange es draußen im Land steht (auf dem Hof zeigt es js/hof.js)
+  function zeigeRad(dt) {
+    if (!radBild) return;
+    var o = RAD.ort(), hier = !RAD.faehrt() && !RAD.aufHof();
+    radBild.g.visible = !!I.rad || hier;
+    if (hier) { RAD.stelle(radBild, o.x, fussHoehe(o.x, o.z), o.z, o.kurs, { dt: dt, geparkt: true }); radBild.g.rotation.x = 0; }
+  }
   function zuFuss(dt) {
     dauer += dt;
     var t = KERN.taste, w = KERN.wisch, i;
@@ -1718,6 +1798,7 @@ WELTEN.ausritt = (function () {
     if (I.poseZeit > 0) { I.poseZeit -= dt; if (I.poseZeit <= 0) { if (I.sitzt) { ich.setzePose(I.sitzt.pose); freundin.setzePose(I.sitzt.pose); } else { ich.setzePose('steh'); ich.setzeHoehe(0.8); } I.pose = null; } }
     if (I.sitzt || I.pose === 'pfluecken' || I.pose === 'werfen' || I.pose === 'essen' || I.pose === 'auf') st = 0;
     if (st > 0.05 && angel) { schwimmer.visible = false; angel = null; I.pose = null; I.poseZeit = 0; ich.setzePose('steh'); }
+    if (I.rad) { radeln(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); return; }
     I.tempo += (st * (fuehrt ? 3.4 : 4.6) - I.tempo) * Math.min(1, dt * 10);
     var steg = aufSteg(I.x, I.z), bruecke = aufBruecke(I.x, I.z), wasserTief = WASSER - boden(I.x, I.z), imWasser = wasserTief > 0.05 && steg === null && !bruecke;
     if (st > 0.05) {
@@ -1769,7 +1850,7 @@ WELTEN.ausritt = (function () {
     else if (I.sitzt) aktuell = I.sitzt.decke && I.poseZeit <= 0 && !getan.satt ? { text: '🍰 Picknick essen', tun: function () { picknick(); getan.essen = (getan.essen || 0) + 1; if (getan.essen >= 3) getan.satt = true; } } : I.poseZeit <= 0 ? { text: '🧍 Aufstehen', tun: aufstehen } : null;
     else if (I.poseZeit > 0 && I.pose !== 'angeln') aktuell = null;
     else if (angel) aktuell = { text: angel.phase === 'biss' ? '🎣 Ziehen!' : '🎣 Angel einholen', tun: angle };
-    else if (!nacht && I.z < -116 && Math.abs(I.x) < 9 && dauer > 8) aktuell = { text: '🏡 Nach Hause gehen', tun: nachHause };
+    else if (!nacht && !wieHof && I.z < -116 && Math.abs(I.x) < 9 && dauer > 8) aktuell = { text: '🏡 Nach Hause gehen', tun: nachHause };
     else if (amPferd && !imWasser) aktuell = { text: '🐴 Auf ' + mein.name + ' steigen', tun: steigeAuf };
     else if (amAnderen && mitPferd) aktuell = { text: '🔄 Auf ' + ihr.name + ' umsteigen', tun: function () { tausche(); steigeAuf(); } };
     else {
@@ -1785,6 +1866,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
       if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
     }
+    if (!I.sitzt && !angel && !huetteDrin && !fuehrt && !nacht && I.poseZeit <= 0 && radNah()) zweitListe.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
     if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
       zweitListe.push(fuehrt ? { text: '🌿 Grasen lassen', tun: function () { fuehre(false); } } : { text: '🐴 Pferd führen', tun: function () { if (Math.hypot(I.x - M.x, I.z - M.z) > 14) { KERN.meldung('Geh erst zu ' + mein.name + ' zurück.', 'knapp'); return; } fuehre(true); } });
@@ -1824,6 +1906,7 @@ WELTEN.ausritt = (function () {
     REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch, dauer: dauer } : { durch: durch, dauer: dauer });
   }
   function raeumeAuf() {
+    if (I.rad) { I.rad = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); ich.wurzel.rotation.z = 0; }        // ob man weiterradelt, weiß der Hof aus „durch.rad“
     if (modus === 'fuss' || ich.wurzel.parent !== szene) { if (ich.wurzel.parent) ich.wurzel.parent.remove(ich.wurzel); szene.add(ich.wurzel); }
     modus = 'aus'; setzeHinweis(null); REITEN.zweit(null); if (radar) radar.el.style.display = 'none';
     if (huetteDrin) huetteRein(false);
@@ -1997,7 +2080,7 @@ WELTEN.ausritt = (function () {
   }
 
   var API = {
-    name: '🌳 Ausritt',
+    name: '🌳 Ausritt', nahtlos: true,
     text: 'Ein Ausritt ins Grüne: Mit deiner Freundin Lotte reitest du frei durch Wiesen, Wälder und Felder, an den See und hinauf zum Gipfelkreuz. Zwölf Orte warten auf dich, dazu Tiere, Slalom, Ringstechen und Wettrennen. Du kannst überall absteigen, dein Pferd führen und das Pferd wechseln.',
     knopf: '🌳 Zum Ausritt',
     klasse: 'welt-ausritt', mitSturm: true,
@@ -2007,7 +2090,11 @@ WELTEN.ausritt = (function () {
       API.szene = szene; API.kamera = kamera;
       VERBUND.pruefe(API);                                // der Hof hängt als Gast mit im Bild (js/verbund.js)
       nacht = !!opt.nacht; API.mitNacht = nacht;          // nur bei der Nachtwanderung wird es hier draußen dunkel
-      mitPferd = !opt.ohnePferd && !nacht; mitFreundin = mitPferd || nacht;
+      // „frei“ (seit 05.12.2026): Wer einfach über den Hofrand hinausgeht oder -reitet, soll keinen Wechsel merken. Dann bleibt
+      // alles wie auf dem Hof: dieselbe Kamera, dieselbe Steuerung (Finger = Richtung, Gangart mit den Knöpfen), und Lotte
+      // kommt nicht von allein mit. Den „Ausritt mit Lotte“ wählt man am Tor zum Gelände – der ist, wie er immer war.
+      wieHof = !!opt.vomHof && !nacht;
+      mitPferd = !opt.ohnePferd && !nacht; mitFreundin = (mitPferd && !wieHof) || nacht;
       // alle Hofpferde stehen zur Wahl; geritten wird das mitgebrachte (oder das zuletzt gewählte)
       alle = PFERDE.stall().map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
       var wunsch = opt.pferd ? opt.pferd.id : STAND.daten.gewaehlt;
@@ -2043,6 +2130,7 @@ WELTEN.ausritt = (function () {
       if (hofZaun) hofZaun.visible = !hofOffen();
       M.setze(sx, sz, sk); M.eigen = 0; F.setze(sx - 2.6 * Math.cos(sk), sz - 1.2 * Math.cos(sk), sk);
       FO.x = sx + 5; FO.z = sz - 3 * Math.cos(sk); FO.tempo = 0;
+      I.rad = false; RAD.setzeFaehrt(false); ich.wurzel.rotation.z = 0;
       I.x = sx; I.z = sz; I.kurs = sk; I.sitzt = null; I.pose = null; I.poseZeit = 0; I.tempo = 0; kamW = sk + Math.PI;
       if (dw && typeof dw.w === 'number') kamW = dw.w;
       meins.wurzel.visible = mitPferd; freund.wurzel.visible = mitFreundin && mitPferd; freundin.wurzel.visible = mitFreundin;
@@ -2051,10 +2139,20 @@ WELTEN.ausritt = (function () {
       setzAuf(ich, meins); if (mitFreundin) setzAuf(freundin, freund);
       meins.setzeKopfTief(0); freund.setzeKopfTief(0);
       kamera.userData.sprung = true;
-      KERN.betrete(API);
+      KERN.betrete(API); API.ohneKnueppel = false;
       hinweisAlt = 0; setzeHinweis(null);            // auch einen Hinweis vom Hof wegnehmen
       schritt(0.001, zeit);
-      if (opt.vomHof) { modus = 'ritt'; beginne(); kamera.userData.sprung = true; kameraVomHof(dw); return; }
+      if (opt.vomHof) {
+        modus = 'ritt'; beginne(); kamera.userData.sprung = true; kameraVomHof(dw);
+        // Gangart, Tempo und Fahrrad kommen vom Hof mit: Man reitet, läuft oder radelt einfach weiter
+        if (wieHof && dw) {
+          gang = dw.gang || gang;
+          if (opt.reitet && modus === 'ritt') { M.tempo = dw.tempo || 0; M.eigen = M.tempo; }
+          else if (dw.rad && !mitPferd) { aufsRad(true); I.tempo = dw.tempo || 0; }
+          else I.tempo = dw.tempo || 0;
+        }
+        return;
+      }
       modus = 'karte';
       KERN.zeigeKarte('mitte', '<div class="klein">Ausritt zu zweit</div><h2>🌳 Ab ins Grüne!</h2><div class="details" style="text-align:left">' +
         'Du reitest <b>' + KERN.esc(mein.name) + '</b>, Lotte kommt auf <b>' + KERN.esc(ihr.name) + '</b> mit.' + (mitFohlen ? ' Dein Fohlen <b>' + KERN.esc(fo.name || '') + '</b> tobt frei nebenher!' : '') + '<br>' +
@@ -2070,15 +2168,15 @@ WELTEN.ausritt = (function () {
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
     alsGast: alsGast, gastSchritt: gastSchritt,
     // zu Fuß ist es dieselbe Kamera wie auf dem Hof: zwei Finger, rechte Maustaste, Mausrad
-    zeiger: function (typ, e) { if (modus === 'fuss') WELTEN.hof.kamZeiger(typ, e, API); },
-    rad: function (delta) { if (modus === 'fuss') { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },
+    zeiger: function (typ, e) { if (modus === 'fuss' || wieHof || typ === 'ende') WELTEN.hof.kamZeiger(typ, e, API); },
+    rad: function (delta) { if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },
     schritt: schritt, mitNacht: false,
     aktion: function () { if ((modus === 'ritt' || modus === 'fuss') && aktuell) aktuell.tun(); }, tipp: function () {},
     zurueck: function () { if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
     verlaesst: function () { raeumeAuf(); },
     landkarte: zeigeLandkarte, tasteGedrueckt: function (code) {
       if (code === 'KeyK') zeigeLandkarte();
-      else if (modus === 'fuss') { var HK = WELTEN.hof.kam(); if (code === 'KeyQ') HK.zw += Math.PI / 8; else if (code === 'KeyR') HK.zw -= Math.PI / 8; }
+      else if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); if (code === 'KeyQ') HK.zw += Math.PI / 8; else if (code === 'KeyR') HK.zw -= Math.PI / 8; }
     }, sturm: function (sek) { sturmIn = sek; return sturmLauf; },
     fernbild: fernbild,
     // für die Autofahrt (js/fahrt.js): Straße und Boden im Ausrittquadrat, die gemalte Landkarte
