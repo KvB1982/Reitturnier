@@ -71,6 +71,11 @@ var AUTO = (function () {
       '#autoGas{right:18px;background:rgba(46,160,67,.45)}#autoBremse{left:18px;background:rgba(214,48,42,.45)}' +
       '.autoPedal.tritt{filter:brightness(1.6);transform:scale(.96)}' +
       '@media (pointer: coarse){.autoPedal{display:flex}}' +
+      // Wer mit dem Finger lenkt, hat die Bremse neben dem Gas: so bleibt die linke Hand frei zum Lenken
+      '#autoBed.finger #autoBremse{left:auto;right:128px}' +
+      '#autoNavi{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 76px);width:156px;height:156px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);background:#cfe3b4;display:none}' +
+      '#autoNaviText{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 238px);width:156px;text-align:center;font:bold 15px sans-serif;color:#fff;background:rgba(42,111,214,.92);border-radius:12px;padding:5px 4px;box-sizing:border-box;display:none}' +
+      '@media (max-height: 500px){#autoNavi{width:108px;height:108px;top:calc(env(safe-area-inset-top) + 58px)}#autoNaviText{width:108px;top:calc(env(safe-area-inset-top) + 170px);font-size:12px}}' +
       '#autoBed.pedale .autoPedal{display:flex}';
     var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
   }
@@ -96,9 +101,9 @@ var AUTO = (function () {
     hand.kamera = knopf('🎥', 'Kamera wechseln (Taste C)', function () { hand.opt.kamera && hand.opt.kamera(); });
     hand.karte = knopf('🗺️', 'Karte (Taste K)', function () { hand.opt.karte && hand.opt.karte(); });
     hand.neigen = knopf('📱', 'Lenken durch Neigen an / aus', function (b) {
-      if (N.an) { neigenAus(); b.classList.remove('aktiv'); hand.mitte.style.display = 'none'; KERN.meldung('Lenken mit dem Finger oder den Pfeiltasten.', 'gut'); }
+      if (N.an) { neigenAus(); dom.classList.add('finger'); b.classList.remove('aktiv'); hand.mitte.style.display = 'none'; KERN.meldung('Lenken mit dem Finger oder den Pfeiltasten.', 'gut'); }
       else neigenAn(function (ok) {
-        if (ok) { b.classList.add('aktiv'); hand.mitte.style.display = ''; KERN.meldung('📱 Halte das Gerät quer wie ein Lenkrad und dreh es zum Lenken.', 'gut'); }
+        if (ok) { dom.classList.remove('finger'); b.classList.add('aktiv'); hand.mitte.style.display = ''; KERN.meldung('📱 Halte das Gerät quer wie ein Lenkrad und dreh es zum Lenken.', 'gut'); }
         else KERN.meldung('Lenken durch Neigen geht auf diesem Gerät nicht.', 'knapp');
       });
     });
@@ -107,6 +112,8 @@ var AUTO = (function () {
     k.appendChild(hand.kamera); k.appendChild(hand.karte);
     if (neigenMoeglich()) { k.appendChild(hand.neigen); k.appendChild(hand.mitte); }
     dom.appendChild(k);
+    hand.navi = document.createElement('canvas'); hand.navi.id = 'autoNavi'; hand.navi.width = hand.navi.height = 312; dom.appendChild(hand.navi);
+    hand.naviText = document.createElement('div'); hand.naviText.id = 'autoNaviText'; dom.appendChild(hand.naviText);
     dom.appendChild(pedal('autoBremse', '🛑<br>Bremse', 'bremse'));
     dom.appendChild(pedal('autoGas', '⛽<br>Gas', 'gas'));
     document.body.appendChild(dom);
@@ -116,19 +123,24 @@ var AUTO = (function () {
     baueDom();
     hand.opt = opt || hand.opt || {};
     dom.classList.toggle('an', !!an);
+    dom.classList.toggle('finger', !N.an);
     if (!an) { P.gas = P.bremse = false; return; }
     // war Neigen beim letzten Mal an? Dann gleich wieder (ohne Nachfrage geht es nur, wenn keine Erlaubnis nötig ist)
     if (gemerkt() && !N.an && neigenMoeglich() && typeof (window.DeviceOrientationEvent || {}).requestPermission !== 'function') {
-      neigenAn(function (ok) { if (ok) { hand.neigen.classList.add('aktiv'); hand.mitte.style.display = ''; } });
+      neigenAn(function (ok) { if (ok) { dom.classList.remove('finger'); hand.neigen.classList.add('aktiv'); hand.mitte.style.display = ''; } });
     }
     if (N.an) N.mitteSetzen = true;
   }
+  function grob() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
   // Lenken: plus = links (wie REITEN.lenkung)
   function lenk() { var n = neigLenk(); return n === null ? REITEN.lenkung() : Math.max(-1, Math.min(1, n + KERN.taste.links * 1 - KERN.taste.rechts * 1)); }
+  // Kommt die Lenkung gerade nur von den Pfeiltasten? (Tasten kennen nur „voll“ oder „gar nicht“: Das Auto lenkt dann weicher ein.)
+  function nurTasten() { return neigLenk() === null && Math.abs(KERN.wisch.lenk) < 0.001; }
   // Gas: plus = Gas, minus = Bremse
   function gas() {
     if (P.gas || P.bremse) return (P.gas ? 1 : 0) - (P.bremse ? 1 : 0);
-    if (N.an) { var t = KERN.taste; return (t.schneller ? 1 : 0) - (t.langsamer ? 1 : 0); }     // beim Neigen lenkt der Finger nicht
+    // Auf Geräten mit Finger-Bedienung gibt es Gas nur über die Pedale: Der Finger, der lenkt, soll nicht aus Versehen Gas geben.
+    if (N.an || grob()) { var t = KERN.taste; return (t.schneller ? 1 : 0) - (t.langsamer ? 1 : 0); }
     return REITEN.gas();
   }
 
@@ -205,7 +217,7 @@ var AUTO = (function () {
       var dk = winkel(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z));
       if (Math.abs(dk) < 0.35) continue;                                    // fast geradeaus: nichts sagen
       var neu = pts[Math.min(pts.length - 1, i + 1)].name;
-      txt = { meter: abstand, links: dk > 0, strasse: neu };
+      txt = { meter: abstand, links: dk > 0, strasse: neu, ort: [b.x, b.z], kurs: Math.atan2(c.x - b.x, c.z - b.z) };     // ort und kurs: für den großen Pfeil im Bild
       break;
     }
     return { weg: bd, rest: rest, abbiegen: txt, idx: bi };
@@ -248,5 +260,43 @@ var AUTO = (function () {
     schrift('N ▲', 690, 22, 18);
   }
 
-  return { bedienung: bedienung, lenk: lenk, gas: gas, netz: netz, ansage: ansage, karte: karte, neigung: N, pedale: P };
+  // ---------- Navi: kleine runde Karte oben links, dreht sich mit dem Wagen (vorn ist oben) ----------
+  // info = die gemalte Landkarte, ich = { x, z, kurs }, route, abbiegen = { meter, links, strasse } oder null, ziel = [x, z]. navi(null) blendet aus.
+  function navi(info, ich, route, abbiegen, ziel) {
+    if (!hand.navi) return;
+    if (!info) { hand.navi.style.display = 'none'; hand.naviText.style.display = 'none'; return; }
+    hand.navi.style.display = 'block';
+    var c = hand.navi, g = c.getContext('2d'), G = c.width, M = G / 2, WEIT = 150, ma = G / (WEIT * 2);     // 150 m in jede Richtung
+    g.save();
+    g.clearRect(0, 0, G, G);
+    g.beginPath(); g.arc(M, M, M, 0, 6.2832); g.clip();
+    g.fillStyle = '#cfe3b4'; g.fillRect(0, 0, G, G);
+    g.translate(M, M * 1.3); g.rotate(ich.kurs + Math.PI); g.scale(ma, ma); g.translate(-ich.x, -ich.z);
+    // Ausschnitt der Landkarte rund um den Wagen
+    var r = WEIT * 1.9, x0 = Math.max(info.x0, ich.x - r), z0 = Math.max(info.z0, ich.z - r), x1 = Math.min(info.x0 + info.spann, ich.x + r), z1 = Math.min(info.z0 + info.spann, ich.z + r), bm = info.bild.width / info.spann;
+    if (x1 > x0 && z1 > z0) g.drawImage(info.bild, (x0 - info.x0) * bm, (z0 - info.z0) * bm, (x1 - x0) * bm, (z1 - z0) * bm, x0, z0, x1 - x0, z1 - z0);
+    if (route && route.pts.length) {
+      g.lineJoin = g.lineCap = 'round';
+      [['#ffffff', 15], ['#2a6fd6', 9]].forEach(function (f) {
+        g.strokeStyle = f[0]; g.lineWidth = f[1]; g.beginPath();
+        var los = false;
+        route.pts.forEach(function (q) { if (Math.abs(q.x - ich.x) > r || Math.abs(q.z - ich.z) > r) { los = false; return; } if (los) g.lineTo(q.x, q.z); else { g.moveTo(q.x, q.z); los = true; } });
+        g.stroke();
+      });
+    }
+    if (ziel) { g.fillStyle = '#e8413c'; g.beginPath(); g.arc(ziel[0], ziel[1], 9, 0, 6.2832); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+    g.restore();
+    // der Wagen: ein Pfeil, der immer nach oben zeigt
+    g.save(); g.translate(M, M * 1.3);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0, 0, 21, 0, 6.2832); g.fill();
+    g.fillStyle = '#2a6fd6'; g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 12); g.lineTo(0, 6); g.lineTo(-12, 12); g.closePath(); g.fill();
+    g.restore();
+    if (abbiegen) {
+      var m = Math.round(abbiegen.meter / 10) * 10;
+      hand.naviText.textContent = (abbiegen.links ? '⬅️ ' : '➡️ ') + (m < 25 ? 'jetzt' : m + ' m');
+      hand.naviText.style.display = 'block';
+    } else hand.naviText.style.display = 'none';
+  }
+
+  return { navi: navi, nurTasten: nurTasten, bedienung: bedienung, lenk: lenk, gas: gas, netz: netz, ansage: ansage, karte: karte, neigung: N, pedale: P };
 })();

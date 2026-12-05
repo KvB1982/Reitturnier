@@ -17,12 +17,31 @@ var FAHRT = (function () {
   // ---------- Zahlen zum Einstellen ----------
   var GESTUET = 'Gestüt Sonnenwiese';
   var LEITERIN = 'Frau Hollmann';
-  var TEMPO = { strasse: 16.7, dorf: 11.1, weg: 8.3 };   // m/s: 60 km/h auf Straßen, 40 im Dorf, 30 auf Feldwegen
+  var TEMPO = { strasse: 20, dorf: 12.5, weg: 10 };       // m/s: 72 km/h auf Straßen, 45 im Dorf, 36 auf Feldwegen
   var TEMPO_STRASSE = TEMPO.strasse;
-  var TEMPO_WIESE = 6;               // neben der Straße holpert es (22 km/h)
+  var TEMPO_WIESE = 7;               // neben der Straße holpert es (25 km/h)
   var NEBEN = 1.2;                   // so weit neben dem Rand der Straße gilt man als „auf der Wiese“
-  var RUHE_KURVE = 2.4;              // ab so viel Kurvenkraft (m/s²) wird das Pferd unruhig
-  var RUHE_BREMSE = 4.5;             // ab so starkem Bremsen (m/s²) auch
+  var RUHE_KURVE = 5.6;              // ab so viel Kurvenkraft (m/s², über eine halbe Sekunde gemittelt) wird das Pferd unruhig
+  // Fahrgefühl (seit 05.12.2026, Kristian: „so dass ein perfektes Spielgefühl entsteht“). Lehren aus dem Rennspiel:
+  // Die Lenkung ist direkt und wird nie gefiltert, das Auto zieht kräftig an und bremst kräftig, ein sanfter Helfer hält die Spur.
+  var FAHR = {
+    antritt: 4.8,                    // m/s²: so kräftig zieht der Wagen an (bis kurz vor dem Höchsttempo)
+    bremse: 8.5,                     // m/s²: so kräftig bremst er
+    rollen: 0.8,                     // m/s²: ohne Gas wird er so langsam langsamer
+    rueck: 4,                        // m/s: so schnell geht es höchstens rückwärts
+    folgt: 12,                       // so schnell folgen die Räder dem Lenkrad (je Sekunde; 12 = fast sofort)
+    tasten: 3.6, tastenZurueck: 8,   // nur Pfeiltasten: so schnell dreht das Lenkrad ein und zurück (Anteil je Sekunde)
+    tastenSchnell: 0.45,             // nur Pfeiltasten: so viel vom vollen Einschlag bleibt bei Höchsttempo
+    kreis: 6.2,                      // m: der engste Kreis, den das Gespann fahren kann
+    halt: 7.5,                       // m/s²: so viel Kurvenkraft schaffen die Reifen. Volles Lenkrad heißt bei jedem Tempo „so eng, wie es geht“
+    spur: 1.1,                       // Spur-Helfer: dreht den Wagen sanft in Richtung der Straße, wenn man kaum lenkt (0 = aus)
+    rand: 0.5,                       // Rand-Helfer: schiebt die Nase zurück zur Straße, wenn man an den Rand kommt (0 = aus)
+    wiegen: 0.0055,                  // so stark legt sich der Wagen in der Kurve zur Seite
+    nicken: 0.004,                   // und so stark nickt er beim Gasgeben und Bremsen
+    kamHinten: 13, kamHoch: 5.4,     // Kamera hinter dem Gespann
+    kamTraeg: 4.5,                   // so schnell schwenkt sie in Kurven nach (je Sekunde)
+    weit: 9                          // um so viele Grad öffnet sich der Blick bei Höchsttempo
+  };
   var RUHE_ERHOLT = 0.006;           // so viel Ruhe kommt je Sekunde ruhiger Fahrt zurück
   var MUT_SCHWELLE = 0.45;           // unter so viel Angst geht das Pferd einen Schritt
   var SCHRITTE = [6.4, 5.0, 3.6, 2.2, 0.8, -2.1];    // Abstand des Pferdes hinter dem Anhänger (negativ = drinnen)
@@ -58,7 +77,8 @@ var FAHRT = (function () {
   var landG = null, strassen = [], navi = null, route = null, routeZeit = 0, ans = null;
   var kamArt = 'hinten', cockpit, huelle, lenkrad, tacho;
   var wagen, anhaenger, rampe, pferd, ich, leiterin, hengste = [], schildHollmann;
-  var C = { x: 0, z: 0, y: 0, kurs: 0, v: 0, lenk: 0, neben: 0, art: 'strasse', name: '' };
+  var C = { x: 0, z: 0, y: 0, kurs: 0, v: 0, lenk: 0, neben: 0, art: 'strasse', name: '', steig: 0, wiege: 0, nick: 0, a: 0 };   // lenk: -1 … 1, plus = links
+  var kamKurs = 0, spurPfeile = null, abbiegePfeil = null, naviZeit = 0, FOV = 55;
   var T = { kurs: 0, wackel: 0 };
   var ruhe = 1, ruheTief = 1, stampf = 0, stampfZeit = 0, aq = 0, vAlt = 0;
   var V = null;                                     // Verladen: { schritt, angst, laeuft, von, nach, t, gelobt, seit, streichelZeit }
@@ -97,7 +117,12 @@ var FAHRT = (function () {
     var l = land(x, z), best = { d: 99, art: 'wiese', name: '' };
     for (var i = 0; i < strassen.length; i++) {
       var S = strassen[i], d = S.abstand(l[0], l[1], 30) - S.breit / 2;
-      if (d < best.d) best = { d: d, art: S.art, name: S.name };
+      if (d < best.d) {
+        // dazu: in welche Richtung läuft die Straße hier, und auf welcher Seite der Mitte bin ich? (für die Helfer)
+        var a = S.p[S.nr], b = S.p[Math.min(S.p.length - 1, S.nr + 1)], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1;
+        var mx = a[0] + tx * S.t, mz = a[1] + tz * S.t;
+        best = { d: d, art: S.art, name: S.name, tx: tx / tl, tz: tz / tl, mx: mx, mz: mz, breit: S.breit };
+      }
     }
     return best;
   }
@@ -130,6 +155,7 @@ var FAHRT = (function () {
     baueHofEnde();
     baueGestuet();
     baueGespann();
+    baueWeg();
     // die Spielerin zu Fuß
     ich = baueFigur(KERN.spieler().outfit, { helm: false });
     szene.add(ich.wurzel);
@@ -237,10 +263,10 @@ var FAHRT = (function () {
     BAU.kasten(1.9, 0.12, 1.9, lack, cockpit, 0, 1.08, 1.6);                     // Motorhaube
     BAU.kasten(1.8, 0.32, 0.55, dunkel, cockpit, 0, 1.12, 0.78);                 // Armaturenbrett
     BAU.kasten(1.8, 0.06, 0.6, 0x3a3a3a, cockpit, 0, 1.3, 0.8);
-    [[-0.86, 1], [0.86, 1]].forEach(function (s) { var p = BAU.kasten(0.09, 0.95, 0.09, lack, cockpit, s[0], 1.75, 0.92); p.rotation.x = -0.45; });   // Fenstersäulen
+    [[-0.86, 1], [0.86, 1]].forEach(function (s) { var p = BAU.kasten(0.045, 0.95, 0.045, lack, cockpit, s[0] * 1.1, 1.75, 1.0); p.rotation.x = -0.45; });   // Fenstersäulen
     BAU.kasten(1.8, 0.12, 0.5, lack, cockpit, 0, 2.2, 0.45);                     // Dachkante
     BAU.kasten(0.12, 0.5, 2.0, lack, cockpit, 0.95, 1.05, -0.2); BAU.kasten(0.12, 0.5, 2.0, lack, cockpit, -0.95, 1.05, -0.2);   // Türen
-    BAU.kasten(0.3, 0.05, 0.12, 0x111111, cockpit, -0.05, 2.08, 0.6);            // Innenspiegel
+    BAU.kasten(0.2, 0.07, 0.02, 0x8fa9bd, cockpit, 0, 2.06, 0.8);              // Innenspiegel
     lenkrad = new THREE.Group(); lenkrad.position.set(0.4, 1.36, 0.58); lenkrad.rotation.x = -0.35; cockpit.add(lenkrad);
     var ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 8, 24), BAU.mat(0x1c1c1c)); lenkrad.add(ring);
     BAU.kasten(0.36, 0.035, 0.03, 0x1c1c1c, lenkrad, 0, 0, 0); BAU.kasten(0.035, 0.18, 0.03, 0x1c1c1c, lenkrad, 0, -0.09, 0);
@@ -249,7 +275,7 @@ var FAHRT = (function () {
     var c = document.createElement('canvas'); c.width = 128; c.height = 64;
     tacho = { c: c, g: c.getContext('2d'), tex: new THREE.CanvasTexture(c), alt: -1 };
     var t = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), new THREE.MeshBasicMaterial({ map: tacho.tex }));
-    t.position.set(0.4, 1.29, 0.74); t.rotation.set(-0.35, Math.PI, 0); cockpit.add(t);
+    t.position.set(0.4, 1.47, 0.9); t.rotation.set(-0.2, Math.PI, 0); cockpit.add(t);
   }
   function maleTacho(kmh) {
     if (!tacho || kmh === tacho.alt) return;
@@ -269,7 +295,7 @@ var FAHRT = (function () {
   function vorne(k) { return { x: Math.sin(k), z: Math.cos(k) }; }
   // Wagen und Anhänger hinstellen (der Anhänger hängt gerade dahinter)
   function stelleGespann(x, z, kurs) {
-    C.x = x; C.z = z; C.kurs = kurs; C.v = 0; C.lenk = 0; T.kurs = kurs; T.wackel = 0;
+    C.x = x; C.z = z; C.kurs = kurs; C.v = 0; C.lenk = 0; C.wiege = 0; C.nick = 0; C.a = 0; kamKurs = kurs; T.kurs = kurs; T.wackel = 0;
     zeigeGespann();
   }
   function kupplung() { var f = vorne(C.kurs); return { x: C.x - f.x * 2.25, z: C.z - f.z * 2.25 }; }
@@ -278,12 +304,13 @@ var FAHRT = (function () {
   function zeigeGespann() {
     var f = vorne(C.kurs), hv0 = hoeheBei(C.x + f.x * 1.4, C.z + f.z * 1.4), hh0 = hoeheBei(C.x - f.x * 1.4, C.z - f.z * 1.4);
     C.y = (hv0 + hh0) / 2;
-    wagen.position.set(C.x, C.y, C.z); wagen.rotation.y = C.kurs; wagen.rotation.x = -Math.atan2(hv0 - hh0, 2.8);
+    C.steig = Math.atan2(hv0 - hh0, 2.8);
+    wagen.position.set(C.x, C.y, C.z); wagen.rotation.y = C.kurs; wagen.rotation.x = -C.steig - C.nick; wagen.rotation.z = C.wiege;
     var m = anhaengerMitte(), ft = vorne(T.kurs), av = hoeheBei(m.x + ft.x * 1.6, m.z + ft.z * 1.6), ah = hoeheBei(m.x - ft.x * 1.6, m.z - ft.z * 1.6);
     anhaenger.rotation.order = 'YXZ';
     anhaenger.position.set(m.x, (av + ah) / 2, m.z); anhaenger.rotation.y = T.kurs; anhaenger.rotation.x = -Math.atan2(av - ah, 3.2);
-    anhaenger.rotation.z = Math.sin(zeit * 23) * T.wackel * 0.025;
-    if (lenkrad) lenkrad.rotation.z = -C.lenk * 3.2;
+    anhaenger.rotation.z = Math.sin(zeit * 23) * T.wackel * 0.025 + C.wiege * 0.6;
+    if (lenkrad) lenkrad.rotation.z = -C.lenk * 1.5;
   }
   // Kamera: hinter dem Gespann oder im Auto (wie im Rennspiel); Taste C oder 🎥
   function kameraWechseln() {
@@ -294,25 +321,86 @@ var FAHRT = (function () {
   }
   function zeigeCockpit(an) { cockpit.visible = an; huelle.visible = !an; }
   var kv = new THREE.Vector3(), kb = new THREE.Vector3();
+  function setzeBlickwinkel(grad) { if (Math.abs(kamera.fov - grad) > 0.05) { kamera.fov = grad; kamera.updateProjectionMatrix(); } }
   function fahrtKamera(dt) {
-    if (API.test.kamFest) { kamStellen(dt); zeigeCockpit(false); return; }
+    if (API.test.kamFest) { kamStellen(dt); zeigeCockpit(false); setzeBlickwinkel(FOV); return; }
+    var vk = Math.min(1, Math.abs(C.v) / TEMPO_STRASSE);
+    // bei Tempo öffnet sich der Blick: so fühlt es sich schneller an
+    setzeBlickwinkel(FOV + FAHR.weit * vk * vk);
     if (kamArt === 'cockpit' && modus === 'fahrt') {
       zeigeCockpit(true);
       wagen.updateMatrixWorld(true);
-      kv.set(0.4, 1.78, 0.15); wagen.localToWorld(kv);
-      kb.set(0.4 - C.lenk * 3, 1.55, 25); wagen.localToWorld(kb);
+      kv.set(0.4, 1.74, -0.32); wagen.localToWorld(kv);                     // das Auge sitzt so weit hinten, dass man Lenkrad und Tacho sieht
+      kb.set(0.4 + C.lenk * 2.2, 1.2, 25); wagen.localToWorld(kb);        // der Kopf schaut ein Stück in die Kurve
       kamera.position.copy(kv); kamera.lookAt(kb);
-      kamera.userData.blick.copy(kb); kamZiel.copy(kv); hv.copy(kb);
+      kamera.userData.blick.copy(kb); kamZiel.copy(kv); hv.copy(kb); kamKurs = C.kurs;
       return;
     }
     zeigeCockpit(false);
-    REITEN.folge(kamera, { x: C.x, y: C.y, z: C.z, kurs: C.kurs, luft: 0 }, dt, { hinten: 14.5, hoch: 6.6, vor: 10, boden: hoeheBei });
-    kamZiel.copy(kamera.position); hv.copy(kamera.userData.blick);
+    // Die Kamera hängt fest hinter dem Wagen (kein Nachziehen im Abstand), nur in Kurven schwenkt sie etwas später mit.
+    if (kamera.userData.sprung) { kamKurs = C.kurs; kamera.userData.sprung = false; }
+    kamKurs += winkel(C.kurs - kamKurs) * (1 - Math.exp(-FAHR.kamTraeg * dt));
+    var hx = Math.sin(kamKurs), hz = Math.cos(kamKurs), f = vorne(C.kurs), weg = FAHR.kamHinten + vk * 1.5;
+    kv.set(C.x - hx * weg, C.y + FAHR.kamHoch, C.z - hz * weg);
+    kv.y = Math.max(kv.y, hoeheBei(kv.x, kv.z) + 2);
+    kb.set(C.x + f.x * (6 + vk * 8) + f.z * C.lenk * 1.2, C.y + 1.5, C.z + f.z * (6 + vk * 8) - f.x * C.lenk * 1.2);
+    kamera.position.copy(kv); kamera.lookAt(kb);
+    kamera.userData.blick.copy(kb); kamZiel.copy(kv); hv.copy(kb);
+  }
+  // ---------- Der Weg im Bild: blaue Pfeile auf der Straße und ein großer Pfeil an der nächsten Abzweigung ----------
+  var SPUR_ZAHL = 14, SPUR_WEIT = 8, spurM = new THREE.Matrix4(), spurQ = new THREE.Quaternion(), spurP = new THREE.Vector3(), spurS = new THREE.Vector3(1.7, 1, 1.7), spurE = new THREE.Euler(0, 0, 0, 'YXZ');
+  function baueWeg() {
+    // ein flacher Pfeil (Spitze nach +z), liegt auf der Straße
+    var form = new THREE.BufferGeometry();
+    form.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 1.3, 1.1, 0, -0.5, 0, 0, 0.1, 0, 0, 1.3, 0, 0, 0.1, -1.1, 0, -0.5], 3));
+    form.computeVertexNormals();
+    spurPfeile = new THREE.InstancedMesh(form, new THREE.MeshBasicMaterial({ color: 0x2a8cff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -20 }), SPUR_ZAHL);
+    spurPfeile.frustumCulled = false; spurPfeile.visible = false; spurPfeile.renderOrder = 3; szene.add(spurPfeile);
+    // der große Pfeil über der Abzweigung: Stiel und Spitze, zeigt in die neue Straße
+    abbiegePfeil = new THREE.Group(); abbiegePfeil.visible = false; szene.add(abbiegePfeil);
+    var blau = new THREE.MeshBasicMaterial({ color: 0x2a8cff });
+    var stiel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 3.4), blau); stiel.position.z = -0.6; abbiegePfeil.add(stiel);
+    var spitze = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.6, 4), blau); spitze.rotation.x = Math.PI / 2; spitze.position.z = 2.3; abbiegePfeil.add(spitze);
+  }
+  // Pedale, Knöpfe, Pfeile und Navi weg, Blickwinkel wieder normal (für Karten, Ankunft, Verlassen)
+  function fahrtAus() { AUTO.bedienung(false); versteckeWeg(); if (kamera) setzeBlickwinkel(FOV); }
+  function versteckeWeg() { if (spurPfeile) spurPfeile.visible = false; if (abbiegePfeil) abbiegePfeil.visible = false; AUTO.navi(null); }
+  function zeigeWeg(dt, lw) {
+    if (!spurPfeile || !route || !ans) return;
+    var pts = route.pts, i = ans.idx, n = 0, s = 0, naechst = 9;
+    // blaue Pfeile alle 9 m, vor dem Wagen beginnend
+    while (i < pts.length - 1 && n < SPUR_ZAHL) {
+      var a = pts[i], b = pts[i + 1], lang = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      while (naechst <= s + lang && n < SPUR_ZAHL) {
+        var t = (naechst - s) / lang, q = hier(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+        if (Math.hypot(q.x - C.x, q.z - C.z) > 6) {
+          spurP.set(q.x, hoeheBei(q.x, q.z) + 0.2, q.z); spurE.set(0, Math.atan2(b.x - a.x, b.z - a.z), 0); spurQ.setFromEuler(spurE);
+          spurM.compose(spurP, spurQ, spurS); spurPfeile.setMatrixAt(n++, spurM);
+        }
+        naechst += SPUR_WEIT;
+      }
+      s += lang; i++;
+    }
+    spurPfeile.count = n; spurPfeile.instanceMatrix.needsUpdate = true; spurPfeile.visible = n > 0 && !C.einfahrt;
+    // großer Pfeil an der nächsten Abzweigung
+    var A = ans.abbiegen;
+    if (A && A.meter < 220 && A.meter > 9 && A.ort) {                              // ganz nah verschwindet er, damit er nicht vor der Nase hängt
+      var o = hier(A.ort[0], A.ort[1]);
+      abbiegePfeil.visible = true;
+      abbiegePfeil.position.set(o.x, hoeheBei(o.x, o.z) + 6.2 + Math.sin(zeit * 3) * 0.25, o.z);
+      abbiegePfeil.rotation.y = A.kurs;
+    } else abbiegePfeil.visible = false;
+    // das kleine Navi oben links (dreht sich mit dem Wagen)
+    naviZeit -= dt;
+    if (naviZeit <= 0) {
+      naviZeit = 0.1;
+      AUTO.navi(WELTEN.ausritt.karte(), { x: lw[0], z: lw[1], kurs: C.kurs }, route, A && A.meter < 260 ? A : null, ZIEL[richtung]);
+    }
   }
   function zeigeKarte() {
     if (modus !== 'fahrt') return;
     modus = 'karte';
-    AUTO.bedienung(false);
+    fahrtAus();
     var l = land(C.x, C.z), Z = LAND.GESTUET;
     AUTO.karte(WELTEN.ausritt.karte(), { x: l[0], z: l[1], kurs: C.kurs }, route,
       [{ x: Z.tor[0], z: Z.tor[1] + 30, icon: '🐴', name: GESTUET }, { x: 0, z: -175, icon: '🏡', name: 'Unser Hof' }], 'nah',
@@ -445,11 +533,11 @@ var FAHRT = (function () {
     if (!steuerGezeigt) {
       steuerGezeigt = true;
       modus = 'karte';
-      AUTO.bedienung(false);
-      KERN.zeigeKarte('mitte', '<h2>🚙 Losfahren</h2><div class="details"><b>↑</b> Gas, <b>↓</b> bremsen, <b>← →</b> lenken, <b>C</b> Kamera, <b>K</b> Karte.<br>' +
-        '<b>iPad / iPhone:</b> rechts unten ist das <b>Gas</b>, links unten die <b>Bremse</b>. Gelenkt wird mit dem Finger auf dem Bild – oder tipp auf <b>📱</b> und dreh das Gerät wie ein Lenkrad (quer halten).<br>' +
-        '<b>🎥</b> wechselt zwischen dem Blick von hinten und dem Blick aus dem Auto. Auf der <b>🗺️ Karte</b> zeigt eine blaue Linie den Weg, oben steht, wo du abbiegen musst.<br><br>' +
-        'Fahr vorsichtig! In engen Kurven langsam und nicht plötzlich bremsen. Dann bleibt ' + esc(name()) + ' im Anhänger ruhig.</div>',
+      fahrtAus();
+      KERN.zeigeKarte('mitte', '<h2>🚙 Losfahren</h2><div class="details"><b>↑</b> Gas, <b>↓</b> bremsen (im Stand: rückwärts), <b>← →</b> lenken, <b>C</b> Kamera, <b>K</b> Karte.<br>' +
+        '<b>iPad / iPhone:</b> rechts unten sind <b>Gas</b> und <b>Bremse</b>. Gelenkt wird mit einem Finger der anderen Hand: aufsetzen und nach links oder rechts schieben. Oder tipp auf <b>📱</b> und dreh das Gerät wie ein Lenkrad (quer halten), dann ist die Bremse links.<br>' +
+        '<b>Blaue Pfeile</b> auf der Straße zeigen den Weg, ein großer Pfeil schwebt über der nächsten Abzweigung. Oben links ist das Navi, <b>🗺️</b> zeigt die ganze Karte. <b>🎥</b> wechselt in den Blick aus dem Auto.<br><br>' +
+        'Vor engen Kurven bremsen und nicht über die Wiese holpern. Dann bleibt ' + esc(name()) + ' im Anhänger ruhig.</div>',
         [{ text: 'Los geht\'s', aktion: function () { KERN.schliesseKarte(); modus = 'fahrt'; AUTO.bedienung(true); } }]);
     }
   }
@@ -471,28 +559,55 @@ var FAHRT = (function () {
       if (rest < 1.2 || C.v < 0.05) C.v = Math.max(0, C.v - 3 * dt);
       if (C.v < 0.03 && rest < 6) { C.v = 0; angekommen(); }
     } else {
-      // Lenkung: je schneller, desto weniger Einschlag
-      var maxLenk = 0.52 - 0.36 * Math.min(1, Math.abs(C.v) / TEMPO_STRASSE);
-      C.lenk += (lenk * maxLenk - C.lenk) * Math.min(1, dt * 4);
+      // Lenkung: Die Räder folgen dem Lenkrad fast sofort. Die Eingabe wird nie gedämpft oder gefiltert.
+      if (AUTO.nurTasten()) {
+        // Pfeiltasten: Das Lenkrad dreht in gut einer Viertelsekunde ganz ein (bei Tempo etwas langsamer) und schnell zurück zur Mitte.
+        var zu = Math.abs(lenk) > 0.01 && Math.sign(lenk) === Math.sign(C.lenk || lenk), rate = zu ? FAHR.tasten / (1 + Math.abs(C.v) / 14) : FAHR.tastenZurueck;
+        var zielL = lenk * Math.max(FAHR.tastenSchnell, Math.min(1, 1.15 - Math.abs(C.v) / 26));       // bei Tempo lenken die Tasten nicht ganz so weit ein
+        C.lenk += Math.max(-rate * dt, Math.min(rate * dt, zielL - C.lenk));
+      } else C.lenk += (lenk - C.lenk) * Math.min(1, dt * FAHR.folgt);
       var vmax = aufWiese ? TEMPO_WIESE : TEMPO[S.art] || TEMPO_STRASSE;
       var a;
-      if (gas > 0.05) a = C.v < -0.1 ? 7 : 3.2 * gas * Math.max(0, 1 - C.v / vmax);
-      else if (gas < -0.05) a = C.v > 0.2 ? -7.5 * -gas : -2 * -gas * (C.v > -3 ? 1 : 0);
-      else a = -0.7 * Math.sign(C.v);
-      if (C.v > vmax) a = Math.min(a, -3);
-      // bergauf zieht es, bergab schiebt es
-      a -= 9.8 * Math.sin(-wagen.rotation.x) * 0.5;
-      C.v += a * dt;
+      if (gas > 0.05) a = C.v < -0.1 ? FAHR.bremse : FAHR.antritt * gas * Math.max(0, 1 - Math.pow(Math.max(0, C.v) / vmax, 3));
+      else if (gas < -0.05) a = C.v > 0.3 ? -FAHR.bremse * -gas : (C.v > -FAHR.rueck ? -2.6 * -gas : 0);       // Bremse im Stand = rückwärts
+      else a = -FAHR.rollen * Math.sign(C.v) - C.v * 0.03;
+      if (C.v > vmax + 0.3) a = Math.min(a, aufWiese ? -5 : -2.5);               // im Dorf und auf dem Feldweg rollt der Wagen sanft auf das erlaubte Tempo herunter
+      a -= 9.8 * Math.sin(C.steig) * 0.25;                                       // bergauf zieht es ein wenig, bergab schiebt es
+      C.v += a * dt; C.a = a;
       if (Math.abs(C.v) < 0.05 && Math.abs(gas) < 0.05) C.v = 0;
     }
-    var f = vorne(C.kurs), dreh = C.v / 2.8 * Math.tan(imZiel ? 0 : C.lenk);
-    if (!imZiel) C.kurs += dreh * dt;
+    var f = vorne(C.kurs), va = Math.abs(C.v);
+    // Volles Lenkrad = so eng, wie es bei diesem Tempo geht: langsam der engste Kreis, schnell so viel, wie die Reifen halten
+    var drehMax = va < 0.05 ? 0 : Math.min(va / FAHR.kreis, FAHR.halt / va);
+    var dreh = imZiel ? 0 : C.lenk * drehMax * (C.v < 0 ? -1 : 1);
+    if (!imZiel) {
+      C.kurs += dreh * dt;
+      // Helfer (nur vorwärts, auf der Straße): Wer kaum lenkt, bleibt in der Spur. Wer lenkt, bestimmt allein.
+      if (S.tx !== undefined && C.v > 3 && S.d < 1.5) {
+        var frei = Math.pow(1 - Math.min(1, Math.abs(lenk) * 1.6), 2);              // 1 = Lenkrad gerade, 0 = man lenkt deutlich
+        var tk = Math.atan2(S.tx, S.tz), wk = winkel(tk - C.kurs);
+        if (Math.abs(wk) > Math.PI / 2) wk = winkel(wk + Math.PI);                 // die Straße hat zwei Richtungen: die nehmen, in die man fährt
+        if (Math.abs(wk) < 0.45) C.kurs += wk * Math.min(1, FAHR.spur * frei * dt);
+        // am Rand: die Nase ein Stück zurück zur Mitte der Straße drehen
+        var lq = land(C.x, C.z), sx = lq[0] - S.mx, sz = lq[1] - S.mz, seite = sx * S.tz - sz * S.tx;      // plus = links von der Mitte (in Richtung tx, tz gesehen)
+        var richtung2 = Math.cos(winkel(tk - C.kurs)) >= 0 ? 1 : -1, randNah = Math.max(0, Math.min(1, (S.d + 1.2) / 1.6));
+        if (randNah > 0 && Math.abs(wk) < 0.6) C.kurs -= Math.sign(seite) * richtung2 * FAHR.rand * randNah * (0.35 + 0.65 * frei) * dt;
+      }
+    }
     C.x += f.x * C.v * dt; C.z += f.z * C.v * dt;
-    // Bäume, Häuser und der Rand der Welt
+    // Der Wagen legt sich in die Kurve und nickt beim Gasgeben und Bremsen (nur ein bisschen)
+    C.wiege += (Math.max(-0.05, Math.min(0.05, dreh * C.v * FAHR.wiegen)) - C.wiege) * Math.min(1, dt * 6);
+    C.nick += (Math.max(-0.04, Math.min(0.04, (imZiel ? 0 : C.a) * FAHR.nicken)) - C.nick) * Math.min(1, dt * 5);
+    // Bäume, Häuser und der Rand der Welt: Wer nur streift, rutscht daran entlang. Wer frontal dagegen fährt, bleibt fast stehen.
     var H = hindernisseBei(C.x, C.z);
     for (var b = 0; b < H.length; b++) {
       var B = H[b], dx = C.x - B[0], dz = C.z - B[1], dd = Math.hypot(dx, dz), r = B[2] + 1.3;
-      if (dd < r && dd > 0.01) { C.x = B[0] + dx / dd * r; C.z = B[1] + dz / dd * r; if (Math.abs(C.v) > 2) { ruhe -= 0.12; stampfen(); KERN.klang('abwurf'); } C.v *= 0.3; }
+      if (dd < r && dd > 0.01) {
+        var frontal = Math.max(0, -(f.x * dx + f.z * dz) / dd) * (C.v > 0 ? 1 : 0);        // 1 = genau drauf zu, 0 = seitlich vorbei
+        C.x = B[0] + dx / dd * r; C.z = B[1] + dz / dd * r;
+        if (frontal > 0.55 && Math.abs(C.v) > 2) { ruhe -= 0.12; stampfen(); KERN.klang('abwurf'); C.v *= 0.3; }
+        else { C.kurs += Math.sign(f.z * dx - f.x * dz) * 0.5 * dt; C.v *= 1 - Math.min(0.5, 1.2 * dt); }                // streifen: Nase weg vom Hindernis
+      }
     }
     // im Wasser geht es nicht weiter (Brücken nehmen!)
     var lw = land(C.x, C.z), st = LAND.wasserStand(lw[0], lw[1]);
@@ -503,13 +618,13 @@ var FAHRT = (function () {
     T.kurs += C.v / 3.6 * Math.sin(winkel(C.kurs - T.kurs)) * dt;
     var knick = winkel(C.kurs - T.kurs);
     if (Math.abs(knick) > 1.1) T.kurs = C.kurs - Math.sign(knick) * 1.1;
-    // Ruhe im Anhänger: Kurvenkraft und starkes Bremsen
-    aq += (Math.abs(C.v * dreh) - aq) * Math.min(1, dt * 5);
-    var bremsen = Math.max(0, (vAlt - C.v) / Math.max(dt, 0.001)); vAlt = C.v;
+    // Ruhe im Anhänger: Das Pferd wird nur unruhig, wenn man länger mit viel Tempo durch eine Kurve zieht, über die Wiese holpert
+    // oder irgendwo anstößt. Kurz am Lenkrad zucken und kräftig bremsen macht ihm nichts aus.
+    aq += (Math.abs(C.v * dreh) - aq) * Math.min(1, dt * 2);
+    vAlt = C.v;
     var vorher = ruhe;
-    if (aq > RUHE_KURVE) ruhe -= (aq - RUHE_KURVE) * 0.055 * dt;
-    if (bremsen > RUHE_BREMSE && C.v > 0) ruhe -= (bremsen - RUHE_BREMSE) * 0.02 * dt;
-    if (aufWiese && Math.abs(C.v) > 2.5) ruhe -= 0.025 * dt * Math.abs(C.v) / 6;
+    if (aq > RUHE_KURVE) ruhe -= (aq - RUHE_KURVE) * 0.05 * dt;
+    if (aufWiese && Math.abs(C.v) > 2.5) ruhe -= 0.02 * dt * Math.abs(C.v) / 6;
     if (ruhe === vorher) ruhe += RUHE_ERHOLT * dt;
     ruhe = Math.max(0, Math.min(1, ruhe));
     ruheTief = Math.min(ruheTief, ruhe);
@@ -518,7 +633,9 @@ var FAHRT = (function () {
     T.wackel = Math.max(0, T.wackel - dt * 1.5);
     zeigeGespann();
     // Motor
-    SOUND.schleife('traktor', 0.12 + 0.3 * Math.min(1, Math.abs(C.v) / TEMPO_STRASSE));
+    // Motor: wird mit dem Tempo heller und „schaltet“ in vier Gängen (jeder Gang fängt wieder tiefer an)
+    var gangBreit = TEMPO_STRASSE / 3.4, gang = Math.min(3, Math.floor(va / gangBreit)), imGang = Math.min(1, (va - gang * gangBreit) / gangBreit);
+    SOUND.schleife('traktor', 0.14 + 0.2 * Math.min(1, va / TEMPO_STRASSE) + (gas > 0.05 ? 0.1 : 0), 0.8 + 0.5 * imGang + 0.07 * gang);
     fahrtKamera(dt);
     sonne.folge(C.x, 0, C.z);
     // Navi: kürzester Weg zum Ziel, alle 2 Sekunden neu, wenn man vom Weg abkommt
@@ -528,9 +645,11 @@ var FAHRT = (function () {
       route = navi.weg(lw[0], lw[1], zl[0], zl[1]); routeZeit = 2;
     }
     ans = AUTO.ansage(route, lw[0], lw[1]);
+    zeigeWeg(dt, lw);
     var kmh = Math.round(Math.abs(C.v) * 3.6);
     maleTacho(kmh);
-    KERN.setzeHud(REITEN.kachel('Tempo', kmh + ' km/h') + REITEN.kachel('Ruhe im Anhänger', REITEN.messer(ruhe), ruhe < 0.35 ? 'warn' : '') +
+    var erlaubt = Math.round((aufWiese ? TEMPO_WIESE : TEMPO[S.art] || TEMPO_STRASSE) * 3.6 / 5) * 5;
+    KERN.setzeHud(REITEN.kachel('Tempo', kmh + ' km/h') + REITEN.kachel(aufWiese ? 'Wiese' : S.art === 'dorf' ? 'Im Dorf' : S.art === 'weg' ? 'Feldweg' : 'Straße', 'bis ' + erlaubt) + REITEN.kachel('Ruhe im Anhänger', REITEN.messer(ruhe), ruhe < 0.35 ? 'warn' : '') +
       REITEN.kachel(richtung === 'hin' ? 'Zum Gestüt' : 'Nach Hause', ans ? Math.max(0, Math.round(ans.rest / 10) * 10) + ' m' : '–'));
     var navText = null;
     if (ans && ans.weg > 25) navText = '🗺️ Du bist vom Weg ab. Tipp auf 🗺️ (Taste K): die blaue Linie zeigt, wie es weitergeht.';
@@ -561,7 +680,7 @@ var FAHRT = (function () {
     var lob = st === 3 ? name() + ' ist ganz entspannt angekommen. Toll gefahren!' : st === 2 ? name() + ' ist ein bisschen durchgeschüttelt, aber zufrieden.' :
       st === 1 ? name() + ' ist ganz verschwitzt vor Aufregung. Nächstes Mal langsamer durch die Kurven!' : name() + ' zittert vor Aufregung. Im Anhänger kann sich ein Pferd nirgends festhalten. Fahr ganz langsam und vorsichtig!';
     KERN.setzeHud(''); setzeHinweis(null);
-    AUTO.bedienung(false); zeigeCockpit(false);
+    fahrtAus(); zeigeCockpit(false);
     if (richtung === 'hin') {
       KERN.zeigeKarte('mitte', '<div class="klein">Angekommen</div><h2>🐴 ' + GESTUET + '</h2><div class="details">Ruhe im Anhänger: ' + sterne3(st) + '<br>' + esc(lob) + '</div>' + lohn,
         [{ text: 'Aussteigen', aktion: function () { KERN.schliesseKarte(); ausladen(); } }]);
@@ -792,8 +911,8 @@ var FAHRT = (function () {
       else if (modus === 'gestuet' && aktuell) aktuell.tun();
     },
     tipp: function () { API.aktion(); },
-    zurueck: function () { var o = opt; modus = 'aus'; AUTO.bedienung(false); REITEN.heim(o, null); },
-    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); AUTO.bedienung(false); },
+    zurueck: function () { var o = opt; modus = 'aus'; fahrtAus(); REITEN.heim(o, null); },
+    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); },
     zustand: function () { return { modus: modus, richtung: richtung, ruhe: ruhe, C: C, T: T, V: V, I: I, route: route, ansage: ans, kamArt: kamArt, land: land(C.x, C.z) }; },
     tasteGedrueckt: function (code) { if (modus !== 'fahrt') return; if (code === 'KeyC') kameraWechseln(); else if (code === 'KeyK') zeigeKarte(); }
   };

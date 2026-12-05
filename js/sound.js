@@ -125,9 +125,11 @@ var SOUND = (function () {
   }
 
   // ---------- Dauergeräusche ----------
-  function schleife(name, laut) {
+  // tempo (kann fehlen) = wie schnell die Aufnahme läuft: 1 = normal, 1.3 = heller und schneller (für den Motor)
+  function schleife(name, laut, tempo) {
     var S = schleifen[name];
     if (!S || !ctx) return;
+    S.tempo = tempo || 1;
     var jetzt = ctx.currentTime, w = Math.max(0, Math.min(1, laut));
     S.ziel = jetzt === S.zuletzt ? Math.max(S.ziel, w) : w;       // mehrere Quellen im selben Bild (zwei Traktoren): die lauteste zählt
     S.zuletzt = jetzt;
@@ -150,6 +152,7 @@ var SOUND = (function () {
       }
       if (S.quelle) {
         S.regler.gain.setTargetAtTime(ziel, jetzt, 0.25);
+        try { S.quelle.playbackRate.setTargetAtTime(S.tempo || 1, jetzt, 0.12); } catch (e) { /* egal */ }
         S.laut += (ziel - S.laut) * 0.3;
         if (ziel === 0 && S.laut < 0.003) { try { S.quelle.stop(); } catch (e) { /* egal */ } S.quelle = null; S.regler = null; }
       }
