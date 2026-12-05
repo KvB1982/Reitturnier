@@ -585,6 +585,10 @@ WELTEN.ausritt = (function () {
   function baueLagerfeuer() {
     var F0 = TIEFWALD.FEUER, y = boden(F0.x, F0.z);
     feuer = new THREE.Group(); feuer.position.set(F0.x, y + 0.15, F0.z); feuer.visible = false; szene.add(feuer);
+    TIEFWALD.schilder().forEach(function (S) {                 // die Schrift auf den Holzschildern im Wald (nur von vorn zu sehen, hinten ist das Brett)
+      var t = BAU.tafel(S[4], S[5], { grund: '#f2e6c8', farbe: '#5a3212', schrift: 60 });
+      t.material.side = THREE.FrontSide; t.position.set(S[0], boden(S[7] === undefined ? S[0] : S[7], S[8] === undefined ? S[1] : S[8]) + S[2], S[1]); t.rotation.y = S[3]; t.scale.setScalar(Math.min(1, S[6] / t.userData.breite)); szene.add(t);
+    });
     feuer.flammen = [[0xff7a1a, 0.42, 1.1, 0, 0], [0xffb02e, 0.3, 0.85, 0.12, 0.08], [0xffe27a, 0.18, 0.6, -0.08, -0.05]].map(function (f) {
       var m = new THREE.Mesh(new THREE.ConeGeometry(f[1], f[2], 7), new THREE.MeshBasicMaterial({ color: f[0], transparent: true, opacity: 0.85, depthWrite: false }));
       m.position.set(f[3], f[2] / 2, f[4]); m.userData.h = f[2]; feuer.add(m); return m;
