@@ -529,7 +529,7 @@ var REDEN = (function () {
     opt = opt || {};
     wer = PERSONEN.kennung(wer);
     if (laeuft) ende();
-    var g = opt.gespraech || (typeof EREIGNISSE !== 'undefined' ? EREIGNISSE.redeFuer(wer) : null) || (typeof DIEBSTAHL !== 'undefined' ? DIEBSTAHL.redeFuer(wer) : null) || (typeof NACHT !== 'undefined' ? NACHT.redeFuer(wer) : null), ausGeschichte = !!g && !opt.gespraech;
+    var g = opt.gespraech || (typeof EREIGNISSE !== 'undefined' ? EREIGNISSE.redeFuer(wer) : null) || (typeof DIEBSTAHL !== 'undefined' ? DIEBSTAHL.redeFuer(wer) : null) || (typeof NACHT !== 'undefined' ? NACHT.redeFuer(wer) : null) || (typeof STALLBAU !== 'undefined' ? STALLBAU.redeFuer(wer) : null), ausGeschichte = !!g && !opt.gespraech;
     if (!g) g = waehle(wer);
     if (!g) return false;
     var s = PERSONEN.stand(wer);
@@ -626,7 +626,17 @@ var REDEN = (function () {
       zimmer: 'Willkommen im Gästehaus Sonnenschein! Jeder bekommt ein Stockbett. Euer Gepäck stellt ihr davor, und um acht Uhr gibt es Frühstück.',
       geschichte1: 'Es war einmal ein kleines Pony namens Wolke. Wolke wollte unbedingt wissen, wohin der Wind jeden Abend verschwindet. Also trabte es über die Wiese, am Bach entlang, bis hinauf auf den höchsten Hügel. Dort oben war es ganz still, und Wolke merkte: Der Wind geht abends auch schlafen, genau wie wir. Also legte sich Wolke ins weiche Gras, und der Mond deckte es mit seinem Licht zu. Gute Nacht!',
       geschichte2: 'Auf einem alten Hof wohnte eine Stallkatze, die jede Nacht die Pferde zählte. Eins, zwei, drei, vier, fünf, sechs. Eines Nachts zählte sie sieben! Erschrocken schlich sie durch den Stall. In der letzten Box lag ein winziges Fohlen, gerade geboren, und kuschelte sich an seine Mama. Die Katze schnurrte leise, rollte sich neben die Box und passte bis zum Morgen auf das Kleine auf. Gute Nacht!',
-      geschichte3: 'Ein junges Pferd hatte Angst vor der Dunkelheit. Da flog ein Glühwürmchen herbei und sagte: Ich leuchte dir den Weg. Gemeinsam gingen sie über die Weide. Bald kamen noch mehr Glühwürmchen, zehn, zwanzig, hundert, bis die ganze Wiese funkelte wie ein Sternenhimmel. Das Pferd staunte und vergaß seine Angst. Seitdem freut es sich jeden Abend auf die Nacht. Gute Nacht!'
+      geschichte3: 'Ein junges Pferd hatte Angst vor der Dunkelheit. Da flog ein Glühwürmchen herbei und sagte: Ich leuchte dir den Weg. Gemeinsam gingen sie über die Weide. Bald kamen noch mehr Glühwürmchen, zehn, zwanzig, hundert, bis die ganze Wiese funkelte wie ein Sternenhimmel. Das Pferd staunte und vergaß seine Angst. Seitdem freut es sich jeden Abend auf die Nacht. Gute Nacht!',
+      // Stallflügel und neues Zuhause (js/stallbau.js)
+      stall_frage: 'Das Ausbildungsheft ist voll! Jetzt ist es ein richtiges Reitpferd. Was meinst du: Soll es bei uns auf dem Hof bleiben? Dann bauen wir einen neuen Stallflügel. Oder suchen wir ihm ein neues Zuhause bei einer netten Familie?',
+      stall_bleiben: 'Super! Dann bauen wir hinter dem Stall einen neuen Flügel mit drei Boxen. Die Handwerker kommen schon morgen früh. Hilfst du mit?',
+      stall_zuhause: 'Gut, das machen wir zusammen. Ich kenne drei Familien hier in der Gegend, die sich ein Pferd wünschen. Schau sie dir in Ruhe an und such die beste aus.',
+      stall_ueberlegen: 'Lass dir ruhig Zeit. Wenn du dich entschieden hast, sag mir einfach Bescheid.',
+      bau_hilfe: 'Danke für deine Hilfe! Mit jedem Brett wird der neue Stallflügel ein Stück größer.',
+      richtfest: 'Der Dachstuhl steht! Zum Richtfest hängen wir einen Kranz aufs Dach, und alle stoßen mit Apfelschorle an. Danke an alle fleißigen Helfer!',
+      einzug: 'Willkommen in deiner neuen Box! Frisches Stroh, ein eigenes Namensschild, und die Nachbarn sind auch schon neugierig. Die ersten Tage reiten wir nur Schritt und Trab, damit es sich gut eingewöhnt.',
+      abholung: 'Jetzt heißt es Abschied nehmen. Aber keine Sorge: Dort hat es eine große Weide und Menschen, die es lieb haben. Und wir bekommen bestimmt bald Post!',
+      abschied_lotte: 'Die Familie war heute da, und ich habe beim Verladen geholfen. Es ist ganz ruhig in den Anhänger gegangen. Sie schreiben uns bald eine Postkarte!'
     },
     // Die Ferienkinder, wenn man ihnen ihr Zimmer im Gästehaus zeigt (js/ferienkinder.js)
     frieda: { zimmer: 'Ein Stockbett! Darf ich oben schlafen? Bitte, bitte!', geschichte: 'Noch eine Geschichte? Nein, ich bin schon so müde. Gute Nacht!' },

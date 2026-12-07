@@ -345,7 +345,7 @@ var REITEN = (function () {
     var f = baueFigur(outfit, { helm: true });
     f.setzeHoehe(0, true);
     f.setzePose(pose || 'reiten', true);
-    f.wurzel.position.set(0, 1.66, 0.02);
+    f.wurzel.position.set(0, REIT_SITZ.y, REIT_SITZ.z);
     tier.koerper.add(f.wurzel);
     return f;
   }

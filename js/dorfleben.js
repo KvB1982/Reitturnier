@@ -420,7 +420,7 @@ var DORF = (function () {
       var p = STAND.pferd(C.pferd().id); p.hunger = Math.max(0, p.hunger - (W.was === 'leckerli' ? 0.45 : 0.3)); if (W.was === 'leckerli') p.fit = Math.min(1, (p.fit || 0) + 0.08);
       STAND.speichere(); C.frisst(); KERN.meldung(W.bild + ' ' + C.pferd().name + ' kaut zufrieden.', 'perfekt');
     }
-    if (W.was === 'korb') { PFERDE.stall().forEach(function (def) { var q = STAND.pferd(def.id); q.hunger = Math.max(0, q.hunger - 0.3); }); STAND.speichere(); KERN.meldung('🧺 Der Korb wird zum Hof gebracht. Alle Pferde bekommen etwas!', 'perfekt'); }
+    if (W.was === 'korb') { PFERDE.mitFluegel().forEach(function (def) { var q = STAND.pferd(def.id); q.hunger = Math.max(0, q.hunger - 0.3); }); STAND.speichere(); KERN.meldung('🧺 Der Korb wird zum Hof gebracht. Alle Pferde bekommen etwas!', 'perfekt'); }
     if (W.was === 'kuchen') {
       d().tag.kuchen = heute();
       PERSONEN.STECKBRIEFE.forEach(function (b) { if (!b.gast) PERSONEN.freund(b.id, 2); });

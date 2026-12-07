@@ -22,9 +22,10 @@ var HOFTAG = (function () {
 
   // ---------- Aufgaben für den Tag ----------
   function neueAufgaben() {
-    var pool = TAGESAUFGABEN.filter(function (a) { return !(a[0] === 'fohlen' && d.fohlen && d.fohlen.wuchs >= 1); });
+    var fohlenWeg = d.fohlen && d.fohlen.weg;            // das Hof-Fohlen ist groß und ausgezogen (js/stallbau.js): keine Fohlen-Aufgaben mehr
+    var pool = TAGESAUFGABEN.filter(function (a) { return !((a[0] === 'fohlen' || a[0] === 'fohlenRein') && fohlenWeg) && !(a[0] === 'fohlen' && d.fohlen && d.fohlen.wuchs >= 1); });
     function nimm(id) { for (var i = 0; i < pool.length; i++) if (pool[i][0] === id) return pool.splice(i, 1)[0]; }
-    var wahl = [nimm('fuettern'), nimm(Math.random() < 0.5 ? 'box' : 'mist'), nimm('fohlenRein')];       // das Fohlen muss jeden Abend in seine Box
+    var wahl = [nimm('fuettern'), nimm(Math.random() < 0.5 ? 'box' : 'mist'), nimm('fohlenRein')].filter(Boolean);       // das Fohlen muss jeden Abend in seine Box
     while (wahl.length < 5 && pool.length) wahl.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     d.aufgaben = { tag: d.tag, bonus: false, liste: wahl.map(function (a) {
       var ziel = a[2] + Math.floor(Math.random() * (a[3] - a[2] + 1));
@@ -62,7 +63,7 @@ var HOFTAG = (function () {
     var alle = geschafft() === d.aufgaben.liste.length;
     C.karte('<div class="klein">' + KALENDER.text() + ' · ' + WETTER.uhr() + ' Uhr</div><h2>📋 Aufgaben für heute</h2>' + aufgabenHtml() +
       '<div class="details">' + (alle ? '⭐ Alles geschafft! Morgen früh gibt es neue Aufgaben.' : 'Wenn du alle schaffst, gibt es <b>15 🪙</b> extra und einen <b>Tagesstern ⭐</b>. Morgen früh gibt es neue Aufgaben.') +
-      '<br>Deine Tagessterne: <b>⭐ ' + d.sterne + '</b></div>', [{ text: 'Alles klar', aktion: C.frei }, { text: '📅 Kalender', klasse: 'zweit', aktion: function () { TERMINE.zeige({ karte: function (h, k) { C.karte(h, k, true); }, fertig: C.frei }); } }], true);
+      '<br>Deine Tagessterne: <b>⭐ ' + d.sterne + '</b></div>', [{ text: 'Alles klar', aktion: C.frei }, { text: '📅 Kalender', klasse: 'zweit', aktion: function () { TERMINE.zeige({ karte: function (h, k) { C.karte(h, k, true); }, fertig: C.frei }); } }].concat(STALLBAU.albumKnopf(C)), true);
   }
 
   // ---------- Schlafen und der neue Tag ----------

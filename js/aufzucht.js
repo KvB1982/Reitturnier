@@ -327,7 +327,7 @@ var AUFZUCHT = (function () {
     var html = '<div class="klein">Ausbildungsheft</div><h2>' + u.bild + ' ' + esc(u.name) + '</h2><div class="sterne">' + sterne(n) + '</div><div class="details">' +
       (n === 3 ? esc(z.name) + ' hat super mitgemacht!' : n === 2 ? 'Gut gemacht! Mit etwas mehr Ruhe klappt es noch besser.' : 'Für den Anfang ganz gut. Morgen könnt ihr es nochmal üben.') +
       '<br>+' + muenzen + ' 🪙' + (zeilen.length ? '<br>' + zeilen.join('<br>') : '') + '</div>';
-    if (ganz) html += '<div class="details"><br><b>🎉 ' + esc(z.name) + ' ist jetzt ein Reitpferd!</b><br>Das ganze Ausbildungsheft ist voll. ' + (z.neu ? 'Wenn der Stall ausgebaut ist, bekommt es eine eigene Box.' : '') + '</div>';
+    if (ganz) html += '<div class="details"><br><b>🎉 ' + esc(z.name) + ' ist jetzt ein Reitpferd!</b><br>Das ganze Ausbildungsheft ist voll. ' + 'Lotte möchte mit dir besprechen, wie es jetzt weitergeht: Bleibt es bei uns auf dem Hof oder bekommt es ein neues Zuhause?' + '</div>';
     H.karte(html, [{ text: n === 3 ? 'Super!' : 'Weiter', aktion: H.frei }, { text: '📓 Heft ansehen', klasse: 'zweit', aktion: function () { zeigeHeft(z); } }], true);
   }
   function stufeFertig(id, i) { return UEBUNGEN.filter(function (u) { return u.stufe === i; }).every(function (u) { return sterneVon(id, u.id) > 0; }); }
@@ -375,6 +375,7 @@ var AUFZUCHT = (function () {
 
   return {
     UEBUNGEN: UEBUNGEN, STUFEN: STUFEN,
+    zoeglinge: zoeglinge,
     baue: baue, hofStart: hofStart, aktionen: aktionen, zweit: zweit, hinweis: hinweis, schritt: schritt, zeigeHeft: zeigeHeft,
     zustand: function () { return zoeglinge().map(function (z) { var h = heft(z.id); return { id: z.id, name: z.name, stufe: PFERDE.stufe(z.id).id, heute: heuteGeuebt(z.id), u: h.u, punkte: h.punkte, strick: z.amStrick(), koppel: z.aufKoppel() }; }).concat(lauf ? [{ lauf: lauf.u.id, weg: lauf.weg }] : []); },
     test: {

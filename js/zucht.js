@@ -89,6 +89,10 @@ var ZUCHT = (function () {
   function arztKnoepfe(P) {
     var z = d(), id = P.def.id, name = P.def.name;
     if (!z.phase && istStute(id) && !z.fohlen) {
+      // Ein neues Fohlen braucht später eine Box: Im neuen Stallflügel ist Platz für drei (js/stallbau.js)
+      if (typeof STALLBAU !== 'undefined' && !STALLBAU.platzFuerFohlen()) return [{ text: '🍼 Kann ' + name + ' ein Fohlen bekommen?', klasse: 'zweit', aktion: function () {
+        arztKarte('Im Moment nicht: Alle drei Boxen im neuen Stallflügel sind belegt. Erst wenn eine Box frei wird, hat ein neues Fohlen später genug Platz.', '');
+      } }];
       return [{ text: '🍼 Kann ' + name + ' ein Fohlen bekommen?', klasse: 'zweit', aktion: function () {
         arztKarte(satz('tieraerztin', 'bereit'), 'bereit', [{ text: '🍼 Ja, wir versuchen es!', aktion: function () {
           z.phase = 'bereit'; z.stute = id; STAND.speichere(); still(); H.frei();
@@ -575,6 +579,14 @@ var ZUCHT = (function () {
     leine: function (an) { if (fohlen) { fohlen.leine = !!an; if (an) fohlen.koppel = false; } },
     koppel: function (an) { if (fohlen) { fohlen.koppel = !!an; fohlen.leine = false; fohlen.koppelZiel = null; fohlen.warte = 0; if (an) { fohlen.x = H.ORT.weide.tor[0] - 4; fohlen.z = H.ORT.weide.tor[1]; } } },
     mama: stute,
+    // Das junge Pferd zieht aus der Box der Mama aus (in den Stallflügel oder in ein neues Zuhause, js/stallbau.js).
+    // Danach kann die Tierärztin wieder nach einem Fohlen gefragt werden.
+    abgeben: function () {
+      var z = d(), alt = (z.frueher || []).slice();
+      if (z.fohlen) alt.push({ fohlen: z.fohlen, stute: z.stute, hengst: z.hengst });
+      if (fohlen) { H.szene.remove(fohlen.tier.wurzel); fohlen = null; }
+      STAND.daten.zucht = { frueher: alt }; STAND.speichere(); ruhig = 0;
+    },
     zustand: function () { var z = d(); return { phase: z.phase, stute: z.stute, hengst: z.hengst, tage: tage(), geburtsTag: z.gedeckt ? geburtsTag() : null, fohlen: z.fohlen ? PFERDE.hol(z.fohlen) : null, aufgabe: aufgabe() }; },
     test: {
       decke: function (stuteId, hengstId) { var z = d(); z.phase = 'bereit'; z.stute = stuteId; decke(hengstId || 'nordstern'); ruhig = 0; },

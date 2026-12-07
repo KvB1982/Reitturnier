@@ -348,7 +348,7 @@ function bauePferdMitReiterin() {
 
   // ======================= REITERIN =======================
   // So sitzt der echte Mensch im Sattel: Knie am Pferd, Fuesse in den Steigbuegeln, Haende an den Zuegeln
-  var REITSITZ = { beinL: [-1.0, 0, 0.5], beinR: [-1.0, 0, -0.5], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0] };
+  var REITSITZ = { beinL: [-1.05, 0, 0.6], beinR: [-1.05, 0, -0.6], knieL: [1.35, 0, 0], knieR: [1.35, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0] };
   var SITZ_Y = 1.635;
   var reiterin = new THREE.Group();
   var RG = 1.12;                       // Groesse der Reiterin
@@ -564,7 +564,7 @@ function bauePferdMitReiterin() {
   var rueckenRuhe = new THREE.Vector3(), hilf = new THREE.Vector3();
   var letzteFarben = null;
   var MODELL_HOEHE = 2.5;          // Hoehe bis zu den Ohrenspitzen in Metern
-  var SITZ_MODELL = { y: 1.73, z: 0.03 };
+  var SITZ_MODELL = { y: 1.9, z: -0.02 };
 
   // Siegerschleife fuer das Modellpferd (haengt seitlich am Kopf)
   var schleifeModell = new THREE.Group();
