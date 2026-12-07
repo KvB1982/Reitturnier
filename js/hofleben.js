@@ -273,8 +273,19 @@ var HOFLEBEN = (function () {
     fohlenStrick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3a2a1c }));
     fohlenStrick.frustumCulled = false; fohlenStrick.visible = false; H.szene.add(fohlenStrick);
     fohlen.ort = 'weide';
+    // Ist das Fohlen groß und ausgezogen (Stallflügel oder neues Zuhause, js/stallbau.js)? Dann bleibt die Fohlenbox leer.
+    if (f.weg) { weg(); return; }
     if (f.ort === 'box') inDieBox();
     zeigeFohlen();
+  }
+  function weg() {
+    if (!fohlen) return;
+    ['schild', 'herz'].forEach(function (k) { if (fohlen[k]) H.szene.remove(fohlen[k]); });
+    H.szene.remove(fohlen.tier.wurzel);
+    if (fohlen.flasche) fohlen.flasche.visible = false;
+    if (fohlen.buerste) fohlen.buerste.visible = false;
+    if (fohlenStrick) fohlenStrick.visible = false;
+    fohlen = null;
   }
   // ---------- Die Fohlenbox ----------
   function baueFohlenbox() {
@@ -703,8 +714,8 @@ var HOFLEBEN = (function () {
     fohlenLos: function () { if (fohlen && fohlen.ort === 'leine') { if (darfRein()) inDieBox(); else aufDieWeide(); } },
     krank: krank, zeichen: zeichen, nachRitt: nachRitt, tipp: tipp,
     zeigeBrett: zeigeBrett, zeigeArzt: zeigeArzt, zeigeSchmied: zeigeSchmied, zeigeFohlenKarte: zeigeFohlenKarte,
-    fohlen: function () { return fohlen; },
+    fohlen: function () { return fohlen; }, weg: weg,
     // das grosse Fohlen als Begleitpferd fuer den Ausritt
-    begleitpferd: function () { var f = STAND.daten.fohlen; return f && f.wuchs >= 1 ? { name: f.name || 'Fohlen', fell: 'fuchs' } : null; }
+    begleitpferd: function () { var f = STAND.daten.fohlen; return f && f.wuchs >= 1 && !f.weg ? { name: f.name || 'Fohlen', fell: 'fuchs' } : null; }
   };
 })();

@@ -21,8 +21,10 @@ var STAND = (function () {
   // Dein eigenes Pferd: Nur um dieses musst du dich kümmern. Die anderen versorgen die Hofkinder.
   var BETREUER = ['Emma', 'Jonas', 'Hanna', 'Ben', 'Lina', 'Paul'];
   var kennungen = typeof HOF_PFERDE !== 'undefined' ? HOF_PFERDE.map(function (p) { return p.id; }) : [];
-  if (kennungen.indexOf(d.meins) < 0) d.meins = kennungen.indexOf(d.gewaehlt) >= 0 ? d.gewaehlt : (kennungen[0] || null);
-  function betreuer(id) { return BETREUER[Math.max(0, kennungen.indexOf(id)) % BETREUER.length]; }
+  // Ein Pferd aus dem neuen Stallflügel (js/stallbau.js, Box 6 bis 8) darf auch „dein Pferd“ sein
+  function imFluegel(id) { var e = d.register && d.register[id]; return !!e && typeof e.box === 'number' && e.box >= 6 && !e.fort; }
+  if (kennungen.indexOf(d.meins) < 0 && !imFluegel(d.meins)) d.meins = kennungen.indexOf(d.gewaehlt) >= 0 ? d.gewaehlt : (kennungen[0] || null);
+  function betreuer(id) { if (kennungen.indexOf(id) < 0) return 'Lotte'; return BETREUER[Math.max(0, kennungen.indexOf(id)) % BETREUER.length]; }
   // ein Pferd, das ein anderes Kind betreut, ist immer gut versorgt und gesund
   function versorge(p) {
     p.schmutz = Math.min(p.schmutz, 0.1); p.hunger = Math.min(p.hunger, 0.15); p.mist = 0; p.stroh = Math.max(p.stroh || 0, 0.9);

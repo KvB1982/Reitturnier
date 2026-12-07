@@ -88,6 +88,12 @@ var PFERDE = (function () {
   }
   // Die Pferde, die eine Box im Stall haben (in der Reihenfolge der Boxen). Daraus baut der Hof den Stall.
   function stall() { return HOF_PFERDE; }
+  // Die Pferde im neuen Stallflügel (Box 6, 7, 8 – js/stallbau.js): junge Pferde aus der Zucht, die auf dem Hof geblieben sind
+  // Alle Pferde, die auf dem Hof eine Box haben: die sechs aus dem alten Stall und die aus dem Flügel (zum Reiten und Füttern)
+  function mitFluegel() {
+    return HOF_PFERDE.concat(fluegel().map(function (p) { return { id: p.id, name: p.name, standardName: p.name, fell: p.fell, tempo: p.tempo, sprung: p.sprung, ausdauer: p.ausdauer, art: p.art || 'ganz neu im Stall', box: p.box, fluegel: true }; }));
+  }
+  function fluegel() { return alle(function (p) { return !p.imStall && typeof p.box === 'number' && p.box >= 6; }).sort(function (a, b) { return a.box - b.box; }); }
 
   // Ein neues Pferd eintragen (zum Beispiel ein Fohlen aus der Zucht). Gibt die Kennung zurück.
   function neu(def) {
@@ -130,5 +136,5 @@ var PFERDE = (function () {
     return z.join(', ');
   }
 
-  return { alle: alle, hol: hol, stall: stall, neu: neu, aendere: aendere, ziehtFort: ziehtFort, kinder: kinder, alter: alter, stufe: stufe, besitzer: besitzer, text: text, TAGE_JE_JAHR: TAGE_JE_JAHR, STUFEN: STUFEN };
+  return { alle: alle, hol: hol, stall: stall, fluegel: fluegel, mitFluegel: mitFluegel, neu: neu, aendere: aendere, ziehtFort: ziehtFort, kinder: kinder, alter: alter, stufe: stufe, besitzer: besitzer, text: text, TAGE_JE_JAHR: TAGE_JE_JAHR, STUFEN: STUFEN };
 })();

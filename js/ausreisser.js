@@ -184,7 +184,7 @@ var AUSREISSER = (function () {
     var st = KALENDER.stunde();
     if (KALENDER.tag() < AB_TAG || KALENDER.tag() - A.zuletzt < PAUSE || st < VON_UHR || st >= BIS_UHR) return null;
     if (WETTER.regnet() || EREIGNISSE.laeuft() || (typeof DIEBSTAHL !== 'undefined' && DIEBSTAHL.laeuft())) return null;
-    var frei = H.pferde.filter(function (P) { return P.ort === 'box' && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box; });
+    var frei = H.pferde.filter(function (P) { return P.ort === 'box' && !P.def.fluegel && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box; });
     return frei.length ? frei[Math.floor(Math.random() * frei.length)] : null;
   }
   // Los geht's. Ohne Angaben würfelt das Spiel Pferd und Versteck (zum Testen kann man beides nennen).
@@ -243,7 +243,7 @@ var AUSREISSER = (function () {
     var W = H.ORT.weide.platz;
     var auf = H.pferde.filter(function (P) {
       var art = P.ort === 'kind' ? P.kindArt : P.ort;
-      return art === 'weide' && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && P.x > W[0] && P.x < W[2] && P.z > W[1] && P.z < W[3];
+      return art === 'weide' && !P.def.fluegel && !STAND.istMeins(P.def.id) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && P.x > W[0] && P.x < W[2] && P.z > W[1] && P.z < W[3];
     });
     return auf.length ? auf[Math.floor(Math.random() * auf.length)] : null;
   }
@@ -340,7 +340,7 @@ var AUSREISSER = (function () {
     if (!geht(P)) {
       if (S.reitet) H.steigeAb(true);
       if (S.fuehrt) { H.inBox(S.fuehrt); S.fuehrt = null; }
-      var frei = H.pferde.filter(function (Q) { return (Q.ort === 'box' || Q.ort === 'weide') && geht(Q); });
+      var frei = H.pferde.filter(function (Q) { return (Q.ort === 'box' || Q.ort === 'weide') && geht(Q) && !(STALLBAU.jungTage(Q.def.id) > 0); });      // ein ganz junges Pferd aus dem Stallflügel galoppiert noch nicht
       P = frei.filter(function (Q) { return STAND.istMeins(Q.def.id); })[0] || frei[0];
       if (!P) { H.frei(); KERN.meldung('Gerade ist kein Pferd frei. Lotte reitet allein los!', 'knapp'); return; }
       P.ort = 'hand'; P.tempo = 0; P.ziel = null; P.tier.setzeZaum(true, false); P.tier.setzeKopfTief(0);

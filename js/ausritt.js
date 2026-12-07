@@ -311,6 +311,10 @@ WELTEN.ausritt = (function () {
       iss: function () { if (modus === 'fuss') pose('essen', 2.4); },
       streichle: function () { if (modus === 'fuss') pose('streicheln', 2.2); },
       frisst: function () { meins.setzeKopfTief(1); dorfFrisst = 3; } });
+    // Pferde, die in ein neues Zuhause gezogen sind, stehen auf der Weide ihres Hofs (js/stallbau.js)
+    STALLBAU.landBaue({ szene: szene, hoehe: hoehe,
+      karte: function (html, knoepfe) { if (modus !== 'karte') dorfVorher = modus; dorfOffen = true; modus = 'karte'; M.eigen = 0; M.wunsch = 0; KERN.zeigeKarte('mitte', html, knoepfe); },
+      zu: function () { KERN.schliesseKarte(); dorfOffen = false; if (modus === 'karte') modus = dorfVorher; } });
     NATUR.berge(szene, MITTE[0], MITTE[1], 1900, 4);
     himmel = NATUR.himmel(szene, { wolken: 18, voegel: 4, hoch: 22 });
     // Wasser: See und Bach
@@ -1084,7 +1088,7 @@ WELTEN.ausritt = (function () {
   function setzAuf(fig, tier) {
     if (fig.wurzel.parent) fig.wurzel.parent.remove(fig.wurzel);
     fig.gehe(0, 0); fig.setzeHoehe(0, true); fig.setzePose('reiten', true);
-    fig.wurzel.position.set(0, 1.66, 0.02); fig.wurzel.rotation.set(0, 0, 0); fig.wurzel.visible = true;
+    fig.wurzel.position.set(0, REIT_SITZ.y, REIT_SITZ.z); fig.wurzel.rotation.set(0, 0, 0); fig.wurzel.visible = true;
     tier.koerper.add(fig.wurzel);
   }
   function setzAb(fig, P, R) {
@@ -1207,8 +1211,11 @@ WELTEN.ausritt = (function () {
     });
   }
 
+  // Junge Pferde aus dem neuen Stallflügel gehen die ersten Tage nur Schritt und Trab (js/stallbau.js)
+  function gangMax() { return mein ? STALLBAU.hoechsterGang(mein.id) : 3; }
   function waehleGang(v) {
-    gang = Math.max(1, Math.min(3, gang + v));
+    if (v > 0 && gang >= gangMax()) { KERN.meldung(STALLBAU.jungText(mein.id), 'knapp'); return; }
+    gang = Math.max(1, Math.min(gangMax(), gang + v));
     KERN.ton(v > 0 ? 700 + gang * 60 : 520, 0.08, 'triangle', 0.12);
     KERN.meldung(GANG_NAME[gang] + (gang === 3 ? '! Juhu!' : ''), gang === 3 ? 'perfekt' : 'gut');
   }
@@ -1244,9 +1251,11 @@ WELTEN.ausritt = (function () {
     aktuell = rennen && rennen.phase === 'frage' ? { text: '🏁 Wettreiten!', tun: starteRennen } : amTor ? { text: '🏡 Nach Hause reiten', tun: nachHause } : null;
     if (!aktuell && !rennen && !slalom) aktuell = hengstAktion(M.x, M.z, 14);
     if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = DORF.aktion(M.x, M.z, false);
+    if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = STALLBAU.landAktion(M.x, M.z, false);
     zweitListe = (wieHof || M.tempo < 0.7) && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
     if (wieHof) {
-      if (gang < 3) zweitListe.push({ text: '⏫ ' + GANG_NAME[gang + 1], tun: function () { waehleGang(1); } });
+      if (gang > gangMax()) gang = gangMax();
+      if (gang < gangMax()) zweitListe.push({ text: '⏫ ' + GANG_NAME[gang + 1], tun: function () { waehleGang(1); } });
       if (gang > 1) zweitListe.push({ text: '⏬ ' + GANG_NAME[gang - 1], tun: function () { waehleGang(-1); } });
     }
     return lenk;
@@ -1606,6 +1615,7 @@ WELTEN.ausritt = (function () {
     lagerfeuerSchritt(modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    STALLBAU.landSchritt(dt, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (dorfFrisst > 0) { dorfFrisst -= dt; if (dorfFrisst <= 0 && modus === 'ritt') meins.setzeKopfTief(0); }
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
     var anzFuss = modus === 'fuss' || (dorfOffen && modus === 'karte' && dorfVorher === 'fuss');   // am Marktstand bleibt die Anzeige, wie sie war
@@ -1865,6 +1875,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell) aktuell = tiefwaldAktion();
       if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
       if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
+      if (!aktuell && !nacht) aktuell = STALLBAU.landAktion(I.x, I.z, true);
     }
     if (!I.sitzt && !angel && !huetteDrin && !fuehrt && !nacht && I.poseZeit <= 0 && radNah()) zweitListe.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
     if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
@@ -2043,6 +2054,7 @@ WELTEN.ausritt = (function () {
       schrift(T.name + ' · ' + T.uhr, Math.max(90, Math.min(630, q[0])), q[1] + (ganz ? 22 : 30), ganz ? 13 : 15);
     });
     if (termine.length) { var leg = document.getElementById('landkarteHeute'); if (leg) leg.innerHTML = '📅 Heute: ' + termine.map(function (T) { return T.bild + ' ' + T.uhr + ' Uhr ' + KERN.esc(T.name); }).join(' · '); }
+    STALLBAU.pins().forEach(function (T) { var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🐴', q[0], q[1]); if (!ganz) schrift(T.text.replace('🐴 ', ''), q[0], q[1] + 20, 14); });      // umgezogene Pferde (js/stallbau.js)
     DORF.maerkte().forEach(function (Mk) { var q = P(Mk.x, Mk.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🧺', q[0] + (ganz ? 12 : 0), q[1] + (ganz ? 12 : 0)); if (!ganz) schrift('Markt', q[0], q[1] + 20, 14); });
     var bz = DORF.boteZiel();
     if (bz) { var qb = P(bz.x, bz.z); qb[0] = Math.max(16, Math.min(704, qb[0])); qb[1] = Math.max(16, Math.min(704, qb[1])); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 17, 0, 6.2832); g.fill(); g.strokeStyle = '#d11f3a'; g.lineWidth = 3; g.stroke(); g.font = '22px sans-serif'; g.fillText('📦', qb[0], qb[1] + 1); schrift('Hierhin bringen', Math.max(80, Math.min(640, qb[0])), qb[1] + 28, 14); }
@@ -2096,12 +2108,12 @@ WELTEN.ausritt = (function () {
       wieHof = !!opt.vomHof && !nacht;
       mitPferd = !opt.ohnePferd && !nacht; mitFreundin = (mitPferd && !wieHof) || nacht;
       // alle Hofpferde stehen zur Wahl; geritten wird das mitgebrachte (oder das zuletzt gewählte)
-      alle = PFERDE.stall().map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
+      alle = PFERDE.mitFluegel().map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
       var wunsch = opt.pferd ? opt.pferd.id : STAND.daten.gewaehlt;
       mein = alle.filter(function (p) { return p.id === wunsch; })[0] || alle[0];
       startId = mein.id;
       // wenn das Fohlen groß ist, reitet die Freundin darauf. Als Jährling läuft es frei nebenher.
-      var fo = STAND.daten.fohlen, gross = fo && fo.wuchs >= 1;
+      var fo = STAND.daten.fohlen, gross = fo && fo.wuchs >= 1 && !fo.weg;
       ihr = { id: 'freund', name: gross ? (fo.name || 'dein großes Fohlen') : 'Wirbelwind', fell: 'fuchs', ausruestung: { gamaschen: '#f5f5f5' } };
       zeigePferde();
       var mitFohlen = mitPferd && fo && fo.wuchs >= 0.34 && fo.wuchs < 1;

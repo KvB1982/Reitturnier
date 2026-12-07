@@ -46,9 +46,14 @@ var MOCAP = (function () {
 // ============================================================
 // Gelenke und Drehrichtung:  x < 0 = nach vorne, x > 0 = nach hinten
 //   rumpf, kopf, armL, armR, ellL, ellR, beinL, beinR, knieL, knieR, ganz
+// Wo eine Figur auf einem Pferd aus der Herde sitzt (im Koerper des Pferdes gemessen).
+// Bis 07.12.2026 stand hier 1,66: Da steckte die Huefte 25 cm tief im Sattel, die Beine im Pferdebauch
+// (Kristian: „die Reiter sitzen eher in den Pferden drin als oben drauf“). Gemessen: Sattel oben bei 1,94,
+// die Huefte soll knapp darunter sein. ohneSattel = auf der Koppel ohne Sattel, etwas tiefer.
+var REIT_SITZ = { y: 1.875, z: -0.02, ohneSattel: 1.82 };
 var FIGUR_POSEN = {
   steh: {},
-  reiten: { beinL: [-1.0, 0, 0.5], beinR: [-1.0, 0, -0.5], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0], rumpf: [0.06, 0, 0] },
+  reiten: { beinL: [-1.05, 0, 0.6], beinR: [-1.05, 0, -0.6], knieL: [1.35, 0, 0], knieR: [1.35, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0], rumpf: [0.06, 0, 0] },
   rennsitz: { beinL: [-1.35, 0, 0.45], beinR: [-1.35, 0, -0.45], knieL: [1.9, 0, 0], knieR: [1.9, 0, 0], armL: [-1.0, 0, 0.1], armR: [-1.0, 0, -0.1], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.75, 0, 0], kopf: [-0.6, 0, 0] },
   fuehren: { armR: [-0.9, 0, -0.5], ellR: [-0.5, 0, 0] },
   putzen: { armR: [-1.5, 0, -0.1], ellR: [-0.4, 0, 0], armL: [-0.5, 0, 0.1], rumpf: [0.12, 0, 0] },

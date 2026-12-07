@@ -209,7 +209,7 @@ var HOFKINDER = (function () {
     P.kindArt = 'geritten'; P.tempo = 0;
     P.tier.setzeSattel(true, P.st.ausruestung && P.st.ausruestung.decke); P.tier.setzeZaum(true, true);
     H.szene.remove(f.wurzel); P.tier.koerper.add(f.wurzel);
-    f.wurzel.position.set(0, 1.66, 0.02); f.wurzel.rotation.set(0, 0, 0);
+    f.wurzel.position.set(0, REIT_SITZ.y, REIT_SITZ.z); f.wurzel.rotation.set(0, 0, 0);
     f.spiele(null); f.gehe(0, 0); f.setzeHoehe(0, true); f.setzePose('reiten', true); f.setzeHelm(true);
     K.schild.position.y = 1.1;
     K.reitet = true; K.lage = 'reitet'; K.sprung = null;
