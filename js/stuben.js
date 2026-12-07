@@ -346,5 +346,5 @@ var STUBEN = (function () {
     waende.push([0.09, 2.9, 0.85, 5.3], [0.09, 5.2, 1.7, 6.5], [7.25, 1.6, 7.91, 6.5], [5.3, 1.59, 7.91, 2.08]);   // Reitladen
     kreise.push([0.95, 2.4, 0.62, 0, 0], [2.6, 2.04, 0.3, 0, 0]);                           // Sessel und Tischchen
   }
-  return { baue: baue };
+  return { baue: baue, Sammler: Sammler, dielen: dielen, bild: bild };
 })();

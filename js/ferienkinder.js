@@ -3,7 +3,12 @@
 //
 //  Alle paar Tage hält morgens ein kleiner Bus in der Zufahrt.
 //  Drei Ferienkinder steigen aus, tragen Koffer und Rucksack zum
-//  Wohnhaus und bleiben drei Tage. Sie schauen überall zu, man
+//  Gästehaus „Sonnenschein“ (js/haeuser.js) und warten auf der Veranda,
+//  bis man ihnen ihr Zimmer zeigt. Sie bleiben drei Tage. Abends gibt
+//  es Abendbrot am langen Tisch im Hof (bei Regen in der Küche vom
+//  Bauernhaus), danach gehen sie ins Gästehaus und legen sich in ihre
+//  Stockbetten – wer mag, liest ihnen eine Gute-Nacht-Geschichte vor.
+//  Morgens um 8 gibt es Frühstück. Tagsüber schauen sie überall zu, man
 //  kann mit ihnen reden (js/reden.js, Liste "gast") und Freundschaft
 //  schließen. Am dritten Tag holt der Bus sie nachmittags wieder ab.
 //  Ein paar Tage später kommt die andere Gruppe - und danach
@@ -76,12 +81,14 @@ var FERIEN = (function () {
   }
 
   // ---------- Orte ----------
-  // (die Punkte 'haus', 'zufahrt' und 'bus' im Wege-Netz stehen in js/hofkinder.js)
-  var TUER = [13, -12.6];                       // vor der Tür vom Wohnhaus
+  // (die Punkte 'gast', 'bauer', 'zufahrt' und 'bus' im Wege-Netz stehen in js/hofkinder.js; Häuser, Betten und Tische in js/haeuser.js)
+  var TUER = [44, -1.3];                        // drinnen an der Tür vom Gästehaus (wird in baue aus HAEUSER geholt)
+  var VERANDA = [[41.7, -2.45], [45.4, -2.45], [46.8, -2.45]];      // hier warten sie bei der Ankunft, bis man ihnen das Zimmer zeigt
+  var ZIMMER_WARTEN = 1.1;                        // so viele Spielstunden warten sie, dann zeigt Lotte ihnen das Zimmer
+  var BETT_HOCH = 1.42, BETT_VOR = 0.85;          // so liegt ein Kind im oberen Stockbett (dort sieht man es von oben): Höhe, Stück zum Kopfende
   var BUS_HALT = [20.9, -26.2];                 // hier hält der Bus in der Zufahrt
   var EINSTIEG = [19.3, -24.6];                 // hier steigen die Kinder ein und aus
-  var WAND = [[13.95, -12.75], [14.6, -12.8], [16.4, -12.75]];      // hier steht das Gepäck an der Hauswand
-  var STALL = [[-11, 0.95, 'g0'], [-11, -0.95, 'g0'], [7.2, -0.95, 'gO']];   // bei Regen: Platz im Stall und der Punkt im Wege-Netz davor
+  var WAND = [[39.4, 1.25], [41.6, 1.25], [47.1, 1.25]];          // hier steht das Gepäck: vor dem eigenen Stockbett im Gästehaus
   var FUNDORT = [-21.9, 17.2];                  // hier liegt Toms Rucksack in der Geschichte "Der vergessene Rucksack"
   // Wo die Ferienkinder zuschauen: [Punkt im Wege-Netz, x, z, dahin schauen sie (x, z), Spruch]
   var ORTE = [
@@ -92,7 +99,9 @@ var FERIEN = (function () {
     ['hofSO', 13.4, 10.2, 12, 0, 'Auf dem Hof ist es viel schöner als in der Schule.'],
     ['ostHof', 15.4, -2.0, 13.5, -3, 'Pferde trinken ganz schön viel!'],
     ['g1', -6, -0.7, -6, 4, 'Im Stall riecht es so gut nach Heu.'],
-    ['longeVor', -8.4, 23.6, -10, 34, 'Das Pferd läuft immer im Kreis!']
+    ['longeVor', -8.4, 23.6, -10, 34, 'Das Pferd läuft immer im Kreis!'],
+    ['hofOst', 55.1, -16.8, 55.5, -21, 'Im Garten wachsen Möhren – auch für die Pferde!'],
+    ['gast', 45.6, -5.6, 44, -11, 'Unser Haus heißt Sonnenschein. Ich schlafe oben im Stockbett!']
   ];
   // Der Weg vom Bus: von der Landstraße in die Zufahrt
   var REIN = [[150, -34.7], [28, -34.7], [23, -33.4], [20.9, -30.6], BUS_HALT];
@@ -102,8 +111,10 @@ var FERIEN = (function () {
   // ---------- Bauen ----------
   var kinder = [], bus = null, fund = null, gebaut = -1;
   var angekommen = 0, abgereist = 0, gemeldet = 0;      // an welchem Spieltag war das schon?
+  var zimmerTag = 0, geschichteTag = 0, gezeigtVon = '';  // Zimmer gezeigt, Gute-Nacht-Geschichte gelesen (Spieltag)
   function baue(ctx) {
     H = ctx; kinder = []; bus = null; fund = null; gebaut = -1; angekommen = 0; abgereist = 0;
+    TUER = HAEUSER.GAST_TUER_INNEN; WAND = HAEUSER.GEPAECK;
     // anmelden, damit man die Ferienkinder ansprechen kann (auch die, die gerade nicht da sind)
     GAESTE.forEach(function (b) {
       PERSONEN.melde(b.id, {
@@ -151,6 +162,7 @@ var FERIEN = (function () {
       G.wandKoffer.visible = b.gepaeck === 'koffer'; G.wandRucksack.visible = b.gepaeck === 'rucksack';
       zeigeGepaeck(G, 'weg');
     });
+    HAEUSER.zeigeNamen([0, 1, 2].map(function (i) { return kinder[i] && kinder[i].wer ? kinder[i].wer.name : ''; }));
   }
   // Wo ist das Gepäck? 'traegt' = das Kind hat es bei sich, 'wand' = es steht am Haus, 'weg' = nicht zu sehen
   function zeigeGepaeck(G, wo) {
@@ -213,7 +225,27 @@ var FERIEN = (function () {
     return false;
   }
   function weiter(G) { G.plan.shift(); G.frisch = true; G.t = 0; }
-  function nimmPlan(G, plan) { G.plan = plan; G.frisch = true; G.t = 0; }
+  // Neuer Plan. Wer sitzt, steht erst seitlich vom Tisch auf; wer in einem Haus ist und nach draußen will, geht erst durch die Tür.
+  function nimmPlan(G, plan) {
+    if (plan.length) {
+      var vorweg = [];
+      if (G.sitzWeg) vorweg.push(['punkt', G.sitzWeg[0], G.sitzWeg[1]]);
+      if (plan[0][0] === 'geh') vorweg = vorweg.concat(HAEUSER.rausWeg(G.sitzWeg ? G.sitzWeg[0] : G.x, G.sitzWeg ? G.sitzWeg[1] : G.z));
+      plan = vorweg.concat(plan);
+    }
+    G.sitzWeg = null; G.sitzt = false; G.liegt = false;
+    G.plan = plan; G.frisch = true; G.t = 0;
+  }
+  // Der Weg in ein Haus (nichts, wenn das Kind schon drin ist)
+  function zuHaus(G, haus) { return HAEUSER.imHaus(G.x, G.z) === haus ? [] : [['geh', haus]].concat(HAEUSER.reinWeg(haus)); }
+  // Zum Essen an den Tisch: bei Sonne im Hof, bei Regen in der Küche vom Bauernhaus
+  function essPlan(G) {
+    var P = HAEUSER.essPlaetze()[G.platz], T = HAEUSER.essOrt() === 'kueche' ? HAEUSER.KUECHENTISCH : HAEUSER.HOFTISCH, seite = [T[0] - 2.4, P[1]];
+    var hin = HAEUSER.essOrt() === 'kueche' ? zuHaus(G, 'bauer') : [['geh', 'hofOst']];
+    return hin.concat([['punkt', seite[0], seite[1]], ['punkt', P[0], P[1]], ['sitz', P[2], P[3], seite[0], seite[1]]]);
+  }
+  // Ins Gästehaus und ab ins eigene Stockbett
+  function bettPlan(G) { var B = HAEUSER.BETTEN[G.platz]; return zuHaus(G, 'gast').concat([['punkt', B[0] + 0.75, B[1] - 1.3], ['bett']]); }
   // irgendwo zuschauen, wo noch kein anderes Ferienkind steht
   function neuerPlan(G) {
     var frei = ORTE.filter(function (o) { return !gruppe().some(function (A) { return A !== G && A.ort === o; }); });
@@ -241,12 +273,26 @@ var FERIEN = (function () {
         if (neu) G.kurs = Math.atan2(s[2] - G.x, s[3] - G.z);
         if (G.t > s[1]) weiter(G);
         break;
-      case 'schutz':                 // im Stall warten, bis der Regen vorbei ist
-        if (neu) { G.kurs = G.z < 0 ? 0 : Math.PI; G.spruch = 'Bei Regen ist es im Stall am gemütlichsten.'; }
+      case 'schutz':                 // im Gästehaus am Spieltisch warten, bis der Regen vorbei ist
+        if (neu) { G.kurs = Math.atan2(s[1] - G.x, s[2] - G.z); G.spruch = 'Bei Regen spielen wir im Gästehaus Pferdequartett!'; }
+        break;
+      case 'sitz':                   // am Tisch sitzen und essen (bleibt sitzen, bis ein neuer Plan kommt)
+        if (neu) { G.kurs = Math.atan2(s[1] - G.x, s[2] - G.z); G.sitzt = true; G.sitzWeg = [s[3], s[4]]; G.spruch = HAEUSER.essenszeit() === 'frueh' ? 'Guten Morgen! Frühstück ist das Beste!' : 'Mmh, das schmeckt!'; }
+        break;
+      case 'bett':                   // im Stockbett liegen
+        if (neu) { var B = HAEUSER.BETTEN[G.platz]; G.x = B[0]; G.z = B[1] + BETT_VOR; G.kurs = 0; G.liegt = true; G.spruch = 'Gute Nacht! Bis morgen!'; }
+        break;
+      case 'zimmer':                 // auf der Veranda warten, bis jemand das Zimmer zeigt
+        if (neu) { G.kurs = Math.PI; G.spruch = 'Wo ist denn unser Zimmer?'; }
+        if (zimmerTag === KALENDER.tag() || d.stunde > BUS_KOMMT + ZIMMER_WARTEN) {
+          if (zimmerTag !== KALENDER.tag()) { zimmerTag = KALENDER.tag(); gezeigtVon = 'lotte'; }
+          var W = WAND[G.platz];
+          G.plan = [['punkt', HAEUSER.GAST_VERANDA[0], HAEUSER.GAST_VERANDA[1]], ['punkt', TUER[0], TUER[1]]].concat([['punkt', W[0] + 0.3, W[1] + 0.3], ['stell'], ['pause', 1.5 + G.platz]]); G.frisch = true; G.t = 0;
+        }
         break;
       case 'stell': zeigeGepaeck(G, 'wand'); weiter(G); break;       // Gepäck an die Hauswand stellen
       case 'nimm': zeigeGepaeck(G, 'traegt'); weiter(G); break;      // Gepäck wieder mitnehmen
-      case 'rein': G.da = false; G.figur.wurzel.visible = false; G.plan = []; break;        // ins Haus: Gute Nacht!
+      case 'rein': G.da = false; G.figur.wurzel.visible = false; G.plan = []; break;        // verschwindet (zum Beispiel ins Bett)
       case 'bus':                    // am Bus warten, bis alle da sind
         if (neu) { G.amBus = true; G.kurs = Math.atan2(H.S.x - G.x, H.S.z - G.z); G.spruch = 'Tschüs! Es war so schön hier!'; }
         break;
@@ -261,7 +307,11 @@ var FERIEN = (function () {
     if (bt === 1 && angekommen !== tag) return h >= BUS_KOMMT ? 'ankunft' : 'fort';
     if (bt === BLEIBEN && (abgereist === tag || h >= BUS_SPAET + 0.3)) return 'fort';
     if (bt === BLEIBEN && h >= PACKEN) return 'abreise';
+    if (typeof NACHT !== 'undefined' && NACHT.laeuft()) return 'wanderung';           // sie sind mit dir draußen auf der Nachtwanderung
+    if (h >= HAEUSER.ABENDBROT && h < HAEUSER.ABEND_ENDE) return 'essen';
+    if (typeof NACHT !== 'undefined' && NACHT.bereit() && h >= HAEUSER.ABEND_ENDE) return 'tor';   // mit Laternen zum Treffpunkt am Südtor
     if (h >= INS_BETT || h < AUFSTEHEN) return 'nacht';
+    if (h < HAEUSER.FRUEH_ENDE && bt !== 1) return 'essen';                            // Frühstück
     return WETTER.regnet() ? 'regen' : 'tag';
   }
   // Das Kind steht plötzlich da (zum Beispiel, wenn man mitten am Tag auf den Hof kommt)
@@ -300,9 +350,13 @@ var FERIEN = (function () {
           stelle(G, EINSTIEG[0] - i * 0.5, EINSTIEG[1] + i * 0.9, 'bus'); G.kurs = Math.PI / 2;
           G.figur.wurzel.visible = false;
           zeigeGepaeck(G, 'traegt'); G.modus = 'kommt'; G.spruch = 'Hallo! Wir sind die Ferienkinder!';
-          nimmPlan(G, [['pause', 1.5 * i + 1.2], ['geh', 'haus'], ['punkt', WAND[G.platz][0], WAND[G.platz][1] + 0.8], ['stell'], ['pause', 1.5]]);
+          nimmPlan(G, [['pause', 1.5 * i + 1.2], ['geh', 'gast'], ['punkt', HAEUSER.GAST_VERANDA[0] - 0.8, HAEUSER.GAST_VERANDA[1] - 0.1], ['punkt', VERANDA[G.platz][0], VERANDA[G.platz][1]], ['zimmer']]);
         });
       }
+      return;
+    }
+    if (was === 'wanderung') {
+      alle.forEach(function (G) { if (G.da) { G.da = false; G.figur.wurzel.visible = false; } G.plan = []; G.modus = 'wanderung'; G.sitzt = G.liegt = false; G.sitzWeg = null; });
       return;
     }
     if (was === 'fort') {
@@ -339,14 +393,16 @@ var FERIEN = (function () {
         G.modus = was;
         if (!G.da && was !== 'nacht') {
           // steht morgens auf (oder man kommt gerade erst auf den Hof)
-          if (vorher === 'nacht') stelle(G, TUER[0] + (G.platz - 1) * 0.7, TUER[1], 'haus');
+          if (vorher === 'nacht') stelle(G, TUER[0] + (G.platz - 1) * 0.7, TUER[1] + 0.6, 'gast');
           else { var o = ORTE[(G.platz * 3 + tag) % ORTE.length]; stelle(G, o[1], o[2], o[0]); G.kurs = Math.atan2(o[3] - o[1], o[4] - o[2]); G.spruch = o[5]; }
           zeigeGepaeck(G, 'wand');
           G.spruch = vorher === 'nacht' ? 'Guten Morgen!' : G.spruch;
         }
-        if (was === 'regen') { var sp = STALL[G.platz]; G.ort = null; G.spruch = 'Schnell in den Stall!'; nimmPlan(G, [['geh', sp[2]], ['punkt', sp[0], sp[1]], ['schutz']]); }
-        else if (was === 'nacht') { G.ort = null; G.spruch = 'Gute Nacht! Bis morgen!'; nimmPlan(G, G.da ? [['geh', 'haus'], ['rein']] : []); if (!G.da) zeigeGepaeck(G, 'wand'); }
-        else if (was === 'abreise') { G.ort = null; G.spruch = 'Heute fahren wir leider schon heim.'; nimmPlan(G, [['geh', 'haus'], ['punkt', WAND[G.platz][0], WAND[G.platz][1] + 0.8], ['nimm'], ['geh', 'bus'], ['punkt', EINSTIEG[0] - G.platz * 0.5, EINSTIEG[1] + G.platz * 0.9], ['bus']]); }
+        if (was === 'regen') { var sp = HAEUSER.SPIELPLAETZE[G.platz]; G.ort = null; G.spruch = 'Schnell ins Gästehaus!'; nimmPlan(G, zuHaus(G, 'gast').concat([['punkt', sp[0], sp[1]], ['schutz', sp[2], sp[3]]])); }
+        else if (was === 'essen') { G.ort = null; G.spruch = HAEUSER.essenszeit() === 'frueh' ? 'Frühstück!' : 'Abendbrot! Ich habe einen Bärenhunger!'; nimmPlan(G, essPlan(G)); }
+        else if (was === 'nacht') { G.ort = null; G.spruch = 'Gute Nacht! Bis morgen!'; nimmPlan(G, G.da ? bettPlan(G) : []); if (!G.da) zeigeGepaeck(G, 'wand'); }
+        else if (was === 'tor') { G.ort = null; G.spruch = 'Ich habe meine Laterne dabei! Wann geht es los?'; nimmPlan(G, [['geh', 'suedTor'], ['punkt', -1.4 + G.platz * 1.4, 43.2], ['warte', 9999, -1.4 + G.platz * 1.4, 50]]); }
+        else if (was === 'abreise') { G.ort = null; G.spruch = 'Heute fahren wir leider schon heim.'; var Wa = WAND[G.platz]; nimmPlan(G, zuHaus(G, 'gast').concat([['punkt', Wa[0] + 0.3, Wa[1] + 0.3], ['nimm']], HAEUSER.rausWeg(44, 0), [['geh', 'bus'], ['punkt', EINSTIEG[0] - G.platz * 0.5, EINSTIEG[1] + G.platz * 0.9], ['bus']])); }
         else nimmPlan(G, []);
       }
       if (!G.da) return;
@@ -368,10 +424,11 @@ var FERIEN = (function () {
         if (G.laeuft === 0 && !G.traegt) f.setzePose('winken');
       }
       if (G.blase) { G.blasZeit -= dt; G.blase.visible = G.blasZeit > 0; }
-      if (G.gruss <= 0) f.setzePose(G.traegt && G.wer.gepaeck === 'koffer' ? 'tragen' : 'steh');
+      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.liegt ? 'liegen' : 'bank'); }
+      else if (G.gruss <= 0) f.setzePose(G.traegt && G.wer.gepaeck === 'koffer' ? 'tragen' : 'steh');
       f.gehe(G.phase, G.laeuft);
       f.bewege(dt);
-      f.wurzel.position.set(G.x, 0, G.z);
+      f.wurzel.position.set(G.x, G.liegt ? BETT_HOCH : 0, G.z);
       f.wurzel.rotation.y = G.kurs;
     });
   }
@@ -390,8 +447,70 @@ var FERIEN = (function () {
     if (besuchsTag() === BLEIBEN && d.stunde >= PACKEN) { abgereist = KALENDER.tag(); geschichteAus(); }
   }
 
+  // ---------- Was die Spielerin tun kann ----------
+  // Ferienkinder, die auf der Veranda auf ihr Zimmer warten
+  function wartende() { return gruppe().filter(function (G) { return G.da && G.plan[0] && G.plan[0][0] === 'zimmer'; }); }
+  // Ferienkinder, die im Stockbett liegen
+  function imBett() { return gruppe().filter(function (G) { return G.da && G.liegt; }); }
+  function zimmerOffen() { return H && zimmerTag !== KALENDER.tag() && wartende().length > 0; }
+  function geschichteOffen() {
+    var h = d.stunde;
+    return H && geschichteTag !== KALENDER.tag() && h >= HAEUSER.GESCHICHTE_AB && h < HAEUSER.GESCHICHTE_BIS && imBett().length > 0;
+  }
+  function saetze(wer) { return REDEN.SAETZE[wer] || {}; }
+  function aktionen(vor, S) {
+    if (!H || S.reitet) return;
+    var A = HAEUSER.GAST_TUER_AUSSEN;
+    if (zimmerOffen()) vor(A[0], A[1] + 0.8, 4.0, '🏡 Den Ferienkindern ihr Zimmer zeigen', zimmerZeigen);
+    if (geschichteOffen() && HAEUSER.imHaus(S.x, S.z) === 'gast') vor(S.x, S.z, 1, '📖 Gute-Nacht-Geschichte vorlesen', geschichte);
+  }
+  function zimmerZeigen() {
+    var alle = wartende(), G = alle[0];
+    zimmerTag = KALENDER.tag(); gezeigtVon = 'ich';
+    d.muenzen += 5;
+    PERSONEN.freund('lotte', 1);
+    alle.forEach(function (A) { PERSONEN.freund(A.wer.id, 1); sag(A, 'Juhu, unser Zimmer!', 2.5); });
+    STAND.speichere(); KERN.klang('gut');
+    var satz = saetze(G.wer.id).zimmer || '', lotte = saetze('lotte').zimmer || '';
+    // Erst spricht Lotte, nach dem Tipp auf den Knopf antwortet ein Kind
+    REDEN.liesVor(lotte, 'zimmer', 'lotte');
+    H.karte('<h2>🏡 Gästehaus „Sonnenschein“</h2><div class="text">Du gehst mit ' + alle.map(function (A) { return A.wer.name; }).join(', ').replace(/, ([^,]*)$/, ' und $1') +
+      ' ins Gästehaus. Jedes Kind sucht sich ein Stockbett aus und stellt sein Gepäck davor. Über jedem Bett hängt ein Schild mit dem Namen.<br><br>' +
+      'Lotte: „' + lotte + '“<br><br>+5 🪙 · ❤️ Freundschaft mit den Ferienkinder' + (alle.length > 1 ? 'n' : '') + '</div>',
+      [{ text: 'Viel Spaß hier!', aktion: function () { REDEN.liesVor(satz, 'zimmer', G.wer.id); sag(G, satz, 4); H.frei(); } }], true);
+  }
+  function geschichte() {
+    var alle = imBett(), nr = 1 + (besuchNr() * 3 + besuchsTag()) % 3, name = 'geschichte' + nr, L = saetze('lotte');
+    geschichteTag = KALENDER.tag();
+    d.muenzen += 3;
+    alle.forEach(function (A) { PERSONEN.freund(A.wer.id, 1); });
+    STAND.speichere(); KERN.klang('gut');
+    REDEN.liesVor(L[name] || '', name, 'lotte');
+    var G = alle[Math.floor(Math.random() * alle.length)];
+    H.karte('<h2>📖 Gute-Nacht-Geschichte</h2><div class="text">Du setzt dich auf eine Bettkante, Lotte bringt das dicke Geschichtenbuch, und das Licht wird ganz klein. Lotte liest:<br><br><i>' + (L[name] || '') + '</i></div>',
+      [{ text: 'Gute Nacht! 🌙', aktion: function () {
+        var s = saetze(G.wer.id).geschichte || '';
+        REDEN.liesVor(s, 'geschichte', G.wer.id); sag(G, s, 4);
+        KERN.meldung('📖 Die Ferienkinder schlafen ein.  +3 🪙  ❤️', 'perfekt');
+        H.frei();
+      } }], true);
+  }
+  function hinweis() {
+    if (!H) return '';
+    if (zimmerOffen() && nahAmHof()) return '🏡 Die Ferienkinder warten vor dem Gästehaus „Sonnenschein“ (❗) mit ihrem Gepäck. Zeig ihnen ihr Zimmer!';
+    if (geschichteOffen()) return '📖 Die Ferienkinder liegen im Gästehaus „Sonnenschein“ in ihren Stockbetten (❗). Geh hinein und lies ihnen eine Gute-Nacht-Geschichte vor (bis 21 Uhr).';
+    return '';
+  }
+  function marke() {
+    if (!H) return null;
+    if (zimmerOffen()) { var A = HAEUSER.GAST_TUER_AUSSEN; return { x: A[0], z: A[1] + 0.3, art: 'ort' }; }
+    if (geschichteOffen()) return { x: 44, z: 0.8, art: 'ort' };
+    return null;
+  }
+
   return {
-    GAESTE: GAESTE, baue: baue, schritt: schritt, alleHeim: alleHeim,
+    GAESTE: GAESTE, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
+    zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
     besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
     kinder: function () { return kinder; }, bus: function () { return bus; }, lage: lage
   };

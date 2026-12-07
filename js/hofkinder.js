@@ -55,13 +55,15 @@ var HOFKINDER = (function () {
     maschVor: [12, 22.8], maschTor: [12, 27.4], suedTor: [0, 44.5], draussen: [0, 63],
     putzVor: [-4.2, 16.2], putz: [-11.8, 15.2], weideTor: [-16.6, -1.6], weideIn: [-21.5, -2],
     ostHof: [16, -0.6], rad: [19.6, -10.2],
-    haus: [13, -12.6], zufahrt: [21.3, -16], bus: [19.3, -24.6]          // für die Ferienkinder (js/ferienkinder.js): Wohnhaus, Zufahrt, Bushalt
+    haus: [13, -12.6], zufahrt: [21.3, -16], bus: [19.3, -24.6],         // für die Ferienkinder (js/ferienkinder.js): Wohnhaus, Zufahrt, Bushalt
+    hofweg: [27.5, -12.2], hofOst: [38.5, -13.2], bauer: [43.2, -15.9], gast: [43.05, -4.6]   // zum Bauernhaus und Gästehaus (js/haeuser.js)
   };
   var KANTEN = [['westTor', 'g0'], ['g0', 'g1'], ['g1', 'g2'], ['g2', 'gO'], ['gO', 'ostTor'], ['ostTor', 'hofSO'], ['hofSO', 'wegN'], ['wegN', 'kreuz'],
     ['kreuz', 'trainTor'], ['trainTor', 'trainIn'], ['kreuz', 'turnTor'], ['turnTor', 'turnIn'], ['kreuz', 'longeVor'], ['longeVor', 'longeTor'], ['longeTor', 'longeMitte'],
     ['kreuz', 'maschVor'], ['maschVor', 'maschTor'], ['kreuz', 'suedTor'], ['suedTor', 'draussen'], ['wegN', 'putzVor'], ['putzVor', 'putz'],
     ['westTor', 'weideTor'], ['weideTor', 'weideIn'], ['ostTor', 'ostHof'], ['ostHof', 'rad'],
-    ['ostHof', 'haus'], ['rad', 'haus'], ['rad', 'zufahrt'], ['zufahrt', 'bus']];
+    ['ostHof', 'haus'], ['rad', 'haus'], ['rad', 'zufahrt'], ['zufahrt', 'bus'],
+    ['zufahrt', 'hofweg'], ['rad', 'hofweg'], ['hofweg', 'hofOst'], ['hofOst', 'bauer'], ['hofOst', 'gast']];
   // Das Netz selbst (kürzester Weg von Punkt zu Punkt) rechnet PERSONEN.netz in js/personen.js
   var netz = null;
   function baueNetz() {

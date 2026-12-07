@@ -619,8 +619,22 @@ var REDEN = (function () {
     // Lotte (js/zucht.js)
     lotte: {
       geburt_verpasst: 'Heute Nacht ist das Fohlen gekommen! Ich habe ganz leise zugeschaut. Es steht schon und trinkt bei seiner Mama.',
-      fest: 'Morgen feiern wir ein Fest für das Fohlen! Am Pavillon gibt es Kuchen, und dann machen wir ein Gruppenfoto mit der Mama und dem Kleinen.'
-    }
+      fest: 'Morgen feiern wir ein Fest für das Fohlen! Am Pavillon gibt es Kuchen, und dann machen wir ein Gruppenfoto mit der Mama und dem Kleinen.',
+      // Bauernhaus und Gästehaus (js/haeuser.js, js/ferienkinder.js)
+      abendbrot: 'Setz dich zu uns! Es gibt frisches Brot, Käse vom Nachbarhof und Tomaten aus unserem Garten. Draußen schmeckt es am besten.',
+      abendbrot_regen: 'Bei dem Regen essen wir heute in der Küche. Rück ruhig ran, am Herd ist es schön warm. Es gibt Kartoffelsuppe!',
+      zimmer: 'Willkommen im Gästehaus Sonnenschein! Jeder bekommt ein Stockbett. Euer Gepäck stellt ihr davor, und um acht Uhr gibt es Frühstück.',
+      geschichte1: 'Es war einmal ein kleines Pony namens Wolke. Wolke wollte unbedingt wissen, wohin der Wind jeden Abend verschwindet. Also trabte es über die Wiese, am Bach entlang, bis hinauf auf den höchsten Hügel. Dort oben war es ganz still, und Wolke merkte: Der Wind geht abends auch schlafen, genau wie wir. Also legte sich Wolke ins weiche Gras, und der Mond deckte es mit seinem Licht zu. Gute Nacht!',
+      geschichte2: 'Auf einem alten Hof wohnte eine Stallkatze, die jede Nacht die Pferde zählte. Eins, zwei, drei, vier, fünf, sechs. Eines Nachts zählte sie sieben! Erschrocken schlich sie durch den Stall. In der letzten Box lag ein winziges Fohlen, gerade geboren, und kuschelte sich an seine Mama. Die Katze schnurrte leise, rollte sich neben die Box und passte bis zum Morgen auf das Kleine auf. Gute Nacht!',
+      geschichte3: 'Ein junges Pferd hatte Angst vor der Dunkelheit. Da flog ein Glühwürmchen herbei und sagte: Ich leuchte dir den Weg. Gemeinsam gingen sie über die Weide. Bald kamen noch mehr Glühwürmchen, zehn, zwanzig, hundert, bis die ganze Wiese funkelte wie ein Sternenhimmel. Das Pferd staunte und vergaß seine Angst. Seitdem freut es sich jeden Abend auf die Nacht. Gute Nacht!'
+    },
+    // Die Ferienkinder, wenn man ihnen ihr Zimmer im Gästehaus zeigt (js/ferienkinder.js)
+    frieda: { zimmer: 'Ein Stockbett! Darf ich oben schlafen? Bitte, bitte!', geschichte: 'Noch eine Geschichte? Nein, ich bin schon so müde. Gute Nacht!' },
+    tom: { zimmer: 'Cool, hier riecht es nach Holz! Ich stelle meinen Rucksack hierhin, dann finde ich ihn auch wieder.', geschichte: 'Die war gut. Morgen erzähle ich sie meinem Bruder am Telefon. Gute Nacht!' },
+    nele: { zimmer: 'Wie gemütlich! Vom Fenster aus kann ich die Pferde malen.', geschichte: 'Davon male ich morgen ein Bild. Gute Nacht!' },
+    carla: { zimmer: 'Wie viele Kinder haben hier schon geschlafen? Und warum heißt das Haus Sonnenschein?', geschichte: 'Ist das wirklich passiert? Egal, sie war schön. Gute Nacht!' },
+    oskar: { zimmer: 'Ganz schön hoch, das obere Bett. Aber ich trau mich!', geschichte: 'Jetzt habe ich gar keine Angst mehr vor der Dunkelheit. Gute Nacht!' },
+    jule: { zimmer: 'Das ist ja fast wie in einer Hütte am Meer. Ich nehme das Bett am Fenster!', geschichte: 'Zu Hause erzählt mir das niemand. Danke! Gute Nacht!' }
   };
 
   return {

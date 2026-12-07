@@ -119,6 +119,7 @@ WELTEN.hof = (function () {
     STURM.baueHof(ctx);
     HOFTAG.baue(ctx);
     HOFKINDER.baue(ctx);
+    HAEUSER.baue(ctx);                               // Bauernhaus und Gästehaus (js/haeuser.js)
     FERIEN.baue(ctx);
     AUSREISSER.baueHof(ctx);
     DIEBSTAHL.baueHof(ctx);
@@ -142,7 +143,7 @@ WELTEN.hof = (function () {
     // das Pferd, das man mitgenommen hat, ist jetzt draußen (dort steht sein Doppelgänger): hier unsichtbar
     if (an) { gastPferd = S.fuehrt || S.reitet || null; if (gastPferd) gastPferd.tier.wurzel.visible = false; }
     else { if (gastPferd) gastPferd.tier.wurzel.visible = true; gastPferd = null; }
-    if (an) { dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); szene.userData.unterDach = false; }
+    if (an) { dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); HAEUSER.sicht(0, 0, true); szene.userData.unterDach = false; }
     else gastZeigeAlles();
   }
   // ---------- Von draußen gesehen: Kleines und Fernes wird nicht gemalt (sonst wäre es fürs iPad zu viel) ----------
@@ -372,6 +373,7 @@ WELTEN.hof = (function () {
       var bx = -78 + zuf() * 156, bz = -42 + zuf() * 118;
       var imHof = bx > -56 && bx < 58 && bz > -18 && bz < 50;
       if (imHof || aufKoppel(bx, bz, 3)) continue;
+      if (bx > 30 && bx < 62 && bz >= -27 && bz < 8) { zuf(); zuf(); continue; }     // dort stehen Bauernhaus, Gästehaus und Garten (der Zufall bleibt für die anderen Bäume gleich)
       if ((bz < -27 && bz > -40) || (bx > 6 && bx < 24 && bz < -12) || (bz > 47 && (Math.abs(bx + 34) < 5 || Math.abs(bx - 36) < 5)) || (bz > 62 && bx < 2)) continue;
       baeume.push([bx, 0, bz, 0.9 + zuf() * 0.9, zuf() < 0.35 ? 1 : 0]);
     }
@@ -382,7 +384,7 @@ WELTEN.hof = (function () {
     for (var f = 0; f < 160; f++) {
       var fx, fz;
       do { fx = -58 + zuf() * 116; fz = -16 + zuf() * 64; } while ((fx > -17 && fx < 19 && fz > -10 && fz < 12) || (Math.abs(fz - 22) < 11 && Math.abs(fx) > 21) || (fz > 24 && fz < 43 && fx > -19 && fx < 19) || (fx < -17 && fz < 7) || (fx > 17 && fx < 34 && fz > -11 && fz < 11));
-      d.position.set(fx, 0.12, fz); d.updateMatrix(); blumen.setMatrixAt(f, d.matrix); blumen.setColorAt(f, new THREE.Color(blumenFarben[f % 4]));
+      d.position.set(fx, (fx > 33 && fx < 60 && fz > -27 && fz < 6) ? -1 : 0.12, fz); d.updateMatrix();       // im Hof der Häuser keine Blumen blumen.setMatrixAt(f, d.matrix); blumen.setColorAt(f, new THREE.Color(blumenFarben[f % 4]));
     }
     szene.add(blumen);
     // Bank und Heuballen am Hofplatz, Wassertrog
@@ -860,7 +862,7 @@ WELTEN.hof = (function () {
     pferde.forEach(function (P) { if (P.ort !== 'weide') return; var e = Math.hypot(P.x - S.x, P.z - S.z); if (e < bd) { bd = e; best = P; } });
     return best;
   }
-  function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z); }
+  function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z) || !!HAEUSER.imHaus(S.x, S.z); }
   function darfAufsteigen() { var P = aufsteigPferd(); return !!P && !HOFLEBEN.fuehrtFohlen() && !ZUCHT.schont(P); }
   function steigeAuf(still) {
     var P = aufsteigPferd();
@@ -933,7 +935,7 @@ WELTEN.hof = (function () {
       if (!P.sprung) { var vorher = P.x + P.z; stossStamm(P, 0.75); if (vorher !== P.x + P.z && P.tempo > 2) P.tempo *= 0.5; }
     }
     if (koppel && P.tempo > 4) { P.st.fit = Math.min(1, (P.st.fit || 0) + dt * 0.003); P.st.hunger = Math.min(1, P.st.hunger + dt * 0.0012); }
-    if ((P.x > STALL.x0 - 1.1 && P.x < STALL.x1 + 1.1 && P.z > STALL.z0 - 1 && P.z < STALL.z1 + 1) || HOFTAG.imHaus(P.x, P.z)) {
+    if ((P.x > STALL.x0 - 1.1 && P.x < STALL.x1 + 1.1 && P.z > STALL.z0 - 1 && P.z < STALL.z1 + 1) || HOFTAG.imHaus(P.x, P.z) || HAEUSER.imHaus(P.x, P.z)) {
       P.x = alt.x; P.z = alt.z; P.tempo = 0;
       if (reitMeldung <= 0) { reitMeldung = 4; KERN.meldung('Im Stall wird nicht geritten. Steig vorher ab.', 'knapp'); }
     }
@@ -988,7 +990,7 @@ WELTEN.hof = (function () {
   function fahreRad(dt, ex, ez, st) {
     var alt = { x: S.x, z: S.z }, B = S.radBild;
     var lenk = RAD.fahre(S, dt, ex, ez, st, RAD.TEMPO.hof);
-    if ((S.x > STALL.x0 - 0.8 && S.x < STALL.x1 + 0.8 && S.z > STALL.z0 - 0.8 && S.z < STALL.z1 + 0.8) || HOFTAG.imHaus(S.x, S.z)) {
+    if ((S.x > STALL.x0 - 0.8 && S.x < STALL.x1 + 0.8 && S.z > STALL.z0 - 0.8 && S.z < STALL.z1 + 0.8) || HOFTAG.imHaus(S.x, S.z) || HAEUSER.imHaus(S.x, S.z)) {
       S.x = alt.x; S.z = alt.z; S.tempo = 0;
       reitMeldung -= dt; if (reitMeldung <= 0) { reitMeldung = 4; KERN.meldung('🚲 Drinnen wird nicht Fahrrad gefahren. Steig vorher ab.', 'knapp'); }
     }
@@ -1141,6 +1143,8 @@ WELTEN.hof = (function () {
     } else vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, null, null, 'Hier wohnt das Fohlen. Führe ein Pferd auf die Koppel: Dort darfst du ohne Sattel aufsteigen und galoppieren.');
     HOFLEBEN.aktionen(vor, S, P);
     HOFTAG.aktionen(vor, S, P, function () { return beste; });
+    HAEUSER.aktionen(vor, S, P);                       // Abendbrot (js/haeuser.js)
+    FERIEN.aktionen(vor, S, P);                        // Zimmer zeigen, Gute-Nacht-Geschichte
     FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); });     // mit dem Anhänger zum Gestüt
     ZUCHT.aktionen(vor, S, P);                         // Stallkalender, Abfohlbox, Geburt, Hoffest
     var EA = !P ? EREIGNISSE.aktion() : null;          // eine Geschichte hat hier etwas zu tun
@@ -1498,13 +1502,14 @@ WELTEN.hof = (function () {
     return dw;
   }
   function bewegeKamera(dt) {
-    var imStall = (S.x > STALL.x0 - 0.5 && S.x < STALL.x1 + 0.5 && S.z > STALL.z0 && S.z < STALL.z1) || HOFTAG.imHaus(S.x, S.z);
+    var imStall = (S.x > STALL.x0 - 0.5 && S.x < STALL.x1 + 0.5 && S.z > STALL.z0 && S.z < STALL.z1) || HOFTAG.imHaus(S.x, S.z) || !!HAEUSER.imHaus(S.x, S.z);
     drinnen += ((imStall ? 1 : 0) - drinnen) * Math.min(1, dt * 4);
     SOUND.setzeDrinnen(drinnen);
     kamGlatt(dt);
     var weit = kam.d > 45;
     dach.visible = (drinnen < 0.5 || weit) && !kamFest;
     HOFTAG.zeigeDach(dach.visible);
+    HAEUSER.sicht(S.x, S.z, weit);
     szene.userData.unterDach = !dach.visible;
     suedWand.visible = dach.visible;
     if (kamFest) { kamZiel.copy(kamFest.pos); kamBlick.copy(kamFest.blick); }
@@ -1540,6 +1545,7 @@ WELTEN.hof = (function () {
     HOFLEBEN.schritt(dt, zeit);
     STURM.schrittHof(dt, zeit);
     HOFTAG.schritt(dt, zeit);
+    HAEUSER.schritt(dt);
     EREIGNISSE.schritt(dt, 'hof', S.x, S.z);
     if (modus === 'frei') { AUSREISSER.hofSchritt(dt); DIEBSTAHL.hofSchritt(dt, zeit); }
     ZUCHT.hofSchritt(dt, zeit);
@@ -1587,10 +1593,10 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || FERIEN.hinweis() || ZUCHT.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
-    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || ZUCHT.marke() || EREIGNISSE.marke() : null;
+    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || FERIEN.marke() || ZUCHT.marke() || EREIGNISSE.marke() : null;
     if (EM && !marke) { marke = BAU.schwebeText('❗', 0.55, { schrift: 60, immerSichtbar: true }); marke.renderOrder = 6; szene.add(marke); }
     if (marke) { marke.visible = !!EM; if (EM) marke.position.set(EM.x, (EM.art === 'person' ? 2.75 : 1.1) + Math.sin(zeit * 4) * 0.12, EM.z); }
     orte.zeiger.visible = !!(aktion && aktion.text);
