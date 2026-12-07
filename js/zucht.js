@@ -32,6 +32,8 @@ var ZUCHT = (function () {
   var KALENDER_ORT = { x: 1.55, z: 1.36 };   // der Stallkalender hängt in der Stallgasse an der Wand zum Reitladen
   var LOHN = { kontrolle: 3, stroh: 2, geburt: 10, fest: 10 };
   var GROESSE_NEU = 0.5;            // ein neugeborenes Fohlen ist halb so groß wie ein Pferd
+  var GROESSE_JUNG = 0.95;          // so groß ist es mit 42 Tagen (Jungpferd); ganz groß erst, wenn das Ausbildungsheft fertig ist
+  var WACHS_TAGE = 42;
 
   // Was Tierärztin, Frau Hollmann und Lotte sagen, steht in REDEN.SAETZE (js/reden.js), damit es Aufnahmen gibt.
   function satz(wer, name) { return (REDEN.SAETZE[wer] || {})[name] || ''; }
@@ -168,11 +170,18 @@ var ZUCHT = (function () {
     if (!e || fohlen) return;
     var tier = HERDE.bauePferd({ fell: e.fell, saat: 41 });
     tier.setzeSattel(false); tier.setzeZaum(false);
-    tier.wurzel.scale.setScalar(GROESSE_NEU);
     H.szene.add(tier.wurzel);
-    fohlen = { tier: tier, x: 0, z: 0, kurs: 0, tempo: 0, phase: 0, blick: 0, tief: 0, wackel: 0, id: z.fohlen, warte: 0, versatz: 0.6 };
+    fohlen = { tier: tier, x: 0, z: 0, kurs: 0, tempo: 0, phase: 0, blick: 0, tief: 0, wackel: 0, id: z.fohlen, warte: 0, versatz: 0.6, gross: groesse(), leine: false, koppel: false };
+    tier.wurzel.scale.setScalar(fohlen.gross);
     var P = stute();
     if (P) { var p = boxPlatz(P); fohlen.x = p.x; fohlen.z = p.z; fohlen.kurs = p.kurs; }
+  }
+
+  // Wie groß ist es heute? Es wächst jeden Tag ein Stück (Aufzucht, js/aufzucht.js)
+  function groesse() {
+    var z = d(), a = z.fohlen ? PFERDE.alter(z.fohlen) : 0, e = z.fohlen ? PFERDE.hol(z.fohlen) : null;
+    if (e && e.ausbildung >= 1) return 1;
+    return GROESSE_NEU + (GROESSE_JUNG - GROESSE_NEU) * Math.min(1, (a || 0) / WACHS_TAGE);
   }
 
   // ---------- Wo steht das Fohlen? ----------
@@ -183,8 +192,26 @@ var ZUCHT = (function () {
     var F = fohlen, P = stute();
     if (!F || !P) return;
     var mit = P.ort === 'hand' || P.ort === 'weide' || P.ort === 'putzplatz' || P.ort === 'steh';
-    var zx, zz, soll = 0, kursZiel = null;
-    if (mit) {
+    var zx, zz, soll = 0, kursZiel = null, S = H.S;
+    if (F.leine && (S.reitet || S.fuehrt)) F.leine = false;            // wer aufsteigt oder ein Pferd holt, lässt das Fohlen los
+    if (F.koppel && (stunde() >= 17 || stunde() < 7 || WETTER.regnet())) F.koppel = false;   // abends und bei Regen holt Lotte es zur Mama
+    if (F.leine) {
+      // am Strick: geht schräg hinter der Spielerin her
+      zx = S.x - Math.sin(S.kurs) * 1.6 + Math.cos(S.kurs) * 0.6; zz = S.z - Math.cos(S.kurs) * 1.6 - Math.sin(S.kurs) * 0.6;
+      var w0 = Math.hypot(zx - F.x, zz - F.z);
+      soll = w0 < 0.3 ? 0 : Math.min(7, w0 * 2.2);
+      if (w0 > 12) { F.x = zx; F.z = zz; }
+    } else if (F.koppel) {
+      // allein auf der Koppel: läuft von Stelle zu Stelle und grast
+      var K = H.ORT.weide.kern;
+      F.warte -= dt;
+      if (!F.koppelZiel || F.warte <= 0) { F.warte = 5 + Math.random() * 7; F.koppelZiel = [K[0] + 4 + Math.random() * (K[2] - K[0] - 8), K[1] + 3 + Math.random() * (K[3] - K[1] - 6)]; }
+      zx = F.koppelZiel[0]; zz = F.koppelZiel[1];
+      var w1 = Math.hypot(zx - F.x, zz - F.z);
+      soll = w1 < 0.4 ? 0 : Math.min(F.warte > 9 ? 5 : 1.4, w1);
+      F.blick = soll < 0.1 ? 0.8 : 0;
+      if (w1 > 80) { F.x = zx; F.z = zz; }
+    } else if (mit) {
       // ein Stück schräg hinter der Mama
       F.warte -= dt;
       if (F.warte <= 0) { F.warte = 4 + Math.random() * 5; F.versatz = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8); }
@@ -210,8 +237,8 @@ var ZUCHT = (function () {
   }
   function zeigeFohlen(dt) {
     var F = fohlen, gang = F.tempo < 0.12 ? 'steh' : F.tempo < 2.2 ? 'schritt' : F.tempo < 4.6 ? 'trab' : 'galopp';
-    F.phase += F.tempo * dt * Math.PI * 2 / ((gang === 'galopp' ? 4.19 : gang === 'trab' ? 2.9 : 1.9) * GROESSE_NEU);
-    F.tier.wurzel.position.set(F.x, -F.tief * 0.85 * GROESSE_NEU, F.z);
+    F.phase += F.tempo * dt * Math.PI * 2 / ((gang === 'galopp' ? 4.19 : gang === 'trab' ? 2.9 : 1.9) * F.gross);
+    F.tier.wurzel.position.set(F.x, -F.tief * 0.85 * F.gross, F.z);
     F.tier.wurzel.rotation.set(0, F.kurs, F.wackel);
     F.tier.setzeKopfTief(F.blick);
     F.tier.bewege(gang, F.phase, 1, -1, dt);
@@ -520,7 +547,10 @@ var ZUCHT = (function () {
     if (szeneLaeuft) { geburtSchritt(dt, zeit); return; }
     bewegeFohlen(dt, zeit);
     ruhig -= dt;
-    if (ruhig <= 0) { ruhig = 1; zeigeBauch(); zeigeStroh(); zeigeFest(); }
+    if (ruhig <= 0) {
+      ruhig = 1; zeigeBauch(); zeigeStroh(); zeigeFest();
+      if (fohlen && !szeneLaeuft) { var g = groesse(); if (Math.abs(g - fohlen.gross) > 0.001) { fohlen.gross = g; fohlen.tier.wurzel.scale.setScalar(g); } }
+    }
   }
   function hofStart() {
     if (!H) return;
@@ -540,6 +570,11 @@ var ZUCHT = (function () {
     baueHof: baueHof, hofStart: hofStart, hofSchritt: hofSchritt, aktionen: aktionen, hinweis: hinweis, dringend: dringend, marke: marke,
     schont: schont, schonText: schonText, istStute: istStute, arztKnoepfe: arztKnoepfe, imGestuet: imGestuet, decke: decke, nacht: nacht,
     laeuft: function () { return !!szeneLaeuft; },
+    // Für die Aufzucht (js/aufzucht.js): das Fohlen auf dem Hof, Strick und Koppel
+    zoegling: function () { var z = d(); return fohlen && z.fohlen && z.benannt && !szeneLaeuft ? fohlen : null; },
+    leine: function (an) { if (fohlen) { fohlen.leine = !!an; if (an) fohlen.koppel = false; } },
+    koppel: function (an) { if (fohlen) { fohlen.koppel = !!an; fohlen.leine = false; fohlen.koppelZiel = null; fohlen.warte = 0; if (an) { fohlen.x = H.ORT.weide.tor[0] - 4; fohlen.z = H.ORT.weide.tor[1]; } } },
+    mama: stute,
     zustand: function () { var z = d(); return { phase: z.phase, stute: z.stute, hengst: z.hengst, tage: tage(), geburtsTag: z.gedeckt ? geburtsTag() : null, fohlen: z.fohlen ? PFERDE.hol(z.fohlen) : null, aufgabe: aufgabe() }; },
     test: {
       decke: function (stuteId, hengstId) { var z = d(); z.phase = 'bereit'; z.stute = stuteId; decke(hengstId || 'nordstern'); ruhig = 0; },

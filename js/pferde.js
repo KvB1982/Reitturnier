@@ -19,8 +19,11 @@ var PFERDE = (function () {
 
   // ---------- Zum Einstellen ----------
   var TAGE_JE_JAHR = 28;                   // ein Jahr im Spiel hat vier Jahreszeiten mit je 7 Tagen
-  // Ab so vielen Tagen ist ein Pferd ein Jährling, ein Jungpferd, ein Reitpferd
-  var STUFEN = [[0, 'fohlen', 'Fohlen'], [14, 'jaehrling', 'Jährling'], [28, 'jungpferd', 'Jungpferd'], [42, 'reitpferd', 'Reitpferd']];
+  // Ab so vielen Tagen ist ein junges Pferd ein Absetzer, ein Jährling, ein Jungpferd (Aufzucht, js/aufzucht.js).
+  // Ein Reitpferd ist es erst, wenn sein Ausbildungsheft fertig ist (ausbildung = 1).
+  var STUFEN = [[0, 'fohlen', 'Fohlen'], [14, 'absetzer', 'Absetzer'], [28, 'jaehrling', 'Jährling'], [42, 'jungpferd', 'Jungpferd']];
+  // Das alte Hof-Fohlen wächst nicht nach Tagen, sondern mit der Pflege (STAND.daten.fohlen.wuchs, 0 bis 1)
+  var WUCHS = [[0, 'fohlen', 'Fohlen'], [0.3, 'absetzer', 'Absetzer'], [0.6, 'jaehrling', 'Jährling'], [1, 'jungpferd', 'Jungpferd']];
 
   function heute() { return typeof KALENDER !== 'undefined' ? KALENDER.tag() : (d.tag || 1); }
   function fest(id) { for (var i = 0; i < HOF_PFERDE.length; i++) if (HOF_PFERDE[i].id === id) return HOF_PFERDE[i]; return null; }
@@ -47,10 +50,11 @@ var PFERDE = (function () {
   }
   // In welcher Altersstufe ist es? Gibt { id, name } zurück.
   function stufe(id) {
-    var a = alter(id);
-    if (id === 'fohlen' && d.fohlen) return d.fohlen.gross ? { id: 'jaehrling', name: 'Jährling' } : { id: 'fohlen', name: 'Fohlen' };
-    if (a === null) return { id: 'reitpferd', name: 'Reitpferd' };
+    var a = alter(id), e = d.register[id];
+    if (e && e.ausbildung >= 1) return { id: 'reitpferd', name: 'Reitpferd' };
     var s = STUFEN[0];
+    if (id === 'fohlen' && d.fohlen) { var w = d.fohlen.gross ? 1 : d.fohlen.wuchs || 0; WUCHS.forEach(function (z) { if (w >= z[0]) s = z; }); return { id: s[1], name: s[2] }; }
+    if (a === null) return { id: 'reitpferd', name: 'Reitpferd' };
     STUFEN.forEach(function (z) { if (a >= z[0]) s = z; });
     return { id: s[1], name: s[2] };
   }
@@ -73,7 +77,7 @@ var PFERDE = (function () {
       id: id, name: name, fell: def.fell || e.fell || 'brauner', art: def.art || e.art || '',
       tempo: def.tempo || e.tempo || 3, sprung: def.sprung || e.sprung || 3, ausdauer: def.ausdauer || e.ausdauer || 3,
       vater: e.vater || null, mutter: e.mutter || null, geboren: e.geboren, alter: alter(id), stufe: stufe(id),
-      besitzer: besitzer(id), box: e.box === undefined ? null : e.box, ausbildung: e.ausbildung || 0, imStall: !!fest(id), fort: e.fort || null
+      besitzer: besitzer(id), box: e.box === undefined ? null : e.box, ausbildung: e.ausbildung || 0, heft: e.heft || null, imStall: !!fest(id), fort: e.fort || null
     };
   }
   // Alle Pferde im Register. Mit einem Filter nur die, die passen: PFERDE.alle(function (p) { return p.stufe.id === 'fohlen'; })
@@ -103,7 +107,7 @@ var PFERDE = (function () {
   function aendere(id, was) {
     var e = d.register[id];
     if (!e || !was) return false;
-    ['name', 'besitzer', 'box', 'ausbildung', 'vater', 'mutter', 'geboren', 'fort'].forEach(function (k) { if (was[k] !== undefined) e[k] = was[k]; });
+    ['name', 'besitzer', 'box', 'ausbildung', 'vater', 'mutter', 'geboren', 'fort', 'tempo', 'sprung', 'ausdauer', 'heft'].forEach(function (k) { if (was[k] !== undefined) e[k] = was[k]; });
     STAND.speichere();
     return true;
   }
