@@ -143,6 +143,7 @@ var WETTER = (function () {
     gewitter: function () { return d.wetter === 'gewitter'; },
     // darf heute ein Gewitter kommen? (für das Gewitter unterwegs im Ausritt)
     gewitterErlaubt: function () { return d.gewitterTag === undefined || d.tag - d.gewitterTag >= GEWITTER_PAUSE; },
+    stunde: function () { return d.stunde; },
     schritt: schritt, tageszeit: tageszeit, istNacht: function () { return istNacht(d.stunde); },
     regnet: function () { return d.wetter === 'regen' || d.wetter === 'gewitter'; },
     text: function () { return (d.wetter === 'sonne' && istNacht(d.stunde) ? '🌙' : BILD[d.wetter]) + ' ' + tageszeit(); },

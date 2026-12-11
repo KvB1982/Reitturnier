@@ -77,12 +77,17 @@ WELTEN.hof = (function () {
     // Boden
     // die Wiese des Hofs; rundherum geht das große Land weiter (js/land.js, gebaut in js/hoftag.js)
     var HR = LAND.HOFR, wiese = BAU.netz(new THREE.PlaneGeometry(HR.x1 - HR.x0 + 4, HR.z1 - HR.z0 + 4), 0x7cc35a, szene, (HR.x0 + HR.x1) / 2, 0, (HR.z0 + HR.z1) / 2 + LAND.DZ);
-    wiese.rotation.x = -Math.PI / 2; wiese.castShadow = false;
+    wiese.rotation.x = -Math.PI / 2; wiese.castShadow = false; NATUR.koernig(wiese.material);
     function flaeche(x0, z0, x1, z1, farbe, y) {
       var f = BAU.netz(new THREE.PlaneGeometry(x1 - x0, z1 - z0), farbe, szene, (x0 + x1) / 2, y || 0.02, (z0 + z1) / 2);
-      f.rotation.x = -Math.PI / 2; f.castShadow = false;
+      f.rotation.x = -Math.PI / 2; f.castShadow = false; NATUR.koernig(f.material);       // Sand und Kies mit Körnern statt glatt
       return f;
     }
+    // Die Koppel ist abgegrast: kürzeres, gelblicheres Gras als die Wiese, am Tor und an der Tränke ist die Erde blank getreten
+    var WP = ORT.weide.platz; flaeche(WP[0], WP[1], WP[2], WP[3], 0x8fbe55, 0.012);
+    [[-21, -1, 4.2], [-27, 2, 2.6], [-24, -6, 2.2], [-56, -15, 2.4], [-98, -8, 2.4], [-70, -4, 1.8], [-45, -8, 1.6]].forEach(function (q) {
+      var kahl = BAU.netz(new THREE.CircleGeometry(q[2], 14), 0xa8946a, szene, q[0], 0.017, q[1]); kahl.rotation.x = -Math.PI / 2; kahl.scale.y = 0.7; kahl.castShadow = false; NATUR.koernig(kahl.material, 1.4);
+    });
     flaeche(-16, -9, 18, 11, 0xd9c9a3);                       // Hofplatz rund um den Stall
     flaeche(-3, 11, 3, 52, 0xd9c9a3);                         // Weg nach Sueden, durch das Tor hinaus ins Gruene
     flaeche(-22, 20, 22, 24, 0xd9c9a3);                       // Querweg zu den Plaetzen
@@ -301,7 +306,7 @@ WELTEN.hof = (function () {
     var SAND = 0xe3cf9c;
     function sandPlatz(r) {
       var f = BAU.netz(new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]), SAND, szene, (r[0] + r[2]) / 2, 0.025, (r[1] + r[3]) / 2);
-      f.rotation.x = -Math.PI / 2; f.castShadow = false;
+      f.rotation.x = -Math.PI / 2; f.castShadow = false; NATUR.koernig(f.material, 1.3);
     }
     // Trainingsplatz (Westen) und Turnierplatz (Osten)
     sandPlatz(ORT.training.platz); zaunRechteck(ORT.training.platz, { seite: 'o', bei: 22, breit: 4 });
@@ -459,19 +464,22 @@ WELTEN.hof = (function () {
     var W = ORT.weide, B = W.bach;
     // Der Bach ist ein Band aus Vierecken entlang seiner Linie: unten das sandige Ufer, darüber das Wasser
     function band(breit, farbe, y, glatt) {
-      var ecken = [], nr = [];
+      var ecken = [], nr = [], uv = [];
       B.forEach(function (q, i) {
         var a = B[Math.max(0, i - 1)], b = B[Math.min(B.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         var nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
         ecken.push(q[0] - nx * breit / 2, y, q[1] - nz * breit / 2, q[0] + nx * breit / 2, y, q[1] + nz * breit / 2);
+        uv.push(0, i, 1, i);
         if (i) { var k = i * 2; nr.push(k - 2, k, k - 1, k - 1, k, k + 1); }
       });
       var geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3)); geo.setIndex(nr); geo.computeVertexNormals();
-      var m = BAU.netz(geo, new THREE.MeshStandardMaterial({ color: farbe, roughness: glatt ? 0.25 : 0.95, side: THREE.DoubleSide }), szene, 0, 0, 0);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(nr); geo.computeVertexNormals();
+      var wmat = glatt ? NATUR.wasser('band') : NATUR.koernig(new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.95 }));
+      wmat.side = THREE.DoubleSide;
+      var m = BAU.netz(geo, wmat, szene, 0, 0, 0);
       m.castShadow = false;
     }
-    band(4.2, 0xcdbb8a, 0.022); band(2.6, 0x58a8dc, 0.034, true);
+    band(4.6, 0xb7a476, 0.022); band(3.2, 0x58a8dc, 0.034, true);
     [[-77.4, -22, 0], [-73.3, -13.5, 1], [-76.4, -6, 2], [-73.6, 2.5, 3], [-79.6, -15.5, 4]].forEach(function (q) { MODELLE3D.setze('schilf', szene, { x: q[0], z: q[1], dreh: q[2], hoehe: 1.3, schatten: false }); });
     [[-70.6, -11, 1.0], [-78.8, -3.2, 0.8]].forEach(function (q) { MODELLE3D.setze('felsen', szene, { x: q[0], z: q[1], dreh: q[2] * 3, hoehe: q[2] }); kreise.push([q[0], q[1], 0.7, 0, 0]); });
     // Baumstämme: Im Schritt geht man außen herum, im Trab und Galopp springt das Pferd darüber

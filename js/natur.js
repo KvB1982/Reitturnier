@@ -101,26 +101,45 @@ var NATUR = (function () {
   }
 
   // ---------- Berge am Horizont ----------
+  // Drei Ketten hintereinander, jede ein weiches Band rund um die Welt: vorn bewaldete Hügel, dahinter blaugraue Berge,
+  // ganz hinten blasse Gipfel mit Schnee. Die Kammlinie ist aus vielen Wellen zusammengesetzt (große Rücken, kleine Zacken),
+  // die Farben werden nach hinten blasser – so wie Berge im Dunst aussehen. Vorher waren es spitze Kegel und Halbkugeln.
   function berge(szene, mx, mz, radius, saat) {
-    var zf = saat || 9, i, g = new THREE.Group();
+    var zf = saat || 9, g = new THREE.Group();
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    function mat(farbe) { return new THREE.MeshStandardMaterial({ color: farbe, roughness: 1, flatShading: true, fog: false }); }
-    var fels = [mat(0x7b8ea6), mat(0x8497ae), mat(0x6f8299)], schnee = mat(0xffffff), wald = [mat(0x5f9a58), mat(0x6aa860), mat(0x558f52)];
-    // vorne: sanfte, bewaldete Hügel. Dahinter: hohe Berge mit Schnee.
-    for (i = 0; i < 26; i++) {
-      var hw = i / 26 * 6.283 + zuf() * 0.2, hr = radius * (0.7 + zuf() * 0.12), gr = 130 + zuf() * 120;
-      var hm = new THREE.Mesh(new THREE.SphereGeometry(gr, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), wald[i % 3]);
-      hm.position.set(mx + Math.sin(hw) * hr, -8, mz + Math.cos(hw) * hr); hm.scale.y = 0.3 + zuf() * 0.3; g.add(hm);
-    }
-    for (i = 0; i < 30; i++) {
-      var bw = i / 30 * 6.283 + zuf() * 0.14, br = radius * (1 + zuf() * 0.22), bh = 190 + zuf() * 250, bb = 150 + zuf() * 110;
-      var b = new THREE.Mesh(new THREE.ConeGeometry(bb, bh, 6 + (i % 3)), fels[i % 3]);
-      b.position.set(mx + Math.sin(bw) * br, bh / 2 - 12, mz + Math.cos(bw) * br); b.rotation.y = zuf() * 3; g.add(b);
-      if (bh > 250) {
-        var sh = bh * (0.2 + zuf() * 0.12), s = new THREE.Mesh(new THREE.ConeGeometry(bb * sh / bh * 1.04, sh, 6 + (i % 3)), schnee);
-        s.position.set(b.position.x, bh - sh / 2 - 11.5, b.position.z); s.rotation.y = b.rotation.y; g.add(s);
+    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, side: THREE.DoubleSide });
+    function kette(o) {
+      var N = 220, R = 7, pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color(), wellen = [], i, k;
+      for (i = 0; i < o.wellen.length; i++) wellen.push([o.wellen[i][0], o.wellen[i][1], zuf() * 6.283, o.wellen[i][2] || 1]);
+      function kamm(a) {
+        var h = 0, sum = 0;
+        for (var q = 0; q < wellen.length; q++) { var W = wellen[q]; h += W[1] * Math.pow(1 - Math.abs(Math.sin(W[0] * a * 0.5 + W[2])), W[3]); sum += W[1]; }
+        return o.fuss + o.hoch * h / sum;
       }
+      for (i = 0; i <= N; i++) {
+        var a = i / N * 6.283185, top = kamm(a), sn = Math.sin(a), cs = Math.cos(a);
+        for (k = 0; k <= R; k++) {
+          var t = k / R, form = Math.pow(t, o.steil || 1.25);                                     // unten flach auslaufend, oben steiler
+          var rippe = Math.sin(a * o.rippen + k * 0.9) * (1 - t) * o.tief * 0.5 + Math.sin(a * o.rippen * 2.7 + k * 1.7) * (1 - t) * o.tief * 0.25;      // Rippen und Täler im Hang
+          var r = radius * o.weit + o.tief * (t - 1) + rippe, y = -14 + (top + 14) * form;
+          pos.push(mx + sn * r, y, mz + cs * r);
+          var hf = y / (o.fuss + o.hoch);
+          c.setHex(o.unten).lerp(c2.setHex(o.oben), Math.max(0, Math.min(1, hf * 1.25)));
+          if (o.schnee) { var sg = o.schnee + Math.sin(a * 23 + k) * 0.05 + Math.sin(a * 7.3) * 0.06; if (hf > sg) c.lerp(c2.setHex(0xf4f7fb), Math.min(1, (hf - sg) * 9)); }
+          c.multiplyScalar(0.94 + 0.1 * Math.sin(a * o.rippen * 1.3 + k * 2.1));                  // Licht und Schatten in den Rippen
+          col.push(c.r, c.g, c.b);
+          if (i < N && k < R) { var v = i * (R + 1) + k; idx.push(v, v + R + 1, v + 1, v + 1, v + R + 1, v + R + 2); }
+        }
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      var m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; g.add(m);
     }
+    // wellen: [wie viele rund um die Welt, wie stark, wie spitz]
+    kette({ weit: 1.22, fuss: 130, hoch: 330, tief: 240, rippen: 31, steil: 1.5, unten: 0x93a9c4, oben: 0xa9b9cf, schnee: 0.62, wellen: [[3, 1, 1.2], [7, 0.8, 1.6], [13, 0.55, 2.2], [29, 0.22, 1.5], [61, 0.08, 1]] });
+    kette({ weit: 1.02, fuss: 80, hoch: 190, tief: 200, rippen: 23, steil: 1.35, unten: 0x6f8fa0, oben: 0x8ba0b4, schnee: 0.9, wellen: [[2, 1, 1], [5, 0.9, 1.4], [11, 0.5, 1.8], [23, 0.2, 1.3], [47, 0.07, 1]] });
+    kette({ weit: 0.8, fuss: 26, hoch: 78, tief: 170, rippen: 17, steil: 1.1, unten: 0x5d9a55, oben: 0x6c9f74, wellen: [[3, 1, 1], [5, 0.8, 1], [9, 0.5, 1.2], [19, 0.18, 1], [37, 0.06, 1]] });
     szene.add(g);
     return g;
   }
@@ -205,5 +224,107 @@ var NATUR = (function () {
     return T;
   }
 
-  return { himmel: himmel, berge: berge, tier: tier };
+
+  // ---------- Körniger Boden: Wiese, Wege, Sand und Straßen sehen nicht mehr aus wie glatt angemalt ----------
+  // Ein kleines Rausch-Bild (einmal gemalt) wird in drei Größen über den Boden gelegt – immer an derselben Stelle der Welt,
+  // egal zu welcher Form der Boden gehört. Fein = Halme und Körner, mittel = Flecken, grob = große Wolken in der Wiese.
+  var kornBild = null, uhr = { value: 0 };
+  function korn() {
+    if (kornBild) return kornBild;
+    var N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+    var g = c.getContext('2d'), d = g.createImageData(N, N), zf = 77, x, y, k;
+    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
+    // weiches Rauschen, das an den Rändern nahtlos weitergeht: Gitter mit „gitter“ Feldern, dazwischen weich gemischt
+    function feld(gitter) {
+      var w = [], i; for (i = 0; i < gitter * gitter; i++) w.push(zuf());
+      return function (px, py) {
+        var u = px / N * gitter, v = py / N * gitter, i0 = Math.floor(u), k0 = Math.floor(v), fu = u - i0, fv = v - k0;
+        fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv);
+        function e(a, b) { return w[((b % gitter) + gitter) % gitter * gitter + ((a % gitter) + gitter) % gitter]; }
+        return (e(i0, k0) * (1 - fu) + e(i0 + 1, k0) * fu) * (1 - fv) + (e(i0, k0 + 1) * (1 - fu) + e(i0 + 1, k0 + 1) * fu) * fv;
+      };
+    }
+    var a1 = feld(64), a2 = feld(128), b1 = feld(8), b2 = feld(19), c1 = feld(5), c2 = feld(11);
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      k = (y * N + x) * 4;
+      d.data[k] = 255 * Math.min(1, Math.max(0, 0.5 + (a1(x, y) - 0.5) * 0.9 + (a2(x, y) - 0.5) * 0.7 + (zuf() - 0.5) * 0.35));
+      d.data[k + 1] = 255 * (b1(x, y) * 0.65 + b2(x, y) * 0.35);
+      d.data[k + 2] = 255 * (c1(x, y) * 0.7 + c2(x, y) * 0.3);
+      d.data[k + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    kornBild = new THREE.CanvasTexture(c);
+    kornBild.wrapS = kornBild.wrapT = THREE.RepeatWrapping; kornBild.anisotropy = 4;
+    return kornBild;
+  }
+  // macht ein Material körnig. staerke: 1 = normal, weniger für glatte Flächen (Asphalt)
+  function koernig(mat, staerke) {
+    if (!mat || mat.userData.koernig) return mat;
+    mat.userData.koernig = true;
+    var st = (staerke === undefined ? 1 : staerke).toFixed(2);
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.kornBild = { value: korn() };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKornOrt;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKornOrt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kornBild;\nvarying vec3 vKornOrt;')
+        .replace('#include <color_fragment>', [
+          '#include <color_fragment>',
+          'vec2 kO = vKornOrt.xz;',
+          'float kFein = texture2D(kornBild, kO * 0.61).r;',
+          'float kHalm = texture2D(kornBild, kO * 0.173 + 0.31).r;',
+          'float kFleck = texture2D(kornBild, kO * 0.047 + 0.63).g;',
+          'float kWolke = texture2D(kornBild, kO * 0.0071 + 0.17).b;',
+          'float kWolke2 = texture2D(kornBild, kO.yx * 0.0113 + 0.71).g;',
+          // wie grün ist die Stelle? Nur die Wiese bekommt gelbe und dunkle Flecken, Wege und Sand nicht
+          'float kGruen = smoothstep(0.03, 0.14, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));',
+          'float kHell = 1.0 + ' + st + ' * ((kFein - 0.5) * 0.42 + (kHalm - 0.5) * 0.30 + (kFleck - 0.5) * 0.26);',
+          'diffuseColor.rgb *= kHell;',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.20, 1.07, 0.66), kGruen * smoothstep(0.48, 0.74, kWolke) * 0.75);',     // trockene, gelbliche Stellen
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.70, 0.86, 0.72), kGruen * smoothstep(0.52, 0.26, kWolke2) * 0.80);',    // sattes, dunkles Gras
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 1.04, 0.80), kGruen * smoothstep(0.58, 0.78, kFleck) * 0.6);'      // Klee-Flecken
+        ].join('\n'));
+    };
+    mat.customProgramCacheKey = function () { return 'korn' + st; };
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  // ---------- Wasser: kleine Wellen, Glitzern, zum Ufer hin flach und durchsichtig ----------
+  // rand: 'band' = Bach oder Fluss (wird zu beiden Seiten flach), 'kreis' = See (wird zum Rand flach), sonst überall gleich
+  function wasser(rand, opt) {
+    opt = opt || {};
+    var mat = new THREE.MeshStandardMaterial({ color: opt.farbe || 0x2f86c4, transparent: true, opacity: 0.9, roughness: 0.08, metalness: 0.0 });
+    mat.defines = { USE_UV: '' };
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.kornBild = { value: korn() }; sh.uniforms.wasserUhr = uhr;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKornOrt;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKornOrt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kornBild;\nuniform float wasserUhr;\nvarying vec3 vKornOrt;')
+        .replace('#include <color_fragment>', [
+          '#include <color_fragment>',
+          'vec2 wO = vKornOrt.xz; float wT = wasserUhr;',
+          'float w1 = texture2D(kornBild, wO * 0.045 + vec2(wT * 0.012, wT * 0.007)).g;',
+          'float w2 = texture2D(kornBild, wO * 0.11 - vec2(wT * 0.017, -wT * 0.011)).g;',
+          'float w3 = texture2D(kornBild, wO * 0.33 + vec2(wT * 0.03, wT * 0.021)).r;',
+          'float wWelle = (w1 + w2) * 0.5;',
+          (rand === 'band' ? 'float wUfer = 1.0 - abs(vUv.x - 0.5) * 2.0;' : rand === 'kreis' ? 'float wUfer = 1.0 - length(vUv - 0.5) * 2.0;' : 'float wUfer = 1.0;'),
+          'float wTief = smoothstep(0.0, ' + (rand === 'kreis' ? '0.16' : '0.55') + ', wUfer);',
+          // schräg angeschaut spiegelt Wasser den Himmel, von oben sieht man in die dunkle Tiefe
+          'vec3 wBlick = normalize(cameraPosition - vKornOrt); float wFlach = pow(1.0 - clamp(wBlick.y, 0.0, 1.0), 3.0);',
+          'vec3 wFarbe = mix(vec3(0.07, 0.30, 0.36), diffuseColor.rgb, 0.55 + wWelle * 0.5);',
+          'wFarbe = mix(wFarbe, vec3(0.62, 0.80, 0.93), wFlach * 0.62);',
+          'wFarbe = mix(vec3(0.42, 0.62, 0.55), wFarbe, 0.35 + 0.65 * wTief);',                  // am Ufer grünlich und hell: flaches Wasser
+          'wFarbe += vec3(0.9) * smoothstep(0.80, 0.92, w3 * 0.6 + wWelle * 0.5) * (0.25 + 0.5 * wFlach);',   // Glitzern
+          'wFarbe += vec3(0.75) * smoothstep(0.5, 0.0, wTief) * smoothstep(0.55, 0.75, w3 + 0.15 * sin(wT * 1.3 + wO.x)) * 0.5;',   // kleine Schaumkante am Ufer
+          'diffuseColor.rgb = wFarbe;',
+          'diffuseColor.a *= mix(0.25, 1.0, smoothstep(0.0, ' + (rand === 'kreis' ? '0.07' : '0.3') + ', wUfer)) * (0.80 + 0.2 * wFlach);'
+        ].join('\n'))
+        // die Wellen kippen auch das Licht ein wenig: Die Sonne glänzt in bewegten Flecken
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4((w1 - 0.5) * 0.5, 0.0, (w2 - 0.5) * 0.5, 0.0)).xyz);');
+    };
+    mat.customProgramCacheKey = function () { return 'wasser' + (rand || ''); };
+    return mat;
+  }
+
+  return { himmel: himmel, berge: berge, tier: tier, koernig: koernig, wasser: wasser, uhr: uhr };
 })();

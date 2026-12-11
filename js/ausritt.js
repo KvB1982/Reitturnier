@@ -188,16 +188,53 @@ WELTEN.ausritt = (function () {
   function band(L, breit, farbe, hoch, o) {
     o = o || {};
     var p = L.p, pos = [], idx = [], i, q = o.quer || 2;
+    // Wege und Straßen folgen dem Boden in kleinen Stücken (höchstens 2,5 m lang). Vorher lag ein Wegstück oft 30 m lang
+    // schnurgerade über einer Mulde oder steckte in einer Kuppe: Dann sah man den Weg nur fleckenweise.
+    var pfad = o.fest === undefined && !o.striche && breit <= 4;      // nur die Wege; die Straße mit ihren Strichen bleibt, wie sie war
+    if (pfad) {
+      var fein = [];
+      for (i = 0; i < p.length - 1; i++) { var st = Math.max(1, Math.ceil(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 2.5)); for (var j = 0; j < st; j++) fein.push([p[i][0] + (p[i + 1][0] - p[i][0]) * j / st, p[i][1] + (p[i + 1][1] - p[i][1]) * j / st]); }
+      fein.push(p[p.length - 1]); p = fein;
+    }
+    function oben(x, z) { var y = hoehe(x, z); if (!pfad) return y; for (var e = 0; e < 4; e++) y = Math.max(y, hoehe(x + (e % 2 ? 1.3 : -1.3), z + (e < 2 ? 1.3 : -1.3))); return Math.min(y, hoehe(x, z) + 0.3); }
     for (i = 0; i < p.length; i++) {
       var a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-      for (var k = 0; k <= q; k++) { var s = (k / q - 0.5) * breit, x = p[i][0] + nx * s, z = p[i][1] + nz * s; pos.push(x, o.fest !== undefined ? o.fest : hoehe(x, z) + hoch, z); }
+      for (var k = 0; k <= q; k++) { var s = (k / q - 0.5) * breit, x = p[i][0] + nx * s, z = p[i][1] + nz * s; pos.push(x, o.fest !== undefined ? o.fest : oben(x, z) + hoch, z); }
       if (i < p.length - 1 && !(o.striche && i % 2)) for (k = 0; k < q; k++) { var v = i * (q + 1) + k; idx.push(v, v + 1, v + q + 1, v + 1, v + q + 2, v + q + 1); }
     }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    var m = new THREE.Mesh(geo, o.material || new THREE.MeshStandardMaterial({ color: farbe, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 - (o.vorn || 0), polygonOffsetUnits: -2 - (o.vorn || 0) * 2 }));
+    var geo = new THREE.BufferGeometry(), uvs = [];
+    for (i = 0; i < p.length; i++) for (k = 0; k <= q; k++) uvs.push(k / q, i);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    var m = new THREE.Mesh(geo, o.material || NATUR.koernig(new THREE.MeshStandardMaterial({ color: farbe, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 - (o.vorn || 0), polygonOffsetUnits: -2 - (o.vorn || 0) * 2 }), o.striche ? 0 : 1.2));
     m.receiveShadow = true; szene.add(m);
     return m;
+  }
+  // Im Wald schweben kleine Lichtpunkte durch die Luft (Blütenstaub und Mücken im Sonnenlicht), abends und nachts sind es
+  // Glühwürmchen. Sie sind immer rund um die Figur und werden nur gezeigt, wenn man im Wald ist. Ein Zeichenaufruf.
+  var waldLicht = null;
+  function waldLichtSchritt(dt, zeit, x, z, tief) {
+    if (!waldLicht) {
+      if (tief < 0.05 || !szene) return;
+      var n = 150, pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(), cv = document.createElement('canvas'); cv.width = cv.height = 32;
+      var g2 = cv.getContext('2d'), gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32);
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      waldLicht = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 0.16, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff2b0 }));
+      waldLicht.frustumCulled = false; waldLicht.userData.saat = [];
+      for (var i = 0; i < n; i++) waldLicht.userData.saat.push([Math.random() * 28 - 14, 0.3 + Math.random() * 4.2, Math.random() * 28 - 14, Math.random() * 6.283]);
+      szene.add(waldLicht);
+    }
+    var dunkel = nacht || WETTER.istNacht(), M2 = waldLicht.material, y0 = hoehe(x, z);
+    M2.opacity += ((tief > 0.05 ? Math.min(1, tief * 2) * (dunkel ? 1 : 0.6) : 0) - M2.opacity) * Math.min(1, dt * 1.5);
+    waldLicht.visible = M2.opacity > 0.02;
+    if (!waldLicht.visible) return;
+    M2.color.setHex(dunkel ? 0xd8ff70 : 0xfff2b0); M2.size = dunkel ? 0.22 : 0.14;
+    var S = waldLicht.userData.saat, P = waldLicht.geometry.attributes.position;
+    for (var k = 0; k < S.length; k++) {
+      var q = S[k], px = x + ((q[0] + Math.sin(zeit * 0.31 + q[3]) * 1.2 - x % 28 + 28 + 14) % 28) - 14, pz = z + ((q[2] + Math.cos(zeit * 0.27 + q[3] * 1.7) * 1.2 - z % 28 + 28 + 14) % 28) - 14;
+      P.setXYZ(k, px, y0 + q[1] + Math.sin(zeit * 0.6 + q[3] * 3) * 0.3, pz);
+    }
+    P.needsUpdate = true;
   }
   function sperre(x, z, r) { kreise.push([x, z, r]); }
   // Ein Haus als Kasten: Mitte, Drehung, Breite (quer) und Tiefe. Daran bleibt man genau an der Wand stehen, auch an den Ecken.
@@ -229,11 +266,12 @@ WELTEN.ausritt = (function () {
     fluss = linie(FLUSS); strasse = linie(STRASSE);
     for (var k in WEGE) linien[k] = linie(WEGE[k], k === 'runde');
   }
-  var fWeg = new THREE.Color(0xc9b386), f2 = new THREE.Color();
+  var fWeg = new THREE.Color(0xc9b386), f2 = new THREE.Color(), fRand = new THREE.Color();
   function bodenFarbe(x, z, h, c) {
     var w = wald(x, z), fe = inFeld(x, z, 0);
-    if (h < WASSER + 0.2) c.setHex(0xcdbb8a);
-    else if (h < WASSER + 0.55) c.setHex(0xa9c070);
+    if (h < WASSER + 0.05) c.setHex(0xcdbb8a).lerp(f2.setHex(0x2c4a3c), Math.max(0, Math.min(1, (WASSER - h) / 1.6)));      // unter Wasser: am Ufer heller Sand, zur Mitte dunkler Grund
+    else if (h < WASSER + 0.3) c.setHex(0xa8946a);                // nasser Sand am Ufer
+    else if (h < WASSER + 0.7) c.setHex(0xa8946a).lerp(f2.setHex(0x86b85c), (h - WASSER - 0.3) / 0.4);
     else {
       c.setHex(0x78c456).lerp(f2.setHex(0x4f9a3e), Math.max(0, Math.min(1, (h - 1.5) / 9)));
       if (w) c.lerp(f2.setHex(0x4a7f38), 0.55 * w);
@@ -242,6 +280,9 @@ WELTEN.ausritt = (function () {
       c.lerp(f2.setHex(0x8f9198), glatt(6.5, 4.6, strasse.abstand(x, z, 8)));
     }
     c.multiplyScalar(0.9 + HERDE.rausch(x * 0.15, 3, z * 0.15, 6) * 0.2);
+    // zum Rand hin geht die Farbe in die des großen Lands über (js/land.js) – sonst sieht man dort eine gerade Kante in der Wiese
+    var Ql = LAND.Q, rd = Math.min(x - Ql.x0, Ql.x1 - x, z - Ql.z0, Ql.z1 - z);
+    if (rd < 36 && h > WASSER + 0.7) { LAND.farbe(x, z, h, fRand); c.lerp(fRand, Math.max(0, Math.min(1, 1 - rd / 36))); }
     return c;
   }
   // Das Ausrittgelände von weitem (für den Hof): grober Boden, See, Bach und einfache Bäume. Nichts zum Anfassen.
@@ -282,7 +323,7 @@ WELTEN.ausritt = (function () {
     var i, k, zf = 11;
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
     baut = true;
-    szene = new THREE.Scene();
+    szene = new THREE.Scene(); waldLicht = null;
     sonne = BAU.licht(szene, { schatten: 42, nebelNah: 140, nebelFern: 700, himmel: 0xa9d8f2 });
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
     daten();
@@ -309,7 +350,7 @@ WELTEN.ausritt = (function () {
     geo.computeVertexNormals();
     // Der Boden wird in 4 x 4 Stücke geteilt (alle teilen sich dieselben Punkte): So malt die Grafikkarte nur die Stücke,
     // die im Bild sind. Wo der Hof steht, bringt er seinen eigenen Boden mit (js/hof.js): dort bleibt ein Loch.
-    var idx = geo.index.array, HRl = LAND.HOFR, TEIL = 4, jeTeil = N / TEIL, teileB = [], bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    var idx = geo.index.array, HRl = LAND.HOFR, TEIL = 4, jeTeil = N / TEIL, teileB = [], bodenMat = NATUR.koernig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     for (i = 0; i < idx.length; i += 3) {
       var cx = (pos.getX(idx[i]) + pos.getX(idx[i + 1]) + pos.getX(idx[i + 2])) / 3, cz = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3;
       if (cx > HRl.x0 && cx < HRl.x1 && cz > HRl.z0 && cz < HRl.z1) continue;
@@ -344,12 +385,12 @@ WELTEN.ausritt = (function () {
     NATUR.berge(szene, MITTE[0], MITTE[1], 1900, 4);
     himmel = NATUR.himmel(szene, { wolken: 18, voegel: 4, hoch: 22 });
     // Wasser: See und Bach
-    var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, transparent: true, opacity: 0.8, roughness: 0.15 });
-    var wasser = new THREE.Mesh(new THREE.CircleGeometry(SEE[2] + 12, 40), wm);
+    var wm = NATUR.wasser('band');
+    var wasser = new THREE.Mesh(new THREE.CircleGeometry(SEE[2] + 12, 40), NATUR.wasser());
     wasser.rotation.x = -Math.PI / 2; wasser.position.set(SEE[0], WASSER, SEE[1]); szene.add(wasser);
     band(fluss, 17, 0, 0, { fest: WASSER, material: wm, quer: 1 });
     // Wege und Straße
-    for (k in linien) band(linien[k], k === 'tor' ? 4 : 2.6, 0xd2bd8e, 0.07);
+    for (k in linien) band(linien[k], k === 'tor' || k === 'osten' ? 4 : 2.6, k === 'osten' ? 0xb5a684 : 0xd2bd8e, 0.07);        // „osten“ ist der Forstweg in den großen Wald: so breit und so gefärbt wie drüben
     band(strasse, 8.4, 0x7d8088, 0.09, { quer: 4, vorn: 1 });
     band(strasse, 0.3, 0xffffff, 0.12, { quer: 1, striche: true, vorn: 2 });
     bruecken.forEach(function (b) {
@@ -1668,6 +1709,7 @@ WELTEN.ausritt = (function () {
     // tief im Wald wird es dunkler und dunstiger (js/wetter.js liest szene.userData.tief)
     var tz = nacht || (I.sitzt && I.sitzt.blick) ? 0 : TIEFWALD.tiefe(kamera.position.x, kamera.position.z);
     szene.userData.tief = (szene.userData.tief || 0) + (tz - (szene.userData.tief || 0)) * Math.min(1, dt * 0.8);
+    waldLichtSchritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z, Math.max(szene.userData.tief || 0, nacht ? 0 : seeWald(kamera.position.x, kamera.position.z)));
     lagerfeuerSchritt(modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);

@@ -310,6 +310,50 @@ var TIEFWALD = (function () {
     var sb = PLAETZE.seeblick, sby = h(sb.x, sb.z);
     k(2.0, 0.1, 0.5, HELL, 0, 0.5, 0, sb.x, sby, sb.z, 0); k(0.1, 0.5, 0.4, DUNKEL, -0.8, 0.25, 0, sb.x, sby, sb.z, 0); k(0.1, 0.5, 0.4, DUNKEL, 0.8, 0.25, 0, sb.x, sby, sb.z, 0);
     k(2.0, 0.4, 0.08, HELL, 0, 0.85, -0.25, sb.x, sby, sb.z, 0);
+
+    // ----- Unterholz: Farne, bemooste Steine, Baumstümpfe, liegende Stämme, Pilze und Beerenbüsche -----
+    // Ein echter Wald ist unten nicht leer. Alles wird nach einem festen Zufall verteilt (jedes Mal gleich), nicht auf
+    // Wegen und Plätzen, und in dieselbe Form geklebt wie der Rest (kostet keinen Zeichenaufruf).
+    var uz = 4711, hn = function (x, z) { return typeof LAND !== 'undefined' && LAND.netzHoehe ? LAND.netzHoehe(x, z) : h(x, z); };
+    function uzuf() { uz = (uz * 16807) % 2147483647; return uz / 2147483647; }
+    function amWeg(x, z) {
+      for (var w = 0; w < WEGE.length; w++) { var P = WEGE[w].p || WEGE[w][1] || []; for (var q = 0; q < P.length - 1; q++) {
+        var ax = P[q][0], az = P[q][1], bx = P[q + 1][0] - ax, bz = P[q + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+        if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 4.5) return true; } }
+      return false;
+    }
+    var GRUEN = [0x3f8a3a, 0x4c9a40, 0x357a34, 0x5aa646], gesetzt = 0;
+    for (var u = 0; u < 4000 && gesetzt < 620; u++) {
+      var ux = R.x0 + uzuf() * (R.x1 - R.x0), uzz = R.z0 + uzuf() * (R.z1 - R.z0), art = uzuf(), dreh = uzuf() * 6.283, gr = 0.75 + uzuf() * 0.6;
+      if (dichte(ux, uzz) < 0.25 || platzBei(ux, uzz, 3) || amWeg(ux, uzz)) continue;
+      if (Math.pow((ux - SEE.x) / (SEE.rx + 4), 2) + Math.pow((uzz - SEE.z) / (SEE.rz + 4), 2) < 1) continue;
+      var uy = hn(ux, uzz); gesetzt++;
+      if (art < 0.5) {                                                           // Farn: zwei flache, breite Wedel-Büschel
+        K.form(kegel, GRUEN[gesetzt % 4], ux, uy + 0.3 * gr, uzz, dreh, Math.PI, 0, 0.75 * gr, 0.6 * gr, 0.75 * gr);
+        K.form(kegel, GRUEN[(gesetzt + 1) % 4], ux + 0.25, uy + 0.2 * gr, uzz + 0.2, dreh + 1, Math.PI, 0.25, 0.5 * gr, 0.4 * gr, 0.5 * gr);
+      } else if (art < 0.63) {                                                   // Stein mit Mooskappe
+        K.form(kugel, 0x80867c, ux, uy + 0.12 * gr, uzz, dreh, 0, 0, 0.55 * gr, 0.36 * gr, 0.45 * gr);
+        K.form(kegel, 0x5d8f3c, ux, uy + 0.44 * gr, uzz, dreh, 0, 0, 0.42 * gr, 0.12 * gr, 0.34 * gr);
+      } else if (art < 0.73) {                                                   // Baumstumpf mit hellem Schnitt
+        K.form(walze, 0x5a3a22, ux, uy + 0.2 * gr, uzz, dreh, 0, 0, 0.34 * gr, 0.45 * gr, 0.34 * gr);
+        K.form(kasten, 0xc9a26a, ux, uy + 0.43 * gr, uzz, dreh, 0, 0, 0.4 * gr, 0.02, 0.4 * gr);
+        sperre(ux, uzz, 0.3 * gr);
+      } else if (art < 0.80) {                                                   // liegender Stamm, oben bemoost
+        var sl = 2.6 + uzuf() * 2.2, cs = Math.cos(dreh), sn = Math.sin(dreh);
+        K.form(walze, 0x6a4a2c, ux, uy + 0.24, uzz, dreh, 0, Math.PI / 2, 0.27, sl, 0.27);
+        K.form(kasten, 0x5d8f3c, ux, uy + 0.47, uzz, dreh, 0, 0, sl * 0.7, 0.06, 0.26);
+        for (var sq = -1; sq <= 1; sq++) sperre(ux + cs * sq * sl * 0.33, uzz - sn * sq * sl * 0.33, 0.32);
+      } else if (art < 0.91) {                                                   // drei Pilze: roter oder brauner Hut
+        var hut = uzuf() < 0.5 ? 0xc8402c : 0x9a6a3c;
+        for (var pz2 = 0; pz2 < 3; pz2++) {
+          var mx2 = ux + Math.sin(dreh + pz2 * 2.1) * 0.22, mz2 = uzz + Math.cos(dreh + pz2 * 2.1) * 0.22, mh = (0.13 + 0.06 * pz2) * gr;
+          K.form(kasten, 0xf3ead6, mx2, uy + mh / 2, mz2, 0, 0, 0, 0.035, mh, 0.035);
+          K.form(kegel, hut, mx2, uy + mh + 0.03, mz2, 0, 0, 0, 0.09 * gr, 0.07 * gr, 0.09 * gr);
+        }
+      } else {                                                                   // Heidelbeerbusch
+        K.form(kugel, 0x2f6a35, ux, uy + 0.22 * gr, uzz, dreh, 0, 0, 0.6 * gr, 0.36 * gr, 0.55 * gr);
+      }
+    }
   }
 
   // Sitzplätze für js/ausritt.js (wie SITZE dort): Baumstämme am Feuer, Bänke in der Hütte, Bank am Seeblick
