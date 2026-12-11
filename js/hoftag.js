@@ -390,7 +390,7 @@ var HOFTAG = (function () {
   function baueHaus() {
     var H = HAUS, W = 0xf3ead8, HOEHE = 2.8, t = H.tuer, i;
     flaeche(H.x0, H.z0, H.x1, H.z1, 0xc79a63, 0.035);                      // Holzboden
-    flaeche(t - 1.6, H.z1, t + 1.6, -9, 0xd9c9a3);                         // Weg zur Tür
+    NATUR.saum(szene, t - 1.6, H.z1, t + 1.6, -9, 0xd9c9a3, 0.0196, { weit: 0.8 });                       // Weg zur Tür
     wand(H.x0, H.z0, H.x1, H.z0, HOEHE, W); wand(H.x0, H.z0, H.x0, H.z1, HOEHE, W); wand(H.x1, H.z0, H.x1, H.z1, HOEHE, W);
     wand(H.x0, H.z1, t - 0.9, H.z1, 1.1, W); wand(t + 0.9, H.z1, H.x1, H.z1, 1.1, W);
     hausDach = new THREE.Group(); szene.add(hausDach);
@@ -757,7 +757,7 @@ var HOFTAG = (function () {
     var i;
     // Das Land selbst baut der Hof nicht mehr: Er hängt die Szene vom Ausritt ein (js/verbund.js). So ist es draußen
     // und vom Hof aus haargenau dasselbe Land, mit allen Bäumen, Wegen und Orten.
-    flaeche(19, -31, 22.5, -9, 0xd9c9a3, 0.022);                // die Zufahrt von der Landstraße
+    NATUR.saum(szene, 19, -31, 22.5, -9, 0xd9c9a3, 0.0216);                // die Zufahrt von der Landstraße
     // Windmühle
     muehle = new THREE.Group(); muehle.position.set(-118, LAND.hoeheOhne(-118, -270) - 0.5, -270 + LAND.DZ); szene.add(muehle);
     BAU.walze(3.2, 5, 16, 0xf3ead8, muehle, 0, 8, 0, 10); BAU.netz(new THREE.ConeGeometry(4, 4, 10), 0x8a3324, muehle, 0, 18, 0);
