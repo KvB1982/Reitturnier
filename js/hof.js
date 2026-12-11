@@ -83,15 +83,17 @@ WELTEN.hof = (function () {
       f.rotation.x = -Math.PI / 2; f.castShadow = false; NATUR.koernig(f.material);       // Sand und Kies mit Körnern statt glatt
       return f;
     }
+    // Wege, Koppel und kahle Stellen haben keinen geraden Rand: Sie fransen in die Wiese aus (NATUR.saum)
     // Die Koppel ist abgegrast: kürzeres, gelblicheres Gras als die Wiese, am Tor und an der Tränke ist die Erde blank getreten
-    var WP = ORT.weide.platz; flaeche(WP[0], WP[1], WP[2], WP[3], 0x8fbe55, 0.012);
+    var WP = ORT.weide.platz; NATUR.saum(szene, WP[0], WP[1], WP[2], WP[3], 0x8fbe55, 0.012, { weit: 1.6 });
     [[-21, -1, 4.2], [-27, 2, 2.6], [-24, -6, 2.2], [-56, -15, 2.4], [-98, -8, 2.4], [-70, -4, 1.8], [-45, -8, 1.6]].forEach(function (q) {
-      var kahl = BAU.netz(new THREE.CircleGeometry(q[2], 14), 0xa8946a, szene, q[0], 0.017, q[1]); kahl.rotation.x = -Math.PI / 2; kahl.scale.y = 0.7; kahl.castShadow = false; NATUR.koernig(kahl.material, 1.4);
+      NATUR.saum(szene, q[0], q[1], q[2], 0.7, 0xa8946a, 0.017, { kreis: true, weit: 0.9, staerke: 1.4 });
     });
-    flaeche(-16, -9, 18, 11, 0xd9c9a3);                       // Hofplatz rund um den Stall
-    flaeche(-3, 11, 3, 52, 0xd9c9a3);                         // Weg nach Sueden, durch das Tor hinaus ins Gruene
-    flaeche(-22, 20, 22, 24, 0xd9c9a3);                       // Querweg zu den Plaetzen
-    flaeche(-36, 42, 38, 46, 0xd9c9a3);                       // Weg zu Rennbahn und Gelaende
+    var KIES = 0xd9c9a3;
+    NATUR.saum(szene, -16, -9, 18, 11, KIES, 0.02);                       // Hofplatz rund um den Stall
+    NATUR.saum(szene, -3, 11, 3, 52, KIES, 0.0204);                       // Weg nach Sueden, durch das Tor hinaus ins Gruene
+    NATUR.saum(szene, -22, 20, 22, 24, KIES, 0.0208);                     // Querweg zu den Plaetzen
+    NATUR.saum(szene, -36, 42, 38, 46, KIES, 0.0212);                     // Weg zu Rennbahn und Gelaende
     flaeche(STALL.x0, STALL.z0, STALL.x1, STALL.z1, 0xb9a98a, 0.03);   // Stallboden
 
     baueStall();
@@ -305,8 +307,7 @@ WELTEN.hof = (function () {
   function baueAussen() {
     var SAND = 0xe3cf9c;
     function sandPlatz(r) {
-      var f = BAU.netz(new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]), SAND, szene, (r[0] + r[2]) / 2, 0.025, (r[1] + r[3]) / 2);
-      f.rotation.x = -Math.PI / 2; f.castShadow = false; NATUR.koernig(f.material, 1.3);
+      NATUR.saum(szene, r[0], r[1], r[2], r[3], SAND, 0.025, { weit: 0.8, staerke: 1.3 });      // der Sand rieselt ein Stück unter dem Zaun durch
     }
     // Trainingsplatz (Westen) und Turnierplatz (Osten)
     sandPlatz(ORT.training.platz); zaunRechteck(ORT.training.platz, { seite: 'o', bei: 22, breit: 4 });
@@ -333,7 +334,7 @@ WELTEN.hof = (function () {
     // Longierzirkel und Schrittmaschine
     var L = ORT.longe, M = ORT.maschine;
     [[L, 0xe3cf9c], [M, 0xd6c79e]].forEach(function (e) {
-      var k = BAU.netz(new THREE.CircleGeometry(e[0].r, 40), e[1], szene, e[0].mitte[0], 0.03, e[0].mitte[1]); k.rotation.x = -Math.PI / 2; k.castShadow = false;
+      NATUR.saum(szene, e[0].mitte[0], e[0].mitte[1], e[0].r, 1, e[1], 0.03, { kreis: true, weit: 0.7, staerke: 1.3 });
       rundZaun(e[0].mitte[0], e[0].mitte[1], e[0].r, Math.PI, e === undefined ? 0 : 0x8a5a33);
     });
     var w3 = BAU.wegweiser('Longierzirkel', { hoehe: 0.7, fuss: 1.9 }); w3.position.set(L.mitte[0] - 4.5, 0, L.tor[1] - 0.2); szene.add(w3);

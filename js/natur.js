@@ -258,15 +258,18 @@ var NATUR = (function () {
     return kornBild;
   }
   // macht ein Material körnig. staerke: 1 = normal, weniger für glatte Flächen (Asphalt)
-  function koernig(mat, staerke) {
+  // saum (nur von NATUR.saum benutzt): { halb: [halbe Breite, halbe Tiefe], weit: Meter, kreis: true/false }
+  //   = die Fläche läuft am Rand ausgefranst in die Wiese aus statt mit einer geraden Kante
+  function koernig(mat, staerke, saum) {
     if (!mat || mat.userData.koernig) return mat;
     mat.userData.koernig = true;
     var st = (staerke === undefined ? 1 : staerke).toFixed(2);
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.kornBild = { value: korn() };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKornOrt;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKornOrt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kornBild;\nvarying vec3 vKornOrt;')
+      if (saum) sh.uniforms.saumMass = { value: new THREE.Vector3(saum.halb[0], saum.halb[1], saum.weit) };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKornOrt;' + (saum ? '\nvarying vec2 vSaumOrt;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKornOrt = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (saum ? '\nvSaumOrt = position.xy;' : ''));
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kornBild;\nvarying vec3 vKornOrt;' + (saum ? '\nuniform vec3 saumMass;\nvarying vec2 vSaumOrt;' : ''))
         .replace('#include <color_fragment>', [
           '#include <color_fragment>',
           'vec2 kO = vKornOrt.xz;',
@@ -282,11 +285,37 @@ var NATUR = (function () {
           'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.20, 1.07, 0.66), kGruen * smoothstep(0.48, 0.74, kWolke) * 0.75);',     // trockene, gelbliche Stellen
           'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.70, 0.86, 0.72), kGruen * smoothstep(0.52, 0.26, kWolke2) * 0.80);',    // sattes, dunkles Gras
           'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 1.04, 0.80), kGruen * smoothstep(0.58, 0.78, kFleck) * 0.6);'      // Klee-Flecken
-        ].join('\n'));
+        ].concat(saum ? [
+          // Saum: wie weit ist es bis zum Rand der Fläche? Mit Rauschen verwackelt, damit der Rand in Buchten und Büscheln ausfranst
+          saum.kreis ? 'float sD = (1.0 - length(vSaumOrt / saumMass.xy)) * min(saumMass.x, saumMass.y);'
+            : 'float sD = min(saumMass.x - abs(vSaumOrt.x), saumMass.y - abs(vSaumOrt.y));',
+          'float sBucht = texture2D(kornBild, kO * 0.083 + 0.27).g;',
+          'float sT = sD / saumMass.z + (sBucht - 0.5) * 1.15 + (kFleck - 0.5) * 0.6 + (kHalm - 0.5) * 0.55 + (kFein - 0.5) * 0.3;',
+          'diffuseColor.a *= smoothstep(0.22, 0.78, sT);',
+          'diffuseColor.rgb *= mix(vec3(0.80, 0.84, 0.74), vec3(1.0), smoothstep(0.5, 1.9, sT));'        // am Rand etwas dunkler: feuchte Erde, auf die Gras wächst
+        ] : []).join('\n'));
     };
-    mat.customProgramCacheKey = function () { return 'korn' + st; };
+    mat.customProgramCacheKey = function () { return 'korn' + st + (saum ? (saum.kreis ? 'k' : 's') : ''); };
     mat.needsUpdate = true;
     return mat;
+  }
+
+  // Eine flache Bodenfläche (Weg, Sandplatz, kahle Stelle) mit weichem Rand: Sie wird ringsum „weit“ Meter größer gebaut
+  // und läuft dort ausgefranst in die Wiese aus. x0…z1 wie auf dem Hof (die Fläche liegt flach, wird hier gedreht).
+  // opt: { weit: Meter (sonst 1,1), staerke: Körnung, kreis: true = runde Fläche mit x0, z0 als Mitte und x1 = Halbmesser, z1 = Stauchung }
+  function saum(eltern, x0, z0, x1, z1, farbe, y, opt) {
+    opt = opt || {};
+    var weit = opt.weit || 1.1, bx, bz, mx, mz, geo;
+    if (opt.kreis) { bx = x1 + weit; bz = x1 * (z1 || 1) + weit; mx = x0; mz = z0; }
+    else { bx = (x1 - x0) / 2 + weit; bz = (z1 - z0) / 2 + weit; mx = (x0 + x1) / 2; mz = (z0 + z1) / 2; }
+    geo = new THREE.PlaneGeometry(bx * 2, bz * 2);
+    var m = new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.9, transparent: true, depthWrite: false });
+    koernig(m, opt.staerke, { halb: [bx, bz], weit: weit * 2, kreis: !!opt.kreis });
+    var f = new THREE.Mesh(geo, m);
+    f.position.set(mx, y, mz); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; f.castShadow = false;
+    f.renderOrder = -20 + y * 100;        // vor allem anderen Durchsichtigen malen, tiefere Flächen zuerst
+    eltern.add(f);
+    return f;
   }
 
   // ---------- Wasser: kleine Wellen, Glitzern, zum Ufer hin flach und durchsichtig ----------
@@ -326,5 +355,5 @@ var NATUR = (function () {
     return mat;
   }
 
-  return { himmel: himmel, berge: berge, tier: tier, koernig: koernig, wasser: wasser, uhr: uhr };
+  return { himmel: himmel, berge: berge, tier: tier, koernig: koernig, saum: saum, wasser: wasser, uhr: uhr };
 })();
