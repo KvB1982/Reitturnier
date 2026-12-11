@@ -455,8 +455,8 @@ var HOFKINDER = (function () {
       f.wurzel.rotation.y = K.kurs;
       // Strick oder Longe zum Pferd
       var leine = P && P.ort === 'kind' && (K.lage === 'hand' || K.lage === 'longe' || K.lage === 'putz');
-      K.strick.visible = !!leine;
-      if (leine) {
+      K.strick.visible = !!leine && f.wurzel.visible && P.tier.wurzel.visible;      // ein Strick ohne Kind oder ohne Pferd sähe seltsam aus
+      if (leine && K.strick.visible) {
         var pos = K.strick.geometry.attributes.position, kopf = P.tier.knochen.jaw001 || P.tier.knochen.skull;
         kopf.getWorldPosition(hv);
         pos.setXYZ(0, K.x + Math.sin(K.kurs + 0.9) * -0.25, 0.95, K.z + Math.cos(K.kurs + 0.9) * -0.25);

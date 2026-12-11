@@ -1597,7 +1597,14 @@
       Z.zeit += dt;
       // Geht in einer Welt etwas schief, schreibt TECHNIK es auf. Passiert es immer wieder, kommt eine Karte mit „Zurück zum Menü“.
       try {
-        if (!angehalten) { welt.schritt(dt, Z.zeit); WETTER.schritt(dt, welt); TECHNIK.bildGut(); }
+        if (!angehalten) {
+          var weltVorher = welt;
+          welt.schritt(dt, Z.zeit);
+          // Ist man in diesem Bild über den Hofrand gegangen, hat die neue Welt noch nichts gerechnet (Kamera, Licht).
+          // Dann rechnet sie gleich einen winzigen Schritt – sonst wäre dieses eine Bild schwarz (das war das Flackern).
+          if (welt && welt !== weltVorher) welt.schritt(0.001, Z.zeit);
+          WETTER.schritt(dt, welt); TECHNIK.bildGut();
+        }
       } catch (fehler) { angehalten = TECHNIK.weltFehler(fehler, weltName()); }
       if (angehalten && !el('karte').classList.contains('offen')) angehalten = false;      // Karte ist zu: weiter versuchen
       TECHNIK.sparen(welt && welt.szene, roh);
