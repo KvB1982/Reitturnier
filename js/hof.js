@@ -15,6 +15,7 @@ WELTEN.hof = (function () {
   var modus = 'frei';           // frei | pflege | longe | karte
   var zeit = 0, drinnen = 0;
 
+  var HOF_BEWUCHS = 0;      // so viele Dreiecke hat der Bewuchs (zum Nachmessen)
   var STALL = { x0: -12, x1: 8, z0: -6.5, z1: 6.5, gang: 1.5 };
   var ORT = {
     start: [12, 3],
@@ -436,14 +437,112 @@ WELTEN.hof = (function () {
     }
     ringReihe(2.6, true); ringReihe(-3.2, false);
     szene.add(BAU.wald(baeume));
-    var blumenFarben = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff];
-    var blGeo = new THREE.SphereGeometry(0.09, 6, 4), blumen = new THREE.InstancedMesh(blGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 160), d = new THREE.Object3D();
+    // Blumen auf den Wiesen des Hofs (kleine Gruppen; gebaut werden sie unten beim Bewuchs)
+    var blumenOrte = [];
     for (var f = 0; f < 160; f++) {
       var fx, fz;
       do { fx = -58 + zuf() * 116; fz = -16 + zuf() * 64; } while ((fx > -17 && fx < 19 && fz > -10 && fz < 12) || (Math.abs(fz - 22) < 11 && Math.abs(fx) > 21) || (fz > 24 && fz < 43 && fx > -19 && fx < 19) || (fx < -17 && fz < 7) || (fx > 17 && fx < 34 && fz > -11 && fz < 11));
-      d.position.set(fx, (fx > 33 && fx < 60 && fz > -27 && fz < 6) ? -1 : 0.12, fz); d.updateMatrix();       // im Hof der Häuser keine Blumen blumen.setMatrixAt(f, d.matrix); blumen.setColorAt(f, new THREE.Color(blumenFarben[f % 4]));
+      if (!(fx > 33 && fx < 60 && fz > -27 && fz < 6)) blumenOrte.push([fx, fz]);       // im Hof der Häuser keine Blumen
     }
-    szene.add(blumen);
+    // ----- Bewuchs: Der Hof soll eingewachsen aussehen (seit 11.12.2026) -----
+    // Hohes Gras und Büsche an allen Zäunen, Blumen dazwischen, dunkle Flecken unter den Bäumen, Schilf am Bach
+    // und draußen vor dem Zaun ein wilder Streifen. Vier Formen (Westen, Osten, Süden, Mitte), damit nur gemalt wird, was im Bild ist.
+    (function () {
+      var teile = [NATUR.bewuchs(31), NATUR.bewuchs(32), NATUR.bewuchs(33), NATUR.bewuchs(34)], Z = teile[0].zuf;
+      var BUNT = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff, 0xff8a3c, 0xe8483f], WILD = 0x3f7f34, ERDE = 0x55703a;
+      function B(x, z) { return teile[x < -45 ? 0 : x > 50 ? 1 : z > 26 ? 2 : 3]; }
+      function amTor(x, z) {
+        if (Math.abs(x) < 4.6 && z > 43.5) return true;                                              // Südtor und der Weg hinaus
+        if ((Math.abs(x + 34) < 4.6 || Math.abs(x - 36) < 4.6) && z > 42.5) return true;             // Rennbahn, Gelände
+        if (Math.abs(x - zufX) < 4.6 && z < -19) return true;                                        // Zufahrt
+        if (Math.abs(z - twz) < 4.2 && x < RX0 + 9) return true; if (Math.abs(z - toz) < 4.2 && x > RX1 - 9) return true;      // Wiesentore
+        return Math.hypot(x - ORT.weide.tor[0], z - ORT.weide.tor[1]) < 3.6 || Math.hypot(x - ORT.training.tor[0], z - ORT.training.tor[1]) < 3.2 || Math.hypot(x - ORT.turnier.tor[0], z - ORT.turnier.tor[1]) < 3.2;
+      }
+      // Darf hier etwas wachsen? Drinnen nur auf Gras, draußen nicht auf Wegen, Straßen und im Wasser.
+      function frei(x, z) {
+        if (amTor(x, z) || zumBach(x, z) < 1.5) return false;
+        if (x > RX0 && x < RX1 && z > RZ0 && z < 47) {
+          if (hufBoden(x, z) !== 'gras') return false;
+          if (x > STALL.x0 - 2 && x < STALL.x1 + 2 && z > -13 && z < STALL.z1 + 2) return false;     // Stall mit Flügel
+          if (x > 17 && x < 62 && z > -28 && z < 9) return false;                                    // Zufahrt, Wohnhaus, Bauernhaus, Gästehaus, Garten
+          if (Math.hypot(x - ORT.maschine.mitte[0], z - ORT.maschine.mitte[1]) < ORT.maschine.r + 1) return false;
+          return true;
+        }
+        if (z < RZ0 - 1 || z > LAND.HOFR.z1 + LAND.DZ + 22 || x < LAND.HOFR.x0 - 6) return false;    // im Norden liegt gleich die Landstraße
+        return !LAND.belagBei(x, z - LAND.DZ) && LAND.wasserStand(x, z - LAND.DZ) === null;
+      }
+      function bluemchen(x, z, n) { var f = BUNT[Math.floor(Z() * BUNT.length)]; for (var i = 0; i < n; i++) { var bx = x + (Z() - 0.5) * 1.6, bz = z + (Z() - 0.5) * 1.6; if (frei(bx, bz)) B(bx, bz).blume(bx, bz, f, 0.9 + Z() * 0.5); } }
+      // an einem Zaun entlang: hohes Gras unter den Latten, ab und zu eine kleine Hecke, Blumen, ein dunkler Streifen wildes Gras
+      function amZaun(a, b, dicht) {
+        var dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, s, x, z, q;
+        for (s = 0.4; s < L; s += 0.85 + Z() * 0.5) {
+          q = (Z() - 0.5) * 1.1; x = a[0] + dx * s / L + nx * q; z = a[1] + dz * s / L + nz * q;
+          if (!frei(x, z)) { Z(); continue; }
+          B(x, z).halme(x, z, 1 + Z() * 0.7, Z() < 0.12 ? 'gelb' : null);
+          var w = Z();
+          if (w < 0.2 * dicht) {                                                                   // eine Hecke aus zwei, drei Büschen
+            var seite = Z() < 0.5 ? -1 : 1, n = 1 + Math.floor(Z() * 3), k;
+            for (k = 0; k < n; k++) { var hx = x + dx / L * k * 1.1 + nx * seite * (0.7 + Z() * 0.6), hz = z + dz / L * k * 1.1 + nz * seite * (0.7 + Z() * 0.6); if (frei(hx, hz)) B(hx, hz).busch(hx, hz, 0.95 + Z() * 0.85); }
+          } else if (w < 0.2 * dicht + 0.09) bluemchen(x, z, 3 + Math.floor(Z() * 3));
+          else if (w > 0.8) B(x, z).fleck(x, z, 1.8 + Z() * 2.2, WILD, 0.5);
+        }
+      }
+      ring.forEach(function (st) { for (var q = 0; q < st.length - 1; q++) amZaun(st[q], st[q + 1], 1); });
+      [[[-60, 47], [-37, 47]], [[-31, 47], [-3.4, 47]], [[3.4, 47], [33, 47]], [[39, 47], [62, 47]], [[-3.4, 47.5], [-3.4, 56]], [[3.4, 47.5], [3.4, 56]]].forEach(function (st) { amZaun(st[0], st[1], 1); });
+      var W = ORT.weide.platz;
+      amZaun([W[0], W[1]], [W[2], W[1]], 0.8); amZaun([W[2], W[1]], [W[2], W[3]], 0.5); amZaun([W[0], W[3]], [W[2], W[3]], 0.8);      // Koppelzaun
+      [ORT.training.platz, ORT.turnier.platz].forEach(function (R) {                                // außen um die Reitplätze: nur Gras und Blumen
+        var m = 0.75; amZaun([R[0] - m, R[1] - m], [R[2] + m, R[1] - m], 0.25); amZaun([R[0] - m, R[3] + m], [R[2] + m, R[3] + m], 0.25);
+        amZaun([R[0] - m, R[1] - m], [R[0] - m, R[3] + m], 0.25); amZaun([R[2] + m, R[1] - m], [R[2] + m, R[3] + m], 0.25);
+      });
+      // unter jedem Baum: dunkleres Gras, ein paar Büschel am Stamm, manchmal Blumen oder ein kleiner Busch
+      baeume.forEach(function (b) {
+        var x = b[0], z = b[2], i;
+        if (!frei(x, z)) return;
+        B(x, z).fleck(x, z, (1.9 + Z() * 0.9) * b[3], b[4] ? ERDE : WILD, 0.5);
+        for (i = 0; i < 4; i++) { var w = Z() * 6.283, r = 0.55 + Z() * 0.9, hx = x + Math.cos(w) * r, hz = z + Math.sin(w) * r; if (frei(hx, hz)) B(hx, hz).halme(hx, hz, 0.9 + Z() * 0.6); }
+        var wahl = Z(), w2 = Z() * 6.283;
+        if (wahl < 0.22) { var ux = x + Math.cos(w2) * 1.5, uz = z + Math.sin(w2) * 1.5; if (frei(ux, uz)) B(ux, uz).busch(ux, uz, 0.7 + Z() * 0.5); }
+        else if (wahl < 0.5) bluemchen(x + Math.cos(w2) * 1.3, z + Math.sin(w2) * 1.3, 4);
+      });
+      // Schilf und hohes Gras an beiden Ufern vom Bach
+      var bach = ORT.weide.bach;
+      for (var bi = 1; bi < bach.length; bi++) {
+        var p0 = bach[bi - 1], p1 = bach[bi], bl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ux2 = -(p1[1] - p0[1]) / bl, uz2 = (p1[0] - p0[0]) / bl;
+        for (var bs = 0; bs < bl; bs += 0.9 + Z() * 0.8) {
+          var sd = Z() < 0.5 ? -1 : 1, ab = 1.6 + Z() * 0.9, sx = p0[0] + (p1[0] - p0[0]) * bs / bl + ux2 * sd * ab, sz = p0[1] + (p1[1] - p0[1]) * bs / bl + uz2 * sd * ab;
+          if (sx < LAND.HOFR.x0 || zumBach(sx, sz) < 1.5 || amTor(sx, sz) || Math.abs(sx - RX0) < 0.6) continue;
+          B(sx, sz).halme(sx, sz, 1 + Z() * 0.5, Z() < 0.6 ? 'schilf' : null);
+          if (Z() < 0.08) bluemchen(sx, sz, 3);
+        }
+      }
+      // draußen vor dem Zaun: ein wilder Streifen aus Büschen, hohem Gras und Blumen, der nach außen lichter wird
+      var x0 = RX0, x1 = RX1, z1 = 47, zN = RZ0, n, versuch = 0;
+      for (n = 0; n < 440 && versuch < 4000; versuch++) {
+        var seiteNr = Z(), tief = 1.2 + Z() * Z() * 15, x, z;
+        if (seiteNr < 0.24) { x = x0 - tief; z = zN + Z() * (z1 - zN + 8); }
+        else if (seiteNr < 0.48) { x = x1 + tief; z = zN + Z() * (z1 - zN + 8); }
+        else { x = x0 - 8 + Z() * (x1 - x0 + 16); z = z1 + tief; }
+        if (!frei(x, z)) continue;
+        n++;
+        var art = Z();
+        if (art < 0.3) { B(x, z).busch(x, z, 0.9 + Z() * 1.0); if (Z() < 0.5) B(x, z).fleck(x, z, 2 + Z() * 1.5, WILD, 0.45); }
+        else if (art < 0.48) bluemchen(x, z, 4 + Math.floor(Z() * 4));
+        else { for (var hi = 0; hi < 4; hi++) { var gx = x + (Z() - 0.5) * 2.4, gz = z + (Z() - 0.5) * 2.4; if (frei(gx, gz)) B(gx, gz).halme(gx, gz, 1.1 + Z() * 0.8, Z() < 0.2 ? 'gelb' : null); } if (Z() < 0.4) B(x, z).fleck(x, z, 2.2 + Z() * 2, WILD, 0.4); }
+      }
+      // und mitten auf den Wiesen des Hofs: wilde Ecken mit dunklerem Gras, Büscheln und Blumen (nicht auf der Koppel, die ist abgegrast)
+      for (n = 0, versuch = 0; n < 120 && versuch < 2500; versuch++) {
+        var wx = RX0 + 3 + Z() * (RX1 - RX0 - 6), wz = RZ0 + 3 + Z() * (44 - RZ0), ok = true, e;
+        for (e = 0; e < 4; e++) if (!frei(wx + [2.5, -2.5, 0, 0][e], wz + [0, 0, 2.5, -2.5][e])) ok = false;      // mit Abstand zu Wegen, Plätzen und Häusern
+        if (!ok || aufKoppel(wx, wz, 1)) continue;
+        n++;
+        B(wx, wz).fleck(wx, wz, 2.5 + Z() * 3, WILD, 0.38 + Z() * 0.14);
+        for (var mi = 0; mi < 5; mi++) { var hx2 = wx + (Z() - 0.5) * 4, hz2 = wz + (Z() - 0.5) * 4; if (frei(hx2, hz2)) B(hx2, hz2).halme(hx2, hz2, 0.8 + Z() * 0.6, Z() < 0.15 ? 'gelb' : null); }
+        if (Z() < 0.45) bluemchen(wx, wz, 4 + Math.floor(Z() * 3));
+      }
+      blumenOrte.forEach(function (o) { bluemchen(o[0], o[1], 2); });
+      var zahl = 0; teile.forEach(function (T) { zahl += T.dreiecke(); T.fertig(szene); }); HOF_BEWUCHS = zahl;
+    })();
     // Bank und Heuballen am Hofplatz, Wassertrog
     var bankAlt = [BAU.kasten(2.0, 0.1, 0.5, 0x9a6b3f, szene, 12, 0.5, 8.6), BAU.kasten(2.0, 0.5, 0.08, 0x9a6b3f, szene, 12, 0.8, 8.85),
       BAU.kasten(0.1, 0.5, 0.4, 0x7a4a2a, szene, 11.2, 0.25, 8.6), BAU.kasten(0.1, 0.5, 0.4, 0x7a4a2a, szene, 12.8, 0.25, 8.6)];
@@ -1821,7 +1920,7 @@ WELTEN.hof = (function () {
     zeigeWerkzeug: zeigeWerkzeug, setzeHinweis: setzeHinweis, zeigeZustand: zeigeZustand, zeigeSchmuck: zeigeSchmuck, nimm: nimm,
     steigeAuf: steigeAuf, steigeAb: steigeAb,
     fotoZiel: function () { var P = S.fuehrt || S.reitet || (modus === 'pflege' ? PFLEGE.pferd() : null); return fotoPunkt.set(P ? (P.x + S.x) / 2 : S.x, 1.3, P ? (P.z + S.z) / 2 : S.z); },
-    spielerin: function () { return S; }, meinZeichen: function () { return meinZeichen; }, kam: function () { return kam; }, pferde: function () { return pferde; }, boxen: function () { return boxen; }, orte: ORT
+    spielerin: function () { return S; }, meinZeichen: function () { return meinZeichen; }, kam: function () { return kam; }, pferde: function () { return pferde; }, boxen: function () { return boxen; }, bewuchs: function () { return HOF_BEWUCHS; }, orte: ORT
   };
   return API;
 })();

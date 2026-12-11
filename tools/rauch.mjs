@@ -30,11 +30,12 @@ const ALLE = ['hof', 'ausritt', 'rennen', 'gelaende', 'dressur', 'voltigieren', 
 const KNOPF = { hof: 'Pferdehof', ausritt: 'Ausritt', rennen: 'Galopprennen', gelaende: 'Military', dressur: 'Dressur', voltigieren: 'Voltigieren', springen: 'Springen' };
 // Obergrenzen. Wer sie reißt, hat etwas schwerer gemacht und soll das im Pull Request begründen (und die Zahl hier anheben).
 const GRENZE = {
-  hof: { aufrufe: 500, dreiecke: 1.06e6 }, ausritt: { aufrufe: 560, dreiecke: 1.36e6 },   // Ausritt 1,15 → 1,2 Mio. (05.12.2026): Der Boden ist an Straßen doppelt so fein, damit keine Fahrbahn mehr schief im Hang hängt.
+  hof: { aufrufe: 500, dreiecke: 1.09e6 }, ausritt: { aufrufe: 560, dreiecke: 1.36e6 },   // Ausritt 1,15 → 1,2 Mio. (05.12.2026): Der Boden ist an Straßen doppelt so fein, damit keine Fahrbahn mehr schief im Hang hängt.
   // Ausritt 500 → 560 Aufrufe und 1,2 → 1,3 Mio. (05.12.2026, js/verbund.js): Der Ausritt beginnt am Hoftor, und dort sieht man jetzt den echten Hof
   // mit Stall, Plätzen, Pferden und Kindern statt einer Attrappe. Pferde und Kinder des Hofs werden von draußen nur bis 60 m gemalt (GAST_FIGUR in js/hof.js).
   // Hof 1,0 → 1,06 Mio. und Ausritt 1,3 → 1,36 Mio. (11.12.2026): Zaun und Bäume rund um den Hof, Unterholz im Wald, Wege in kurzen Stücken auf dem Boden,
   // weiche Bergketten. Gemessen hier 0,94 bis 1,0 und 1,28 Mio., bei GitHub 1,003 und 1,31 Mio. (die Zahl schwankt mit dem, was gerade im Bild ist).
+  // Hof 1,06 → 1,09 Mio. (11.12.2026): Bewuchs rund um den Hof (Hecken, hohes Gras, Blumen, Schilf; etwa 38.000 Dreiecke ohne Schatten in vier Formen).
   rennen: { aufrufe: 170, dreiecke: 0.56e6 }, gelaende: { aufrufe: 130, dreiecke: 0.37e6 },
   dressur: { aufrufe: 175, dreiecke: 0.34e6 }, voltigieren: { aufrufe: 175, dreiecke: 0.55e6 }, springen: { aufrufe: 270, dreiecke: 0.72e6 },
   // Springen stand auf 240 bei gemessenen 235: Die Zahl hängt davon ab, was im Augenblick der Messung im Bild ist (bei GitHub einmal 249). Deshalb 270.
