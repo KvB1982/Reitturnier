@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katze Minka ansehen</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #dfe9d6; color: #2a2a2a; }
+  #leiste { position: fixed; left: 0; right: 0; top: 0; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: rgba(255,255,255,0.85); }
+  button { font-size: 17px; padding: 10px 14px; border-radius: 12px; border: 2px solid #7a8f6a; background: #fff; }
+  button.an { background: #ffe08a; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<!-- Hier kann man die Katze mit Gelenken ansehen: jede Bewegung einzeln, mit dem Finger oder der Maus drehen. -->
+<div id="leiste"><b>🐱 Minka</b><span id="knoepfe"></span><label><input type="checkbox" id="lauf"> läuft im Kreis</label></div>
+<canvas id="bild"></canvas>
+<script src="../js/three.min.js"></script>
+<script src="../js/gltf-lader.js"></script>
+<script>
+  // die Katze sucht ihre Datei neben dem Spiel, nicht neben dieser Seite
+  var echt = document.createElement; document.createElement = function (n) { var e = echt.call(document, n); if (n === 'script') Object.defineProperty(e, 'src', { set: function (v) { e.setAttribute('src', '../' + v); } }); return e; };
+</script>
+<script src="../js/modelle3d.js"></script>
+<script src="../js/katze.js"></script>
+<script>
+  var NAMEN = { steh: 'Stehen', geh: 'Gehen', renn: 'Rennen', schmus: 'Schmusen', schlaf: 'Schlafen', schnupper: 'Schnuppern' };
+  var bild = document.getElementById('bild');
+  var maler = new THREE.WebGLRenderer({ canvas: bild, antialias: true, preserveDrawingBuffer: true });
+  var szene = new THREE.Scene(); szene.background = new THREE.Color(0xdfe9d6);
+  var kamera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
+  szene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a70, 1.5));
+  var sonne = new THREE.DirectionalLight(0xffffff, 2); sonne.position.set(2, 4, 3); szene.add(sonne);
+  var boden = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshLambertMaterial({ color: 0x9fbf7a })); boden.rotation.x = -Math.PI / 2; szene.add(boden);
+  var gitter = new THREE.GridHelper(6, 24, 0x6f8f5a, 0x8faf74); gitter.position.y = 0.002; szene.add(gitter);
+  var katze = KATZE.neu(szene, { hoehe: 0.42 });
+  var blick = { w: 0.7, hoch: 0.35, weit: 1.9 }, art = 'steh', zeit = 0, an = true;
+  Object.keys(NAMEN).forEach(function (n) {
+    var b = document.createElement('button'); b.textContent = NAMEN[n]; b.id = 'k_' + n;
+    b.onclick = function () { art = n; katze.spiel(n); zeige(); };
+    document.getElementById('knoepfe').appendChild(b);
+  });
+  function zeige() { Object.keys(NAMEN).forEach(function (n) { document.getElementById('k_' + n).className = n === art ? 'an' : ''; }); }
+  zeige();
+  var zieh = null;
+  bild.addEventListener('pointerdown', function (e) { zieh = [e.clientX, e.clientY]; });
+  addEventListener('pointerup', function () { zieh = null; });
+  addEventListener('pointermove', function (e) { if (!zieh) return; blick.w -= (e.clientX - zieh[0]) * 0.01; blick.hoch = Math.max(0.05, Math.min(1.4, blick.hoch + (e.clientY - zieh[1]) * 0.006)); zieh = [e.clientX, e.clientY]; });
+  addEventListener('wheel', function (e) { blick.weit = Math.max(0.6, Math.min(6, blick.weit * (e.deltaY > 0 ? 1.1 : 0.9))); });
+  function male(dt) {
+    zeit += dt;
+    var b = innerWidth, h = innerHeight; if (bild.width !== b || bild.height !== h) { maler.setSize(b, h, false); kamera.aspect = b / h; kamera.updateProjectionMatrix(); }
+    var tempo = katze.tempoVon(art);
+    if (document.getElementById('lauf').checked && tempo > 0) {
+      var r = 1.2, w = zeit * tempo / r;
+      katze.g.position.set(Math.sin(w) * r, 0, Math.cos(w) * r); katze.g.rotation.y = w + Math.PI / 2;
+    } else { katze.g.position.set(0, 0, 0); katze.g.rotation.y = 0; }
+    katze.schritt(dt);
+    var z = katze.g.position;
+    kamera.position.set(z.x + Math.sin(blick.w) * Math.cos(blick.hoch) * blick.weit, 0.2 + Math.sin(blick.hoch) * blick.weit, z.z + Math.cos(blick.w) * Math.cos(blick.hoch) * blick.weit);
+    kamera.lookAt(z.x, 0.2, z.z);
+    maler.render(szene, kamera);
+  }
+  var zuletzt = performance.now();
+  function runde(t) { if (an) male(Math.min(0.05, (t - zuletzt) / 1000)); zuletzt = t; requestAnimationFrame(runde); }
+  requestAnimationFrame(runde);
+  // zum Prüfen ohne Zuschauer
+  window.__katze = { katze: katze, male: male, blick: blick, halt: function (v) { an = !v; }, wahl: function (n) { art = n; katze.spiel(n); zeige(); } };
+</script>
+</body>
+</html>

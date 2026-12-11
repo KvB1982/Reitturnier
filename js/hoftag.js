@@ -659,6 +659,7 @@ var HOFTAG = (function () {
     katze.schild = BAU.schwebeText('Minka', 0.24, { schrift: 40 }); katze.schild.position.y = 0.85; g.add(katze.schild);
     // sitzt Minka, sieht man das 3D-Modell; läuft sie, die bewegliche Katze
     katze.sitz = MODELLE3D.setze('katze', g, { vordreh: -Math.PI / 2, hoehe: 0.5, z: 0.05 }); katze.sitz.visible = false;
+    katze.echt = KATZE.neu(g, { hoehe: 0.46 });          // die Katze mit Gelenken, sobald sie geladen ist
   }
   // Hofhund Bello, Hühner, Traktor
   var bello, huehner = [];
@@ -694,20 +695,43 @@ var HOFTAG = (function () {
     if (!SOUND.spiel('hund', 0.7)) { KERN.ton(190, 0.09, 'square', 0.12); KERN.ton(240, 0.12, 'square', 0.12, 0.16); } else SOUND.spiel('hund', 0.6, 1.08, 0.45);
     KERN.meldung('🐶 Bello wedelt mit dem Schwanz', 'perfekt');
   }
+  // Minka mit Gelenken (js/katze.js): Sie geht kurze Stücke, rennt lange, schnuppert, döst und schmust beim Streicheln.
+  var KATZE_GEH = 1.6;         // so viel schneller als die Aufnahme tappt sie beim Gehen
+  var KATZE_RENN_AB = 6;       // ab so vielen Metern bis zum Ziel rennt sie
   function bewegeKatze(dt) {
-    var k = katze;
+    var k = katze, echt = k.echt && k.echt.da;
     k.schnurr -= dt;
-    var imKorb = d.besitz.z_korb && d.stunde >= 20;
-    if (imKorb) { k.x = 12; k.z = -14.9; k.warte = 5; }
-    else if (k.warte > 0) { k.warte -= dt; }
+    var imKorb = d.besitz.z_korb && d.stunde >= 20, art = 'steh', mal = 1;
+    if (imKorb) { k.x = 12; k.z = -14.9; k.warte = 5; art = 'schlaf'; }
+    else if (k.warte > 0) { k.warte -= dt; art = k.schnurr > 0 ? 'schmus' : k.ruhe || 'steh'; }
     else {
       var z = KATZENWEG[k.ziel], dx = z[0] - k.x, dz = z[1] - k.z, e = Math.hypot(dx, dz);
-      if (e < 0.25) { k.ziel = Math.floor(Math.random() * KATZENWEG.length); k.warte = 4 + Math.random() * 8; }
-      else { k.kurs = Math.atan2(dx, dz); k.x += dx / e * 1.5 * dt; k.z += dz / e * 1.5 * dt; k.phase += dt * 9; }
+      if (e < 0.25) {
+        k.ziel = Math.floor(Math.random() * KATZENWEG.length); k.warte = 5 + Math.random() * 12;
+        k.ruhe = k.warte > 12 ? 'schlaf' : Math.random() < 0.5 ? 'schnupper' : 'steh';       // lange Pause = Nickerchen
+      } else {
+        var v = 1.5;
+        if (echt) {
+          art = e > KATZENWEG_WEIT(k) ? 'renn' : 'geh'; mal = art === 'geh' ? KATZE_GEH : 1;
+          v = k.echt.tempoVon(art) * mal;
+          var soll = Math.atan2(dx, dz), ab = Math.atan2(Math.sin(soll - k.kurs), Math.cos(soll - k.kurs));
+          k.kurs += Math.max(-4 * dt, Math.min(4 * dt, ab));                              // dreht sich weich, nicht mit einem Ruck
+          if (Math.abs(ab) > 1) v *= 0.3;
+        } else k.kurs = Math.atan2(dx, dz);
+        k.x += dx / e * v * dt; k.z += dz / e * v * dt; k.phase += dt * 9;
+      }
     }
     var sitzt = k.warte > 0;
-    k.g.position.set(k.x, imKorb ? 0.16 : Math.abs(Math.sin(k.phase)) * (sitzt ? 0 : 0.03), k.z);
     k.g.rotation.y = k.kurs;
+    if (echt) {
+      k.lauf.forEach(function (t) { t.visible = false; }); k.sitz.visible = false;
+      k.g.rotation.x = 0; k.g.position.set(k.x, imKorb ? 0.16 : 0, k.z);
+      k.echt.spiel(art, mal); k.echt.schritt(dt);
+      k.schild.position.y = art === 'schlaf' ? 0.5 : 0.7;
+      return;
+    }
+    // bis das Modell geladen ist (oder wenn es fehlt): die alte Katze aus einfachen Formen
+    k.g.position.set(k.x, imKorb ? 0.16 : Math.abs(Math.sin(k.phase)) * (sitzt ? 0 : 0.03), k.z);
     var modell = sitzt && k.sitz.children.length > 0;
     k.sitz.visible = modell; k.lauf.forEach(function (t) { t.visible = !modell; });
     k.g.rotation.x = sitzt && !modell ? -0.28 : 0;
@@ -715,8 +739,10 @@ var HOFTAG = (function () {
     k.schwanz.rotation.z = Math.sin(zeit * 1.7) * 0.35;
     k.kopf.rotation.z = k.schnurr > 0 ? Math.sin(zeit * 10) * 0.12 : 0;
   }
+  // rennt sie einmal, rennt sie fast bis ans Ziel (sonst wechselt sie kurz vor der Grenze hin und her)
+  function KATZENWEG_WEIT(k) { return k.echt.jetzt === 'renn' ? 1.5 : KATZE_RENN_AB; }
   function streichle() {
-    katze.schnurr = 3.5; katze.warte = Math.max(katze.warte, 5);
+    katze.schnurr = katze.echt && katze.echt.da ? 6.5 : 3.5; katze.warte = Math.max(katze.warte, 7);
     katze.kurs = Math.atan2(S.x - katze.x, S.z - katze.z);
     SOUND.spiel('katze', 0.5);
     for (var i = 0; i < 7; i++) KERN.ton(58 + (i % 2) * 6, 0.22, 'sawtooth', 0.07, 0.5 + i * 0.2);

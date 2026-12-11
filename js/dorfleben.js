@@ -245,7 +245,8 @@ var DORF = (function () {
         tiere.push({ art: 'huhn', g: h, M: M, x: M.px + 2 + n * 1.3, z: M.pz + 8.2, kurs: n, ziel: null, warte: n, pick: 0 });
       }
       var ka = katze(); ka.position.set(M.px - 3 + 1.5, hoch, M.pz + 6.6); ka.rotation.y = 0.4; lebt.add(ka);
-      M.katze = { g: ka, x: M.px - 1.5, z: M.pz + 6.6, schnurrt: 0 };
+      M.katze = { g: ka, x: M.px - 1.5, z: M.pz + 6.6, schnurrt: 0, alt: ka.children.slice(), ruhe: 'steh', wechsel: 3 };
+      M.katze.echt = KATZE.neu(ka, { hoehe: 0.46, schatten: false });        // die Katze mit Gelenken (js/katze.js), sobald sie geladen ist
       lebt.visible = false; c.szene.add(lebt);
       M.G = G; M.lebt = lebt;
       doerfer.push(M);
@@ -374,6 +375,13 @@ var DORF = (function () {
         St.figur.bewege(dt);
       });
       var K = aktiv.katze; K.g.userData.schwanz.rotation.y = Math.sin(zeit * (K.schnurrt > 0 ? 5 : 1.6)) * 0.5; if (K.schnurrt > 0) K.schnurrt -= dt;
+      if (K.echt.da) {
+        // die Dorfkatze bleibt bei der Bank: Sie schaut sich um, schnuppert, döst und schmust, wenn man sie streichelt
+        K.alt.forEach(function (t) { t.visible = false; });
+        K.wechsel -= dt;
+        if (K.wechsel <= 0) { K.ruhe = ['steh', 'schnupper', 'schlaf', 'steh'][Math.floor(Math.random() * 4)]; K.wechsel = K.ruhe === 'schlaf' ? 18 + Math.random() * 20 : 6 + Math.random() * 8; }
+        K.echt.spiel(K.schnurrt > 0 ? 'schmus' : K.ruhe); K.echt.schritt(dt);
+      }
       // die Kirchenglocke läutet zur vollen Stunde (wenn das Dorf eine Kirche hat)
       var std = typeof STAND.daten.stunde === 'number' ? Math.floor(STAND.daten.stunde) : -1;
       if (std !== glocke) { if (glocke >= 0 && aktiv.D.kirche && typeof SOUND !== 'undefined') SOUND.spiel('glocke', 0.5, 1, 0.8); glocke = std; }
@@ -491,7 +499,7 @@ var DORF = (function () {
       if (Math.hypot(x - St.kunde[0], z - St.kunde[1]) < (fuss ? 2.6 : 4.2)) return { text: St.def.schild + ': einkaufen', tun: (function (s) { return function () { zeigeStand(s); }; })(St) };
     }
     var K = aktiv.katze;
-    if (fuss && Math.hypot(x - K.x, z - K.z) < 1.8) return { text: '🐈 Die Katze streicheln', tun: function () { K.schnurrt = 6; C.streichle(); KERN.meldung('🐈 Schnurrrr! Die Katze reibt ihren Kopf an deiner Hand.', 'gut'); KERN.ton(140, 0.5, 'sawtooth', 0.03); } };
+    if (fuss && Math.hypot(x - K.x, z - K.z) < 1.8) return { text: '🐈 Die Katze streicheln', tun: function () { K.schnurrt = 6.5; C.streichle(); KERN.meldung('🐈 Schnurrrr! Die Katze reibt ihren Kopf an deiner Hand.', 'gut'); KERN.ton(140, 0.5, 'sawtooth', 0.03); } };
     if (!fuss && C.pferd() && Math.hypot(x - (aktiv.px + 5), z - (aktiv.pz + 3)) < 4.6) return { text: '⛲ ' + C.pferd().name + ' am Brunnen trinken lassen', tun: function () { C.frisst(); KERN.meldung('⛲ ' + C.pferd().name + ' trinkt in großen Schlucken.', 'gut'); } };
     return null;
   }
