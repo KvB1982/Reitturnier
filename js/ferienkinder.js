@@ -416,7 +416,8 @@ var FERIEN = (function () {
       } else if (!G.steigtEin) { G.halt = 0; tu(G, dt); }
       if (!G.da) return;
       if (G.plan[0] && G.plan[0][0] === 'pause' && G.modus === 'kommt' && G.traegt && G.knoten === 'bus' && !G.zuKnoten && !f.wurzel.visible) return;       // sitzt noch im Bus
-      f.wurzel.visible = true;
+      var zu = HAEUSER.verdeckt(G.x, G.z);          // die Spielerin ist im selben Haus ein Stockwerk höher: dann sieht man das Kind und sein Gepäck nicht
+      f.wurzel.visible = !zu; if (G.wand) G.wand.position.y = HAEUSER.verdeckt(G.wand.position.x, G.wand.position.z) ? -40 : 0;
       // Gruß, wenn die Spielerin vorbeikommt
       G.gruss -= dt;
       if (G.gruss <= -7 && Math.hypot(H.S.x - G.x, H.S.z - G.z) < 2.6) {
@@ -462,7 +463,7 @@ var FERIEN = (function () {
     if (!H || S.reitet) return;
     var A = HAEUSER.GAST_TUER_AUSSEN;
     if (zimmerOffen()) vor(A[0], A[1] + 0.8, 4.0, '🏡 Den Ferienkindern ihr Zimmer zeigen', zimmerZeigen);
-    if (geschichteOffen() && HAEUSER.imHaus(S.x, S.z) === 'gast') vor(S.x, S.z, 1, '📖 Gute-Nacht-Geschichte vorlesen', geschichte);
+    if (geschichteOffen() && HAEUSER.imHaus(S.x, S.z) === 'gast' && !HAEUSER.stock()) vor(S.x, S.z, 1, '📖 Gute-Nacht-Geschichte vorlesen', geschichte);
   }
   function zimmerZeigen() {
     var alle = wartende(), G = alle[0];
