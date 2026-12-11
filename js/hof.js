@@ -26,7 +26,7 @@ WELTEN.hof = (function () {
     gelaende: { tor: [36, 44] },
     // platz = die ganze große Koppel, kern = die Ecke am Tor, in der Pferde und Fohlen grasen (so findet man sie schnell)
     weide: { tor: [-17, -2], platz: [-118, -25, -18, 6], kern: [-48, -14, -18, 6],
-      bach: [[-74, -25.5], [-78, -17.5], [-72, -10], [-77, -2], [-74, 6.5]],             // der Bach fließt von Norden nach Süden quer durch die Koppel
+      bach: [[-74, -25.5], [-78, -17.5], [-72, -10], [-77, -2], [-74, 6.5], [-79, 11], [-92, 14.5], [-106, 13.5], [-118, 12], [-131, 13]],             // der Bach fließt von Norden quer durch die Koppel, unter dem Zaun hindurch und nach Westen weiter zur Silberach (im Land: „Koppelabfluss“)
       staemme: [[-56, -15, 0.5, 2.6], [-98, -8, -0.35, 2.8]] },                       // Baumstämme zum Drüberspringen: x, z, Drehung, halbe Länge
 
     futter: { hafer: [1.2, -5.6], heu: [4, -5.6], moehre: [6.8, -5.6] },
@@ -161,8 +161,11 @@ WELTEN.hof = (function () {
       kiste.setFromObject(c);
       if (kiste.isEmpty()) return;
       kiste.getBoundingSphere(kugel);
-      var lebt = kugel.radius < 4 && c.position.x * c.position.x + c.position.z * c.position.z > 0.01;      // steht an einem eigenen Ort: Pferd, Kind, Eimer …
-      gastTeile.push({ o: c, r: kugel.radius, x: kugel.center.x, z: kugel.center.z, lebt: lebt, weg: false });
+      // Wer Knochen hat (Pferd, Kind, Katze), bewegt sich immer – auch wenn er beim Zählen noch am Nullpunkt wartet.
+      // Früher galt so ein Kind als festes Ding in der Hofmitte: Von draußen sah man dann das Pferd am Strick, aber kein Kind.
+      var knochen = !!c.userData.lebt; c.traverse(function (t) { if (t.isSkinnedMesh) knochen = true; });
+      var lebt = knochen || (kugel.radius < 4 && c.position.x * c.position.x + c.position.z * c.position.z > 0.01);      // steht an einem eigenen Ort: Pferd, Kind, Eimer …
+      gastTeile.push({ o: c, r: knochen ? Math.min(kugel.radius, 2.5) : kugel.radius, x: kugel.center.x, z: kugel.center.z, lebt: lebt, weg: false });
     });
   }
   // kx, kz: wo die Kamera ist (Hof-Meter); bx, bz: wohin sie schaut
@@ -366,6 +369,30 @@ WELTEN.hof = (function () {
     waende.push([-60, 46.8, -36.8, 47.2], [-31.2, 46.8, -3.2, 47.2], [3.2, 46.8, 33.2, 47.2], [38.8, 46.8, 62, 47.2]);
     torbogen(0, 47, '🌳 Ausritt ins Grüne', 0x6a9a2a, '🏡 Zum Pferdehof');
     szene.add(BAU.zaun([[-3.4, 47], [-3.4, 56]], { farbe: 0x8a5a33 })); szene.add(BAU.zaun([[3.4, 47], [3.4, 56]], { farbe: 0x8a5a33 }));
+    // ----- der Zaun rund um den ganzen Hof (seit 11.12.2026) -----
+    // Im Nordwesten ist der Koppelzaun selbst die Grenze. Offen sind nur die Tore: Südtor, Rennbahn, Gelände, Zufahrt, Wiesentor West und Ost.
+    var RX0 = LAND.HOFSPERRE.x0, RX1 = LAND.HOFSPERRE.x1, RZ0 = LAND.HOFSPERRE.z0 + LAND.DZ, TW = LAND.HOFTORE.west, TO = LAND.HOFTORE.ost;
+    var twz = TW.z + LAND.DZ, toz = TO.z + LAND.DZ, zufX = 20.7;
+    var ring = [
+      [[RX0, 6], [RX0, twz - TW.halb]], [[RX0, twz + TW.halb], [RX0, 47], [-60, 47]],                 // Westen (mit Wiesentor) und Südwesten
+      [[62, 47], [RX1, 47], [RX1, toz + TO.halb]], [[RX1, toz - TO.halb], [RX1, RZ0], [zufX + 2.4, RZ0]],   // Südosten, Osten (mit Wiesentor), Nordosten
+      [[zufX - 2.4, RZ0], [-18, RZ0], [-18, -25]]                                                     // Norden bis zur Ecke der Koppel
+    ];
+    szene.add(BAU.zaun(ring, { farbe: 0x8a5a33 }));
+    ring.forEach(function (st) { for (var q = 0; q < st.length - 1; q++) { var a0 = st[q], b0 = st[q + 1]; waende.push([Math.min(a0[0], b0[0]) - 0.14, Math.min(a0[1], b0[1]) - 0.14, Math.max(a0[0], b0[0]) + 0.14, Math.max(a0[1], b0[1]) + 0.14]); } });
+    // Die Wiesentore: zwei dicke Pfosten und ein offen stehender Flügel aus Latten
+    function wiesentor(x, z, innen) {
+      var tg = new THREE.Group(); tg.position.set(x, 0, z); szene.add(tg);
+      [-1, 1].forEach(function (sd) { BAU.walze(0.13, 0.15, 1.9, 0x6a4526, tg, 0, 0.95, sd * 2.6, 8); BAU.netz(new THREE.SphereGeometry(0.17, 8, 6), 0x6a4526, tg, 0, 1.92, sd * 2.6); });
+      var fl = new THREE.Group(); fl.position.set(0, 0, -2.6); fl.rotation.y = innen * 1.25; tg.add(fl);      // der Flügel steht nach innen offen
+      [0.35, 0.75, 1.15].forEach(function (y) { BAU.kasten(0.06, 0.12, 4.6, 0x9a6b3f, fl, 0, y, 2.4); });
+      BAU.kasten(0.07, 1.1, 0.1, 0x9a6b3f, fl, 0, 0.72, 0.15); BAU.kasten(0.07, 1.1, 0.1, 0x9a6b3f, fl, 0, 0.72, 4.65);
+      var schraeg = BAU.kasten(0.05, 0.1, 4.7, 0x9a6b3f, fl, 0, 0.75, 2.4); schraeg.rotation.x = 0.17;
+      waende.push([x - 0.2, z - 2.8, x + 0.2, z - 2.45], [x - 0.2, z + 2.45, x + 0.2, z + 2.8]);
+    }
+    wiesentor(RX0, twz, 1); wiesentor(RX1, toz, -1);
+    var wt1 = BAU.wegweiser('🌼 Zu den Wiesen', { hoehe: 0.7, fuss: 1.9 }); wt1.position.set(RX0 + 2.2, 0, twz + 4.4); wt1.rotation.y = Math.PI / 2; szene.add(wt1);
+    var wt2 = BAU.wegweiser('🌲 Zum großen Wald', { hoehe: 0.7, fuss: 1.9 }); wt2.position.set(RX1 - 2.2, 0, toz + 4.4); wt2.rotation.y = -Math.PI / 2; szene.add(wt2);
     bauePutzplatz();
 
     // Baeume rundherum, Blumen, Baenke, Heuballen
@@ -380,6 +407,28 @@ WELTEN.hof = (function () {
       baeume.push([bx, 0, bz, 0.9 + zuf() * 0.9, zuf() < 0.35 ? 1 : 0]);
     }
     [[15, -7], [-4, -22], [2, -22.5], [-18.5, -22], [-7, 49.5], [8, 49.5], [-50, 38], [52, 38], [-56, 8], [56, 6], [-24, -18], [25.5, -16], [-64, -20], [-90, -21], [-110, -3], [-38, -21]].forEach(function (p, i) { baeume.push([p[0], 0, p[1], 0.8 + (i % 3) * 0.15, i % 5 === 4 ? 1 : 0]); kreise.push([p[0], p[1], 0.45, 0, 0]); });
+    // Bäume am Zaun entlang, rund um den ganzen Hof (seit 11.12.2026): innen eine lockere Reihe, außen eine zweite.
+    // Frei bleiben die Tore, die Zufahrt, der Bach, die Koppel und die Häuser.
+    function ringBaum(x, z, innenReihe) {
+      if (aufKoppel(x, z, 2.5) || zumBach(x, z) < 4.5) return;
+      if (Math.abs(x) < 7 && z > 40) return;                                      // Südtor
+      if ((Math.abs(x + 34) < 6 || Math.abs(x - 36) < 6) && z > 40) return;       // Tore zu Rennbahn und Gelände
+      if (Math.abs(x - zufX) < 7 && z < -18) return;                               // Zufahrt
+      if (Math.abs(z - twz) < 6 && x < RX0 + 12) return; if (Math.abs(z - toz) < 6 && x > RX1 - 12) return;      // Wiesentore
+      if (x > 30 && x < 56 && z < -14) return;                                    // Bauernhaus
+      if (!innenReihe && z < RZ0 - 1.5) return;                                   // im Norden liegt gleich die Landstraße
+      for (var q = 0; q < baeume.length; q++) if (Math.hypot(baeume[q][0] - x, baeume[q][2] - z) < 3.4) return;
+      baeume.push([x, 0, z, 0.85 + zuf2() * 0.75, zuf2() < 0.3 ? 1 : 0]);
+      if (innenReihe) kreise.push([x, z, 0.45, 0, 0]);
+    }
+    var zf2 = 77;
+    function zuf2() { zf2 = (zf2 * 16807) % 2147483647; return zf2 / 2147483647; }
+    function ringReihe(ab, innenReihe) {
+      var x0 = RX0 + ab, x1 = RX1 - ab, z0 = RZ0 + ab, z1 = 47 - ab, schritt = innenReihe ? 7.5 : 6.5, t;
+      for (t = x0; t <= x1; t += schritt) { ringBaum(t + (zuf2() - 0.5) * 3, z1 + (zuf2() - 0.5) * 1.6, innenReihe); ringBaum(t + (zuf2() - 0.5) * 3, z0 + (zuf2() - 0.5) * 1.6, innenReihe); }
+      for (t = z0; t <= z1; t += schritt) { ringBaum(x0 + (zuf2() - 0.5) * 1.6, t + (zuf2() - 0.5) * 3, innenReihe); ringBaum(x1 + (zuf2() - 0.5) * 1.6, t + (zuf2() - 0.5) * 3, innenReihe); }
+    }
+    ringReihe(2.6, true); ringReihe(-3.2, false);
     szene.add(BAU.wald(baeume));
     var blumenFarben = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff];
     var blGeo = new THREE.SphereGeometry(0.09, 6, 4), blumen = new THREE.InstancedMesh(blGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 160), d = new THREE.Object3D();

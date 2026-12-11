@@ -21,7 +21,11 @@ var LAND = (function () {
   var DZ = 177;                                                    // Hof-z = Land-z + DZ
   var Q = { x0: -320, x1: 320, z0: -150, z1: 490 };                // das Ausrittquadrat (baut js/ausritt.js)
   var HOFR = { x0: -130, x1: 100, z0: -230, z1: -126 };            // der Hofplatz (baut js/hof.js)
-  var HOFSPERRE = { x0: -125, x1: 100, z0: -204, z1: -126 };       // dort steht der Hof mit Zaun: im Ausritt kommt man nur durchs Tor hinein
+  var HOFSPERRE = { x0: -118, x1: 100, z0: -204, z1: -126 };       // dort steht der Hof mit Zaun: hinein und hinaus geht es nur durch die Tore
+  // Seit 11.12.2026 steht rund um den Hof ein Zaun (Kristian: „im Moment ist der Hof teilweise komplett offen, was wenig Sinn ergibt“).
+  // Offene Tore: das Südtor (x = 0), die Tore zu Rennbahn und Geländestrecke im Süden, die Zufahrt im Norden (x = 20,7)
+  // und je ein Wiesentor im Westen und Osten. z in Land-Metern, halb = halbe Breite der Lücke. Den Zaun selbst baut js/hof.js.
+  var HOFTORE = { west: { z: 28.5 - DZ, halb: 2.6 }, ost: { z: 20.5 - DZ, halb: 2.6 } };
   var B = { x0: -1000, x1: 1000, z0: -1000, z1: 1100 };            // so weit reicht das Land
   // das Gestüt Sonnenwiese (dort hin fährt man mit dem Pferdeanhänger, js/fahrt.js): Rechteck und Torbogen
   var GESTUET = { name: 'Gestüt Sonnenwiese', x0: 708, x1: 818, z0: 224, z1: 316, tor: [760, 236] };
@@ -35,6 +39,8 @@ var LAND = (function () {
     ['Wiesenbach', [[-185, 150], [-240, 172], [-330, 186], [-372, 192]], 17, 9.5, 2.5],
     ['Erlenbach', [[930, -1040], [800, -800], [640, -650], [470, -566], [300, -522], [120, -470], [-40, -446], [-155, -428]], 6, 10, 2.5],
     ['Koppelbach', [[-92, -400], [-70, -320], [-82, -262], [-75, -226], [-74, -200]], 4, 8, 2],
+    // … und hinter der Koppel fließt er weiter nach Westen in die Silberach (vorher hörte er am Koppelzaun einfach auf)
+    ['Koppelabfluss', [[-128, -164], [-150, -167], [-182, -175], [-212, -186]], 4, 8, 2],
     ['Lindenbach', [[1060, 840], [830, 640], [700, 420], [600, 250], [520, 60], [462, -60]], 5, 9, 2.5],
     ['Seeabfluss', [[432, -152], [400, -260], [360, -380], [300, -522]], 4.5, 9, 2.5]
   ];
@@ -168,7 +174,7 @@ var LAND = (function () {
       var roh = L.p.map(function (q) { return grundRoh(q[0], q[1]) - 0.85; }), lv = [];
       for (var i = 0; i < roh.length; i++) { var s = 0, n = 0; for (var k = -6; k <= 6; k++) { var j = i + k; if (j >= 0 && j < roh.length) { s += roh[j]; n++; } } lv.push(s / n); }
       // der Koppelbach fließt in den Hof hinein: dort liegt sein Wasser so hoch wie der Bach auf der Koppel (js/hof.js)
-      if (L.name === 'Koppelbach') lv = lv.map(function (v, i) { var t = glatt(70, 0, rechteckAbstand(HOFR, L.p[i][0], L.p[i][1])); return v * (1 - t) + (0.534) * t; });
+      if (L.name === 'Koppelbach' || L.name === 'Koppelabfluss') lv = lv.map(function (v, i) { var t = glatt(70, 0, rechteckAbstand(HOFR, L.p[i][0], L.p[i][1])); return v * (1 - t) + (0.534) * t; });
       L.stand = lv;
     });
     SEE.stand = grundRoh(SEE.x, SEE.z) - 0.85;
@@ -505,6 +511,7 @@ var LAND = (function () {
 
   // ---------- Bänder: Straßen, Wege, Wasser ----------
   // y(q, seite) gibt die Höhe des Bandes an einem Punkt
+  var G_sperreKasten = null;        // meldet ein Haus als Kasten (genauer als Kreise): x, z, Drehung, Breite, Tiefe
   function band(L, breit, material, yFn, opt) {
     opt = opt || {};
     var pos = [], idx = [], uv = [], p = L.p, s = 0;
@@ -633,6 +640,7 @@ var LAND = (function () {
     var ohne = o.ohne || [], i, k, c = new THREE.Color();
     function weg(x, z) { for (var j = 0; j < ohne.length; j++) if (innen(ohne[j], x, z)) return true; return false; }
     var sperre = o.sperre || function () {}, baumMelden = o.baum || function () {};
+    G_sperreKasten = o.sperreKasten || null;
 
     // ----- der Boden: in 4 × 4 Stücken (damit nur gemalt wird, was man sieht) -----
     var nx = Math.round((B.x1 - B.x0) / ZELLE), nz = Math.round((B.z1 - B.z0) / ZELLE);
@@ -1113,7 +1121,8 @@ var LAND = (function () {
     P.haeuser.forEach(function (Hs) {
       var hx = Hs.x, hz = Hs.z, dreh = Hs.dreh, hy = hoeheOhne(hx, hz) - 0.15, M = haus(K, hx, hy, hz, dreh, { b: Hs.b, t: Hs.t, stock: Hs.stock });
       var rr = Math.max(M.b, M.t) / 2;
-      sperre(hx, hz, rr * 0.75); sperre(hx + Math.cos(dreh) * M.b * 0.32, hz - Math.sin(dreh) * M.b * 0.32, rr * 0.6); sperre(hx - Math.cos(dreh) * M.b * 0.32, hz + Math.sin(dreh) * M.b * 0.32, rr * 0.6);
+      if (G_sperreKasten) G_sperreKasten(hx, hz, dreh, M.b, M.t);        // die Hauswand hält genau auf – auch an den Ecken
+      else {       sperre(hx, hz, rr * 0.75); sperre(hx + Math.cos(dreh) * M.b * 0.32, hz - Math.sin(dreh) * M.b * 0.32, rr * 0.6); sperre(hx - Math.cos(dreh) * M.b * 0.32, hz + Math.sin(dreh) * M.b * 0.32, rr * 0.6); }
       // Vorgarten mit Zaun oder Hecke
       var vor = M.t / 2 + 2.6, zaunF = zuf() < 0.5 ? 0xf4f1e8 : 0x8a5a33, hecke = zuf() < 0.4;
       [-1, 1].forEach(function (s2) {
@@ -1218,7 +1227,7 @@ var LAND = (function () {
   return {
     schritt: schritt, hengstNah: hengstNah,
     GANG_TEMPO: [0, 3.3, 5.4, 9.0],          // Schritt, Trab, Galopp in m/s: auf dem Hof und draußen gleich (js/hof.js, js/ausritt.js)
-    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
+    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, HOFTORE: HOFTORE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
     rechteckAbstand: rechteckAbstand, vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
     farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,
     bruecken: function () { vorbereiten(); return bruecken; },

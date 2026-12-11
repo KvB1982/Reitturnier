@@ -175,7 +175,7 @@ var TIEFWALD = (function () {
     K.form(walze, 0x555555, FEUER.x, fy + 1.57, FEUER.z, 0, 0, 0, 0.29, 0.04, 0.29);
     BAENKE.forEach(function (b) {
       var by = h(b[0], b[1]);
-      K.form(walze, 0x6b4a2a, b[0], by + 0.24, b[1], b[2], 0, Math.PI / 2, 0.26, 2.0, 0.26);
+      K.form(walze, 0x6b4a2a, b[0], by + 0.26, b[1], b[2], 0, Math.PI / 2, 0.28, 2.0, 0.28);
       [-1, 1].forEach(function (e) { K.form(walze, 0xd9b98a, b[0] + Math.cos(b[2]) * e * 1.0, by + 0.24, b[1] - Math.sin(b[2]) * e * 1.0, b[2], 0, Math.PI / 2, 0.2, 0.03, 0.2); });   // helle Schnittflächen
     });
     ZELTE.forEach(function (Z, nr) {
@@ -314,7 +314,7 @@ var TIEFWALD = (function () {
 
   // Sitzplätze für js/ausritt.js (wie SITZE dort): Baumstämme am Feuer, Bänke in der Hütte, Bank am Seeblick
   function sitze() {
-    var L = BAENKE.map(function (b) { return { x: b[0] + Math.sin(b[2]) * 0.1, z: b[1] + Math.cos(b[2]) * 0.1, pose: 'sitzen', kurs: b[2], fx: 1.0, fz: 0, text: '🪵 Auf den Baumstamm setzen', feuer: true }; });
+    var L = BAENKE.map(function (b) { return { x: b[0] - Math.sin(b[2]) * 0.06, z: b[1] - Math.cos(b[2]) * 0.06, pose: 'stamm', kurs: b[2], fx: 1.0, fz: 0, text: '🪵 Auf den Baumstamm setzen', feuer: true }; });      // oben auf dem Stamm, nicht darin
     var cs = Math.cos(HUETTE.dreh), sn = Math.sin(HUETTE.dreh), lx = -0.4, lz = -1.15;
     L.push({ x: HUETTE.x + lx * cs + lz * sn, z: HUETTE.z - lx * sn + lz * cs, pose: 'bank', kurs: HUETTE.dreh, fx: 0.9, fz: 0, text: '🪑 In der Schutzhütte ausruhen', huette: true });
     L.push({ x: PLAETZE.seeblick.x, z: PLAETZE.seeblick.z + 0.05, pose: 'bank', kurs: Math.PI, fx: 0.75, fz: 0, text: '🪑 Auf die Bank am Seeblick setzen' });

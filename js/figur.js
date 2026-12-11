@@ -63,6 +63,10 @@ var FIGUR_POSEN = {
   jubel: { armR: [0, 0, -2.7], armL: [0, 0, 2.7] },
   sitzen: { beinL: [-1.45, 0, 0.14], beinR: [-1.45, 0, -0.14], knieL: [0.3, 0, 0], knieR: [0.3, 0, 0], armL: [0.4, 0, 0.3], armR: [0.4, 0, -0.3], rumpf: [-0.1, 0, 0], hoch: 0.22 },
   bank: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.3, 0, 0.1], armR: [-0.3, 0, -0.1], hoch: 0.66 },
+  // auf einem Baumstamm sitzen (Zeltplatz): höher als am Boden, die Füße stehen vorn auf der Erde
+  stamm: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], armR: [-0.35, 0, -0.12], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.08, 0, 0], hoch: 0.72 },
+  stammBrot: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], ellL: [-0.5, 0, 0], armR: [-0.95, 0, -0.05], ellR: [-0.35, 0, 0], rumpf: [0.22, 0, 0], hoch: 0.72 },
+  stammEssen: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], ellL: [-0.5, 0, 0], armR: [-0.9, 0, -0.1], ellR: [-1.75, 0, 0], rumpf: [0.05, 0, 0], hoch: 0.72 },
   essen: { beinL: [-1.45, 0, 0.14], beinR: [-1.45, 0, -0.14], knieL: [0.3, 0, 0], knieR: [0.3, 0, 0], armL: [0.4, 0, 0.3], armR: [-1.0, 0, -0.1], ellR: [-1.9, 0, 0], rumpf: [-0.1, 0, 0], hoch: 0.22 },
   werfen: { armR: [-2.4, 0, -0.3], ellR: [-0.4, 0, 0], rumpf: [0.15, 0.3, 0] },
   angeln: { armR: [-1.2, 0, -0.1], armL: [-1.0, 0, 0.2], ellL: [-0.5, 0, 0], ellR: [-0.3, 0, 0] },
@@ -93,7 +97,7 @@ function baueFigur(outfit, opt) {
   function kapsel(r, lang) { return new THREE.CapsuleGeometry(r, Math.max(0.001, lang - 2 * r), 4, 10); }
   function gelenk(eltern, x, y, z) { var g = new THREE.Group(); g.position.set(x, y, z); eltern.add(g); return g; }
 
-  var wurzel = new THREE.Group();
+  var wurzel = new THREE.Group(); wurzel.userData.lebt = true;      // für die Sicht von draußen (js/hof.js): eine Figur bewegt sich, auch wenn ihr Mensch-Modell noch lädt
   var ganz = gelenk(wurzel, 0, 0, 0);          // kippt die ganze Figur (Voltigieren)
   var huefte = gelenk(ganz, 0, 0.8, 0);
   var G = { ganz: ganz };
