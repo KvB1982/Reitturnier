@@ -385,7 +385,8 @@ var LAND = (function () {
   function farbe(x, z, h, c) {
     vorbereiten();
     var st = wasserStand(x, z);
-    if (st !== null && h < st + 0.05) { c.setHex(0xc9b88a); return 'wasser'; }
+    if (st !== null && h < st + 0.05) { c.setHex(0xc9b88a).lerp(f2.setHex(0x2c4a3c), Math.max(0, Math.min(1, (st - h) / 1.6))); return 'wasser'; }     // unter Wasser: am Ufer heller Sand, zur Mitte dunkler Grund
+    if (st !== null && h < st + 0.45) { c.setHex(0x9c8a62).lerp(f2.setHex(0x8fae5c), (h - st) / 0.45); return 'land'; }       // nasser Uferstreifen
     var wa = wasserAbstand(x, z, 8);
     c.setHex(0x7ac257).lerp(f2.setHex(0x5a9e44), Math.max(0, Math.min(1, (h - 2) / 18)));
     var w = waldDichte(x, z), D = imDorf(x, z, 0), H = amHof(x, z, 0), sa = strassenAbstand(x, z, 9);
@@ -438,6 +439,36 @@ var LAND = (function () {
     return K;
   }
   var kastenForm = new THREE.BoxGeometry(1, 1, 1);
+  // ---------- Abends gehen in den Dörfern die Lichter an ----------
+  // Häuser und Laternen eines Dorfs sind eine einzige Form mit Farben. Das Malprogramm erkennt die Fensterfarbe und die
+  // Farbe der Laternen-Gläser und lässt genau diese Stellen leuchten, sobald es dunkel wird (nachtU: 0 = Tag, 1 = Nacht).
+  var FENSTER_AN = 0x2f4a66, FENSTER_AUS = 0x27405a, LAMPE_GLAS = 0xfff2b0, nachtU = { value: 0 }, dorfMaterial = null, lichtFlecken = [];
+  function dorfMat() {
+    if (dorfMaterial) return dorfMaterial;
+    var fa = new THREE.Color(FENSTER_AN), la = new THREE.Color(LAMPE_GLAS);
+    dorfMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+    dorfMaterial.onBeforeCompile = function (sh) {
+      sh.uniforms.nachtAn = nachtU; sh.uniforms.fensterF = { value: new THREE.Vector3(fa.r, fa.g, fa.b) }; sh.uniforms.lampeF = { value: new THREE.Vector3(la.r, la.g, la.b) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nachtAn;\nuniform vec3 fensterF;\nuniform vec3 lampeF;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat dFen = 1.0 - smoothstep(0.0, 0.02, distance(vColor.rgb, fensterF));\nfloat dLam = 1.0 - smoothstep(0.0, 0.05, distance(vColor.rgb, lampeF));\ntotalEmissiveRadiance += (vec3(1.0, 0.74, 0.36) * dFen * 1.25 + vec3(1.0, 0.88, 0.55) * dLam * 1.8) * nachtAn;');
+    };
+    dorfMaterial.customProgramCacheKey = function () { return 'dorfnacht'; };
+    return dorfMaterial;
+  }
+  // Lichtkreise auf dem Boden unter den Laternen: in der Mitte hell, zum Rand hin nichts. Eine Form für alle Laternen eines Dorfs.
+  function lichtKreise(punkte) {
+    var pos = [], col = [], idx = [], N = 14;
+    punkte.forEach(function (q, n) {
+      var y = netzHoehe(q[0], q[1]) + 0.22, v0 = n * (N + 1), r = q[2] || 6.5;
+      pos.push(q[0], y, q[1]); col.push(1, 0.78, 0.42);
+      for (var i = 0; i < N; i++) { var w = i / N * 6.283; pos.push(q[0] + Math.sin(w) * r, y, q[1] + Math.cos(w) * r); col.push(0, 0, 0); idx.push(v0, v0 + 1 + i, v0 + 1 + (i + 1) % N); }
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
+    m.visible = false; m.userData.licht = true;
+    return m;
+  }
   // Satteldach: First entlang x, Breite b (x), Tiefe t (z), Höhe h
   var dachFormen = {};
   function dachForm() {
@@ -480,7 +511,7 @@ var LAND = (function () {
         continue;
       }
       K.kasten(1.15, 1.3, 0.1, 0xffffff, fx, fy, s * (t / 2 + 0.03), x, y, z, dreh);
-      K.kasten(0.85, 1.0, 0.12, 0x2f4a66, fx, fy, s * (t / 2 + 0.04), x, y, z, dreh);
+      K.kasten(0.85, 1.0, 0.12, (((i * 7 + f * 3 + s + Math.floor(x * 1.3 + z * 0.7)) % 10) + 10) % 10 < 7 ? FENSTER_AN : FENSTER_AUS, fx, fy, s * (t / 2 + 0.04), x, y, z, dreh);        // sieben von zehn Fenstern leuchten abends
       if (laden) { K.kasten(0.42, 1.3, 0.08, laden, fx - 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); K.kasten(0.42, 1.3, 0.08, laden, fx + 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); }
       if (blumen && f === 0 && s === 1) { K.kasten(1.1, 0.22, 0.3, 0x8a5a33, fx, fy - 0.75, t / 2 + 0.18, x, y, z, dreh); K.kasten(1.0, 0.18, 0.24, zuf() < 0.5 ? 0xe8413c : 0xe84393, fx, fy - 0.57, t / 2 + 0.18, x, y, z, dreh); }
     }
@@ -649,7 +680,7 @@ var LAND = (function () {
       var x = B.x0 + i * ZELLE, z = B.z0 + k * ZELLE, h = netzPunkt(2 * i, 2 * k), j = k * (nx + 1) + i;
       H[j] = h; farbe(x, z, h, c); F[j * 3] = c.r; F[j * 3 + 1] = c.g; F[j * 3 + 2] = c.b;
     }
-    var bodenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    var bodenMat = NATUR.koernig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     // Jedes Stück gibt es fein (10 m) und grob (20 m): in der Nähe wird das feine gemalt, weiter weg das grobe.
     // Eine Schürze am Rand jedes Stücks (geht 4 m nach unten) verdeckt kleine Spalten zwischen fein und grob.
     var ST = 8, si, sk, feinDrin = false; G.userData.boden = []; G.userData.stuecke = []; G.userData.dz = o.dz || 0; G.userData.dx = o.dx || 0;
@@ -705,12 +736,12 @@ var LAND = (function () {
     });
 
     // ----- Wasser -----
-    var wm = new THREE.MeshStandardMaterial({ color: 0x3f97d6, transparent: true, opacity: 0.82, roughness: 0.12 });
+    var wm = NATUR.wasser('band'), wmSee = NATUR.wasser();        // Wasser mit Wellen und Glitzern (js/natur.js)
     wasser.forEach(function (W) {
       if (W.name === 'Wiesenbach') { var Lw = { p: W.p.filter(function (q) { return q[0] < -300; }) }; if (Lw.p.length > 1) G.add(band(Lw, W.breit, wm, function () { return -0.35; })); return; }
       G.add(band(W, W.breit + 0.6, wm, function (q, i) { return W.stand[i]; }));
     });
-    var see = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wm); see.rotation.x = -Math.PI / 2; see.scale.set(SEE.rx * 1.08, SEE.rz * 1.08, 1); see.position.set(SEE.x, SEE.stand, SEE.z); G.add(see);
+    var see = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wmSee); see.rotation.x = -Math.PI / 2; see.scale.set(SEE.rx * 1.08, SEE.rz * 1.08, 1); see.position.set(SEE.x, SEE.stand, SEE.z); G.add(see);
     // Schilf am Ufer, ein Steg und ein Ruderboot am See
     var K = Kleber();
     for (i = 0; i < 70; i++) {
@@ -725,7 +756,7 @@ var LAND = (function () {
     // ----- Straßen und Wege -----
     // Jede Schicht liegt ein wenig höher als die darunter (Rand, Feldweg, Dorfstraße, Asphalt, weiße Linien) und
     // bekommt beim Malen einen eigenen Vorrang. So flimmert an Kreuzungen nichts, wo zwei Straßen übereinander liegen.
-    function belag(farbe, vorrang) { return new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -vorrang, polygonOffsetUnits: -vorrang * 2 }); }
+    function belag(farbe, vorrang) { return NATUR.koernig(new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -vorrang, polygonOffsetUnits: -vorrang * 2 }), vorrang >= 4 ? 0.7 : 1.25); }
     var bankett = belag(0xbfae86, 1), feldweg = belag(0xcbb489, 2), forstweg = belag(0xb5a684, 2), waldpfad = belag(0x86684a, 2), dorfweg = belag(0x8b8a86, 3), asphalt = belag(0x74777e, 4);
     var weiss = new THREE.MeshBasicMaterial({ color: 0xf2f2f2, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
     // liegt dieser Punkt auf der Fahrbahn einer ANDEREN Straße? (dort enden Randlinien, Striche und Leitpfosten)
@@ -781,9 +812,9 @@ var LAND = (function () {
 
     // ----- Dörfer -----
     // Dörfer und Bauernhöfe: jedes für sich (so wird ein Dorf hinter dem Horizont nicht gemalt)
-    DOERFER.forEach(function (D) { var KD = Kleber(); baueDorf(KD, D, sperre); var md = KD.netz(); G.add(md); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
+    DOERFER.forEach(function (D) { var KD = Kleber(); baueDorf(KD, D, sperre); var md = KD.netz(dorfMat()); G.add(md); md.userData.licht = lichtKreise(dorfPlan(D).laternen); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
     // ----- Bauernhöfe -----
-    HOEFE.forEach(function (Hf) { var KH = Kleber(); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
+    HOEFE.forEach(function (Hf) { var KH = Kleber(); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(dorfMat()); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
     // ----- das Gestüt Sonnenwiese von außen (in js/fahrt.js gibt es es mit allen Einzelheiten: o.gestuet = false) -----
     if (o.gestuet !== false) baueGestuetKulisse(G, sperre);
     // ----- Windmühle nördlich vom Hof (im Hof baut sie js/hoftag.js mit drehenden Flügeln) -----
@@ -977,7 +1008,13 @@ var LAND = (function () {
       var d = rechteckAbstand(S.R, x, z), nah = d < fein || !S.grob;
       S.fein.visible = nah && d < weit; if (S.grob) S.grob.visible = !nah && d < weit;
     });
-    G.userData.stuecke.forEach(function (S) { S.g.visible = rechteckAbstand(S.R, x, z) < (S.nah ? Math.min(weit, S.nah) : weit); });
+    // wie dunkel ist es? Ab kurz vor 19 Uhr gehen Fenster und Laternen an, morgens nach halb sechs wieder aus
+    var std = typeof WETTER !== 'undefined' && WETTER.stunde ? WETTER.stunde() : 12;
+    nachtU.value = Math.max(0, Math.min(1, (std - 18.6) / 1.4), Math.min(1, (6.3 - std) / 0.8));
+    G.userData.stuecke.forEach(function (S) {
+      S.g.visible = rechteckAbstand(S.R, x, z) < (S.nah ? Math.min(weit, S.nah) : weit);
+      var L = S.g.userData.licht; if (L) { L.visible = S.g.visible && nachtU.value > 0.03; L.material.opacity = nachtU.value * 0.3; }
+    });
   }
 
   // ---------- ein Dorf ----------

@@ -500,6 +500,7 @@
   // ---------- Ein Bild weiterrechnen ----------
   function schritt(dt) {
     Z.zeit += dt;
+    if (typeof NATUR !== 'undefined') NATUR.uhr.value = Z.zeit % 3600;        // die Wellen auf dem Wasser laufen mit
 
     if (Z.modus === 'menue' || Z.modus === 'warten' || Z.modus === 'ehrung') {
       pferd.bewege(0, 0, -1, Z.zeit);
