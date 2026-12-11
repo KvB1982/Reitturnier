@@ -13,7 +13,7 @@ Die Aufnahmen wurden zugeschnitten, in der Lautstärke angeglichen und als MP3 (
 | Wiehern | `wiehern2` | horse's whinny |  | https://freesound.org/s/347036/ |
 | Wiehern | `wiehern3` | Horse_Whinny.wav |  | https://freesound.org/s/149024/ |
 | Schnauben | `schnauben1` | Horse(snort)_3.wav |  | https://freesound.org/s/475483/ |
-| Schnauben | `schnauben2` | G38-16-Four Horse Snorts.wav |  | https://freesound.org/s/437111/ |
+| Schnauben | `schnauben2` | G38-16-Four Horse Snorts.wav | drittes Schnauben (8,5 bis 9,6 s); am Anfang der Aufnahme sagt jemand „sixteen“, das Stück nie nehmen | https://freesound.org/s/437111/ |
 | Leises Brummeln | `brummeln` | Horses - Soft Nicker |  | https://freesound.org/s/861234/ |
 | Pferd frisst | `fressen` | Horse eating carrot |  | https://freesound.org/s/382290/ |
 | Apfel | `apfel` | Biting into an apple.wav |  | https://freesound.org/s/494568/ |
