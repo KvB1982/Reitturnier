@@ -312,6 +312,7 @@ WELTEN.gelaende = (function () {
 
   var API = {
     name: '🌲 Military',
+    hufBoden: 'gras',            // quer über die Wiese: so klingen die Hufe
     text: 'Geländeritt auf Zeit: über Baumstämme, Hecken und Mauern springen, über den Bach setzen, durch die Furt und über die Brücke, durch den Wald und über die Hügel. Fehler kosten Strafsekunden.<br>Die Steuerung stellst du bei „Springen“ ein: <b>Automatisch</b> (nur springen), <b>Selbst lenken</b> oder <b>Lenken + Tempo</b>.',
     knopf: '🌲 Geländeritt starten',
     start: function (o) {

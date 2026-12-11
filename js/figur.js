@@ -65,6 +65,10 @@ var FIGUR_POSEN = {
   bank: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.3, 0, 0.1], armR: [-0.3, 0, -0.1], hoch: 0.66 },
   // auf einem Baumstamm sitzen (Zeltplatz): höher als am Boden, die Füße stehen vorn auf der Erde
   stamm: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], armR: [-0.35, 0, -0.12], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.08, 0, 0], hoch: 0.72 },
+  // im Kanu sitzen und paddeln (Lindensee): Beine nach vorn, beide Hände vorn am Paddel; kanuL und kanuR = das Paddel taucht links oder rechts ein
+  kanu: { beinL: [-1.4, 0, 0.1], beinR: [-1.4, 0, -0.1], knieL: [0.55, 0, 0], knieR: [0.55, 0, 0], armL: [-0.75, 0, 0.3], armR: [-0.75, 0, -0.3], ellL: [-0.75, 0, 0], ellR: [-0.75, 0, 0], rumpf: [0.1, 0, 0], hoch: 0.3 },
+  kanuL: { beinL: [-1.4, 0, 0.1], beinR: [-1.4, 0, -0.1], knieL: [0.55, 0, 0], knieR: [0.55, 0, 0], armL: [-0.45, 0, 0.4], armR: [-1.15, 0, -0.2], ellL: [-0.5, 0, 0], ellR: [-0.9, 0, 0], rumpf: [0.2, 0.3, 0], hoch: 0.3 },
+  kanuR: { beinL: [-1.4, 0, 0.1], beinR: [-1.4, 0, -0.1], knieL: [0.55, 0, 0], knieR: [0.55, 0, 0], armL: [-1.15, 0, 0.2], armR: [-0.45, 0, -0.4], ellL: [-0.9, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.2, -0.3, 0], hoch: 0.3 },
   stammBrot: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], ellL: [-0.5, 0, 0], armR: [-0.95, 0, -0.05], ellR: [-0.35, 0, 0], rumpf: [0.22, 0, 0], hoch: 0.72 },
   stammEssen: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], ellL: [-0.5, 0, 0], armR: [-0.9, 0, -0.1], ellR: [-1.75, 0, 0], rumpf: [0.05, 0, 0], hoch: 0.72 },
   essen: { beinL: [-1.45, 0, 0.14], beinR: [-1.45, 0, -0.14], knieL: [0.3, 0, 0], knieR: [0.3, 0, 0], armL: [0.4, 0, 0.3], armR: [-1.0, 0, -0.1], ellR: [-1.9, 0, 0], rumpf: [-0.1, 0, 0], hoch: 0.22 },

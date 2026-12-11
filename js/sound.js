@@ -57,7 +57,8 @@ var SOUND = (function () {
     geladen = true;
     var liste = [];
     // die wichtigsten zuerst
-    ['klick', 'muenze', 'trab1', 'trab2', 'trab3', 'trab4', 'schritt1', 'schritt2', 'schritt3', 'schritt4'].forEach(function (n) { if (SOUNDDATEN.ton[n]) liste.push([n, null]); });
+    ['klick', 'muenze'].forEach(function (n) { if (SOUNDDATEN.ton[n]) liste.push([n, null]); });
+    Object.keys(SOUNDDATEN.ton).forEach(function (n) { if (n.indexOf('huf_') === 0) liste.push([n, null]); });      // Hufe gleich am Anfang
     Object.keys(SOUNDDATEN.schleife).forEach(function (n) { liste.push([n, SOUNDDATEN.schleife[n]]); });
     Object.keys(SOUNDDATEN.ton).forEach(function (n) { if (!liste.some(function (e) { return e[0] === n && !e[1]; })) liste.push([n, null]); });
     function naechster() {
@@ -160,12 +161,25 @@ var SOUND = (function () {
   }
 
   // ---------- Hufe: ersetzt das künstliche Klopfen aus spiel.js ----------
+  // Je Boden gibt es fünf einzelne Hufschläge (huf_gras1 … huf_holz5, gebaut mit tools/hufe_bau.py).
+  // Wer weiß, worauf das Pferd gerade tritt, sagt es kurz vorher mit SOUND.boden('weg').
+  // Sonst gilt der Boden der Welt (welt.hufBoden) und ohne Angabe Sand wie auf dem Springplatz.
+  var HUF_BODEN = { gras: 0.95, weg: 1, stein: 0.9, sand: 1, holz: 0.95 };      // Boden → wie laut
+  var bodenArt = 'gras', bodenZeit = -9;
+  function boden(art) { if (HUF_BODEN[art]) { bodenArt = art; bodenZeit = ctx ? ctx.currentTime : 0; } }
+  function bodenJetzt() {
+    if (ctx && ctx.currentTime - bodenZeit < 0.6) return bodenArt;
+    var w = typeof KERN !== 'undefined' && KERN.welt ? KERN.welt() : null;
+    return (w && w.hufBoden) || 'sand';
+  }
   // laut wie bisher (Schritt etwa 0.08, Trab 0.14, Galopp bis 0.26), hoehe = Tonhöhe des alten Klopfens
   function huf(laut, hoehe) {
     if (hoehe < 100 || hoehe > 400) return false;         // andere Geräusche (Wasserstrahl, Rumms) bleiben wie sie sind
-    var art = laut < 0.1 ? 'schritt' : 'trab';
-    if (!gruppen[art]) return false;
-    return spiel(art, Math.min(0.8, 0.1 + laut * 2.6), Math.max(0.82, Math.min(1.25, 0.72 + hoehe / 700 + Math.random() * 0.1)));
+    var art = bodenJetzt(), name = 'huf_' + art;
+    if (!gruppen[name]) return false;
+    // jeder Huf klingt ein wenig anders: mal höher, mal tiefer, harte Tritte (Galopp) etwas voller
+    var tempo = 0.93 + (hoehe - 200) / 40 * 0.05 + Math.random() * 0.12 - Math.min(0.08, laut * 0.3);
+    return spiel(name, Math.min(0.95, (0.2 + laut * 2.9) * HUF_BODEN[art]), Math.max(0.8, Math.min(1.2, tempo)));
   }
   function applaus(dauer, laut) {
     var name = dauer < 1.5 ? 'klatschen' : 'jubel';
@@ -443,7 +457,7 @@ var SOUND = (function () {
     musikSpule: function (rest) { var sp = M.dran; if (sp && sp.el.duration) sp.el.currentTime = Math.max(0, sp.el.duration - rest); },
     // Musik-Weg umstellen: true = der alte Weg (ganze Datei im Speicher), false = Datenstrom. Wird gemerkt.
     musikAlt: function (alt) { if (alt !== undefined) { M.alt = !!alt; try { localStorage.setItem(MUSIK_WEG_NAME, M.alt ? 'alt' : 'strom'); } catch (e) { /* egal */ } musikStopp(); M.jetzt = null; M.puffer = {}; M.reihe = []; } return M.alt; },
-    spiel: spiel, schleife: schleife, huf: huf, applaus: applaus, klang: klang,
+    spiel: spiel, schleife: schleife, huf: huf, boden: boden, applaus: applaus, klang: klang,
     // der Hof meldet jedes Bild, wie sehr man drinnen ist (0..1): dann klingt draußen gedämpft
     setzeDrinnen: function (w) { drinnen = w; if (ctx) drinnenZeit = ctx.currentTime; },
     bereit: function () { return Object.keys(puffer).length; }

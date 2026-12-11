@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hufschläge anhören</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4efe2; color: #3a2a18; margin: 0; padding: 18px; }
+  h1 { font-size: 22px; } p { max-width: 640px; line-height: 1.45; }
+  .boden { background: #fff; border-radius: 14px; padding: 12px 14px; margin: 12px 0; max-width: 640px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .boden b { display: block; font-size: 18px; margin-bottom: 8px; }
+  button { font-size: 16px; padding: 12px 14px; margin: 4px 6px 4px 0; border: 0; border-radius: 10px; background: #6b8f3a; color: #fff; min-width: 96px; }
+  button.klein { background: #b9a47a; min-width: 48px; }
+  button.aus { background: #a2452f; }
+</style>
+</head>
+<body>
+<h1>🐴 Hufschläge anhören</h1>
+<p>Hier kannst du jeden Boden einzeln anhören, so wie er im Spiel klingt. Die grünen Knöpfe spielen eine Gangart, die kleinen Knöpfe einen einzelnen Hufschlag.</p>
+<div id="liste"></div>
+<button class="aus" id="stopp">⏹ Stopp</button>
+<script src="../sounds/sounds.js"></script>
+<script>
+// Diese Seite spielt die Hufschläge genauso ab wie js/sound.js: zufällige Aufnahme, mal etwas höher, mal tiefer.
+var BODEN = { gras: 'Wiese und Koppel', weg: 'Kiesweg und Feldweg', stein: 'Straße und Stallgasse', sand: 'Reitplatz (Sand)', holz: 'Holzbrücke' };
+// Gangart: Abstand der Hufschläge in Sekunden, immer im Kreis
+var GANG = { Schritt: [0.29, 0.29, 0.29, 0.29], Trab: [0.27, 0.27], Galopp: [0.11, 0.11, 0.3] };
+var ctx = null, puffer = {}, laeuft = null;
+function kontext() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); return ctx; }
+function lade(name, dann) {
+  if (puffer[name]) return dann(puffer[name]);
+  var b = atob(SOUNDDATEN.ton[name]), a = new Uint8Array(b.length);
+  for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  kontext().decodeAudioData(a.buffer, function (p) { puffer[name] = p; dann(p); });
+}
+function schlag(boden, nr, laut) {
+  var name = 'huf_' + boden + (nr || 1 + Math.floor(Math.random() * 5));
+  lade(name, function (p) {
+    var q = ctx.createBufferSource(), g = ctx.createGain();
+    q.buffer = p; q.playbackRate.value = nr ? 1 : 0.93 + Math.random() * 0.14; g.gain.value = laut || 0.8;
+    q.connect(g); g.connect(ctx.destination); q.start();
+  });
+}
+function stopp() { if (laeuft) clearTimeout(laeuft); laeuft = null; }
+function gang(boden, takt) {
+  stopp(); kontext();
+  var i = 0, laut = takt.length === 3 ? 0.9 : takt.length === 2 ? 0.75 : 0.55;
+  (function weiter() { schlag(boden, 0, laut); laeuft = setTimeout(weiter, takt[i++ % takt.length] * 1000); })();
+}
+Object.keys(BODEN).forEach(function (b) {
+  var d = document.createElement('div'); d.className = 'boden';
+  d.innerHTML = '<b>' + BODEN[b] + '</b>';
+  Object.keys(GANG).forEach(function (g) { var k = document.createElement('button'); k.textContent = '▶ ' + g; k.onclick = function () { gang(b, GANG[g]); }; d.appendChild(k); });
+  d.appendChild(document.createElement('br'));
+  for (var n = 1; n <= 5; n++) (function (n) { var k = document.createElement('button'); k.className = 'klein'; k.textContent = n; k.onclick = function () { stopp(); kontext(); schlag(b, n, 0.9); }; d.appendChild(k); })(n);
+  document.getElementById('liste').appendChild(d);
+});
+document.getElementById('stopp').onclick = stopp;
+</script>
+</body>
+</html>

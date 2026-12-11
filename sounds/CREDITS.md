@@ -1,6 +1,6 @@
 # Geräusche im Spiel
 
-Alle Geräusche stammen von [Freesound.org](https://freesound.org) und stehen unter der Lizenz
+Fast alle Geräusche stammen von [Freesound.org](https://freesound.org) und stehen unter der Lizenz
 **Creative Commons 0 (CC0 1.0, gemeinfrei)**: https://creativecommons.org/publicdomain/zero/1.0/
 
 Eine Namensnennung ist bei CC0 nicht nötig. Wir bedanken uns trotzdem bei allen, die ihre Aufnahmen verschenkt haben.
@@ -15,8 +15,6 @@ Die Aufnahmen wurden zugeschnitten, in der Lautstärke angeglichen und als MP3 (
 | Schnauben | `schnauben1` | Horse(snort)_3.wav |  | https://freesound.org/s/475483/ |
 | Schnauben | `schnauben2` | G38-16-Four Horse Snorts.wav |  | https://freesound.org/s/437111/ |
 | Leises Brummeln | `brummeln` | Horses - Soft Nicker |  | https://freesound.org/s/861234/ |
-| Hufe im Schritt | `schritt1 bis schritt4` | SFX - Horse - Walk.wav |  | https://freesound.org/s/581833/ |
-| Hufe im Trab und Galopp | `trab1 bis trab4` | SFX - Horse - Trot.wav |  | https://freesound.org/s/581834/ |
 | Pferd frisst | `fressen` | Horse eating carrot |  | https://freesound.org/s/382290/ |
 | Apfel | `apfel` | Biting into an apple.wav |  | https://freesound.org/s/494568/ |
 | Mistgabel | `gabel1, gabel2` | Pitchfork.mp3 |  | https://freesound.org/s/636095/ |
@@ -50,6 +48,14 @@ Die Aufnahmen wurden zugeschnitten, in der Lautstärke angeglichen und als MP3 (
 | Grillen in der Nacht (Schleife) | `grillen` | Outdoors_Night_CricketsLoop.wav |  | https://freesound.org/s/521843/ |
 | Striegeln (Schleife) | `buerste` | Light brushing |  | https://freesound.org/s/791893/ |
 | Wasserschlauch (Schleife) | `wasser` | F6_hose.mp3 |  | https://freesound.org/s/371715/ |
+
+## Hufschläge (seit 11.12.2026)
+
+Die Hufschläge sind **keine Freesound-Aufnahmen**, sondern selbst erzeugt mit 3D AI Studio (Geräusch-Erzeuger, frei verwendbar).
+Für jeden Boden gibt es fünf einzelne Hufschläge: `huf_gras1…5` (Wiese, Koppel), `huf_weg1…5` (Kiesweg, Feldweg),
+`huf_stein1…5` (Straße, Stallgasse), `huf_sand1…5` (Reitplatz), `huf_holz1…5` (Holzbrücke).
+Das Spiel setzt daraus Schritt, Trab und Galopp selbst zusammen. Zugeschnitten mit `python3 tools/hufe_bau.py <Roh-Ordner>`
+(die Roh-Aufnahmen liegen in den Projektdateien unter `reitturnier/hufe_roh/`). Anhören: `tools/hufe.html`.
 
 Die Melodien (Fanfare, Zähler, Dressurmusik) erzeugt das Spiel selbst.
 

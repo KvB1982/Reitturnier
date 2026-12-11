@@ -367,6 +367,17 @@ var LAND = (function () {
     for (var i = 0; i < strassen.length; i++) { var S = strassen[i]; if (nurArt && S.art !== nurArt) continue; var d = S.abstand(x, z, m + S.breit / 2) - S.breit / 2; if (d < m) m = d; }
     return m;
   }
+  // Worauf steht man hier? 'stein' = Asphalt oder Dorfstraße, 'weg' = Feldweg, Forstweg, Pfad, sonst nichts (für den Hufschlag)
+  function belagBei(x, z) {
+    var gefunden = null;
+    for (var i = 0; i < strassen.length; i++) {
+      var S = strassen[i];
+      if (S.abstand(x, z, S.breit / 2 + 0.6) > S.breit / 2 + 0.3) continue;
+      if (!istWeg(S.art)) return 'stein';
+      gefunden = 'weg';
+    }
+    return gefunden;
+  }
   function wasserAbstand(x, z, bis) {
     var m = bis;
     for (var i = 0; i < wasser.length; i++) { var W = wasser[i]; var d = W.abstand(x, z, m + W.breit / 2) - W.breit / 2; if (d < m) m = d; }
@@ -1264,8 +1275,8 @@ var LAND = (function () {
   return {
     schritt: schritt, hengstNah: hengstNah,
     GANG_TEMPO: [0, 3.3, 5.4, 9.0],          // Schritt, Trab, Galopp in m/s: auf dem Hof und draußen gleich (js/hof.js, js/ausritt.js)
-    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, HOFTORE: HOFTORE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE,
-    rechteckAbstand: rechteckAbstand, vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, wasserStand: wasserStand, waldDichte: waldDichte,
+    DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, HOFTORE: HOFTORE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE, Kleber: Kleber,
+    rechteckAbstand: rechteckAbstand, vorbereiten: vorbereiten, hoehe: hoehe, hoeheOhne: hoeheOhne, aufBruecke: aufBruecke, belagBei: belagBei, wasserStand: wasserStand, waldDichte: waldDichte,
     farbe: farbe, baue: baue, sicht: sicht, baeume: baeume, band: band, zeichneKarte: zeichneKarte, linie: linie,
     bruecken: function () { vorbereiten(); return bruecken; },
     strassen: function () { vorbereiten(); return strassen; },

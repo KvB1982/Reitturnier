@@ -22,7 +22,7 @@ WELTEN.ausritt = (function () {
     ['picknick', '🧺 Der Picknickplatz', -8, 50, 'Pause! Die Pferde dürfen grasen.'],
     ['see', '🌊 Der See', -30, 30, 'Komm, wir reiten ins Wasser!'],
     ['wiese', '🌸 Die Blumenwiese', -72, -48, 'So viele Blumen! Jetzt ein Galopp?'],
-    ['muehle', '🌬️ Die Windmühle', 226, 24, 'Hör mal, wie die Flügel knarren!'],
+    ['muehle', '🌬️ Die Windmühle', 232, 24, 'Hör mal, wie die Flügel knarren!'],
     ['bruecke', '🌉 Die Holzbrücke', -153, 141, 'Schön langsam über die Brücke. Siehst du die Störche?'],
     ['stroh', '🌾 Die Strohburg', -240, 256, 'Der Bauer hat eine Burg aus Stroh gebaut!'],
     ['dorf', '🏘️ Das Dorf', -205, 380, 'Im Dorf gibt es das beste Eis weit und breit.'],
@@ -108,6 +108,16 @@ WELTEN.ausritt = (function () {
     };
     return L;
   }
+  // Worauf tritt das Pferd hier? Danach sucht sound.js den Hufschlag aus.
+  function hufBoden(x, z) {
+    if (aufBruecke(x, z) || LAND.aufBruecke(x, z)) return 'holz';
+    var Ql = LAND.Q;
+    if (x > Ql.x0 && x < Ql.x1 && z > Ql.z0 && z < Ql.z1) {
+      if (strasse.abstand(x, z, 6) < 4.6) return 'stein';
+      if (wegAbstand(x, z, 3) < 2.2) return 'weg';
+    }
+    return LAND.belagBei(x, z) || 'gras';
+  }
   function wegAbstand(x, z, bis) {
     var m = bis || 60;
     for (var k in linien) { var e = linien[k].abstand(x, z, m); if (e < m) { m = e; wegAbstand.linie = linien[k]; wegAbstand.nr = linien[k].nr; } }
@@ -125,7 +135,7 @@ WELTEN.ausritt = (function () {
     var weit = Math.max(Math.abs(x - MITTE[0]), Math.abs(z - MITTE[1]));
     if (weit >= HALB) return LAND.netzHoehe(x, z);        // genau so hoch wie der gebaute Boden (aus Dreiecken) – sonst sänke die Figur an Hängen ein
     var h = 1.6 + 1.8 * Math.sin(x * 0.031 - 0.5) * Math.cos(z * 0.027 - 0.3) + 0.9 * Math.sin(x * 0.067 - z * 0.049);
-    h += buckel(x, z, 58, 78, 9, 900) + buckel(x, z, 232, 18, 7, 1500);                          // Aussichtshügel, Mühlenhügel
+    h += buckel(x, z, 58, 78, 9, 900) + buckel(x, z, 238, 27, 7, 1500);                          // Aussichtshügel, Mühlenhügel
     h += buckel(x, z, 150, 232, 14, 5200) + buckel(x, z, 215, 330, 25, 5200) + buckel(x, z, 96, 300, 8, 2600) + buckel(x, z, 250, 180, 9, 3000);   // die Waldberge
     h += buckel(x, z, -220, 10, 6, 2800);
     h = Math.max(0.35, h);
@@ -499,8 +509,8 @@ WELTEN.ausritt = (function () {
     meins = HERDE.bauePferd({ fell: 'brauner', saat: 4 }); szene.add(meins.wurzel);
     freund = HERDE.bauePferd({ fell: 'fuchs', saat: 31 }); szene.add(freund.wurzel);
     fohlenTier = HERDE.bauePferd({ fell: 'fuchs', saat: 23 }); fohlenTier.setzeSattel(false); fohlenTier.setzeZaum(false); szene.add(fohlenTier.wurzel);
-    M = REITEN.neu(meins, { hoehe: hoehe, grenze: grenze, herde: true, drehung: 1.7, beschleunigung: 3.5 });
-    F = REITEN.neu(freund, { hoehe: hoehe, grenze: grenze, herde: true, drehung: 2.2, laut: 0.4, beschleunigung: 4.5 });
+    M = REITEN.neu(meins, { hufBoden: hufBoden, hoehe: hoehe, grenze: grenze, herde: true, drehung: 1.7, beschleunigung: 3.5 });
+    F = REITEN.neu(freund, { hufBoden: hufBoden, hoehe: hoehe, grenze: grenze, herde: true, drehung: 2.2, laut: 0.4, beschleunigung: 4.5 });
     ich = baueFigur(KERN.spieler().outfit, { helm: true }); szene.add(ich.wurzel);
     radBild = RAD.baue(szene);              // dein Fahrrad (js/fahrrad.js)
     freundin = baueFigur({ jacke: '#c0392b', hose: '#f4f1e8', stiefel: '#2a1c12', haare: '#5a3a1e', helm: '#1c1c1c', frisur: 'zoepfe', art: 'maedchen' }, { helm: true }); szene.add(freundin.wurzel);
@@ -593,8 +603,9 @@ WELTEN.ausritt = (function () {
     BAU.kasten(1.2, 0.4, 3.2, 0x2d8fd0, boot, 0, 0, 0); BAU.kasten(1.0, 0.1, 2.9, 0xb9843c, boot, 0, 0.12, 0); BAU.kasten(1.1, 0.08, 0.3, 0x9a6b3f, boot, 0, 0.26, 0.2);
     MODELLE3D.setze('boot', boot, { y: -0.42, dreh: Math.PI / 2, breite: 3.6, statt: boot.children.slice() });
     SITZE = [{ x: -7.5, z: 52.4, pose: 'sitzen', kurs: 1.2, fx: 1.2, fz: -0.6, text: '🧺 Auf die Picknickdecke setzen', decke: true },
-      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }, huetteSitz()].concat(TIEFWALD.sitze());
+      { x: 60.4, z: 80.25, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Bank setzen' }, { x: 215.6, z: 334.85, pose: 'bank', kurs: 0, fx: 0.75, fz: 0, text: '🪑 Auf die Gipfelbank setzen' }, muehlenSitz(), huetteSitz()].concat(TIEFWALD.sitze());
     baueLagerfeuer();
+    baueKanu();
     // Steine, Wasserringe, Schwimmer und Fisch für die Spiele am See
     stein = BAU.netz(new THREE.SphereGeometry(0.09, 7, 5), 0x7d7f86, szene); stein.scale.y = 0.45; stein.visible = false;
     for (i = 0; i < 8; i++) {
@@ -617,12 +628,14 @@ WELTEN.ausritt = (function () {
     fluss.p.forEach(function (q, j) { if (j % 3 === 1 && wegAbstand(q[0], q[1], 14) > 12 && strasse.abstand(q[0], q[1], 14) > 12) schilf.push([q[0] + (j % 2 ? 4.4 : -4.4), WASSER - 0.15, q[1] + 1.5, 0.8 + zuf() * 0.6, 0, zuf() * 6]); });
     MODELLE3D.streue('schilf', szene, schilf, 1.9);
     // Windmühle
-    var mu = new THREE.Group(); mu.position.set(238, boden(238, 15), 15); szene.add(mu);
+    // Sie steht jetzt ein Stück neben dem Weg (vorher stand sie fast darauf), mit einem kleinen Mühlenhof davor: baueMuehlenhof
+    var mu = new THREE.Group(); mu.position.set(MUEHLE.x, boden(MUEHLE.x, MUEHLE.z), MUEHLE.z); szene.add(mu);
     BAU.walze(3.2, 5, 16, 0xf3ead8, mu, 0, 8, 0, 10); BAU.netz(new THREE.ConeGeometry(4, 4, 10), 0x8a3324, mu, 0, 18, 0);
     muehlRad = new THREE.Group(); muehlRad.position.set(0, 15, 4.2); mu.add(muehlRad);
     for (i = 0; i < 4; i++) { var fg = new THREE.Group(); fg.rotation.z = i * Math.PI / 2; muehlRad.add(fg); BAU.kasten(0.4, 12, 0.2, 0x7a4a2a, fg, 0, 6.5, 0); BAU.kasten(2.6, 9, 0.1, 0xffffff, fg, 1.2, 7.6, 0); }
     mu.rotation.y = -1.9;
-    MODELLE3D.setze('windmuehle', mu, { dreh: -Math.PI / 4, hoehe: 22, statt: mu.children.slice(), fertig: function () { muehlRad = null; } }); sperre(238, 15, 6.5);
+    MODELLE3D.setze('windmuehle', mu, { dreh: -Math.PI / 4, hoehe: 22, statt: mu.children.slice(), fertig: function () { muehlRad = null; } }); sperre(MUEHLE.x, MUEHLE.z, 6.5);
+    baueMuehlenhof();
     // Dorf mit Kirche und Eisdiele
     var hausFarben = [0xfff3d6, 0xf7d9c4, 0xe9e4da, 0xffe9a8, 0xdfeaf5], dachFarben = [0xa9432f, 0x8a3324, 0x5b6f8f, 0x6b4a2a];
     [[-228, 392, 0.3], [-232, 416, 1.4], [-208, 428, 2.9], [-182, 420, -1.5], [-176, 396, -0.4], [-196, 446, 3.1], [-222, 444, 2.2]].forEach(function (e, n) {
@@ -687,6 +700,165 @@ WELTEN.ausritt = (function () {
     KERN.meldung('💧 Feuer gelöscht. Brav, im Wald muss jedes Feuer aus sein!', 'gut');
   }
   // Stockbrot: erst den Stock mit dem Teig übers Feuer halten (der Teig wird goldbraun), dann abbeißen
+  // ---------- Windmühle mit Mühlenhof (seit 11.12.2026: sie steht neben dem Weg, und man kann dort etwas tun) ----------
+  var MUEHLE = { x: 243, z: 33, w: -2.81 };                 // w = Richtung von der Mühle zum Weg
+  function muehlOrt(vor, rechts) { var s = Math.sin(MUEHLE.w), c = Math.cos(MUEHLE.w); return [MUEHLE.x + s * vor + c * rechts, MUEHLE.z + c * vor - s * rechts]; }
+  function muehlenSitz() { var b = muehlOrt(8.6, -4.6), f = muehlOrt(8.6, -3.85); return { x: b[0], z: b[1], pose: 'bank', kurs: MUEHLE.w, fx: f[0] - b[0], fz: f[1] - b[1], text: '🪑 Auf die Mühlenbank setzen' }; }
+  function baueMuehlenhof() {
+    var K = LAND.Kleber(), kasten = new THREE.BoxGeometry(1, 1, 1), kugel = new THREE.SphereGeometry(0.5, 9, 7), walze = new THREE.CylinderGeometry(0.5, 0.5, 1, 12), w = MUEHLE.w, i, o, y;
+    function k(b, h, t, farbe, vor, rechts, hoch, dreh) { var q = muehlOrt(vor, rechts); K.form(kasten, farbe, q[0], boden(q[0], q[1]) + hoch, q[1], w + (dreh || 0), 0, 0, b, h, t); }
+    // Trittsteine vom Weg zur Mühlentür
+    for (i = 0; i < 7; i++) k(1.0 + (i % 2) * 0.2, 0.08, 0.75, i % 2 ? 0xa9a59a : 0xb8b3a6, 7.2 + i * 1.15, (i % 2 ? 0.18 : -0.18), 0.03, (i % 3 - 1) * 0.2);
+    // Bank mit Lehne (zum Sitzen: muehlenSitz)
+    k(2.0, 0.07, 0.5, 0x9a6b3f, 8.6, -4.2, 0.5); k(2.0, 0.5, 0.07, 0x9a6b3f, 8.38, -4.2, 0.85);
+    [-0.85, 0.85].forEach(function (e) { k(0.1, 0.5, 0.45, 0x6b4a2a, 8.6, -4.2 + e, 0.25); });
+    // Mehlsäcke und ein alter Mühlstein an der Tür
+    [[7.2, -1.9, 0.9], [7.5, -2.6, 0.8], [7.0, -2.5, 0.7]].forEach(function (e, n) { o = muehlOrt(e[0], e[1]); y = boden(o[0], o[1]); K.form(kugel, n === 1 ? 0xe2d6b8 : 0xefe6cf, o[0], y + 0.32 * e[2], o[1], n, 0, 0, 0.75 * e[2], 0.8 * e[2], 0.6 * e[2]); K.form(kugel, 0xcdbf9c, o[0], y + 0.72 * e[2], o[1], 0, 0, 0, 0.2, 0.16, 0.2); });
+    o = muehlOrt(7.25, 2.3); K.form(walze, 0x8d8f94, o[0], boden(o[0], o[1]) + 0.62, o[1], w, Math.PI / 2 - 0.25, 0, 1.3, 0.24, 1.3); K.form(walze, 0x55575c, o[0], boden(o[0], o[1]) + 0.62, o[1], w, Math.PI / 2 - 0.25, 0, 0.26, 0.27, 0.26);
+    // der Brotstand: Tisch mit Broten und Brezeln unter einem gestreiften Dach
+    k(1.9, 0.08, 0.9, 0xb9843c, 8.8, 4.6, 0.82); [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]].forEach(function (e) { k(0.09, 2.1, 0.09, 0x6b4a2a, 8.8 + e[1], 4.6 + e[0], 1.05); });
+    for (i = 0; i < 6; i++) k(0.34, 0.06, 1.15, i % 2 ? 0xf4f0e6 : 0xc8402c, 8.8, 4.6 - 0.85 + i * 0.34, 2.14);
+    k(1.9, 0.5, 0.05, 0xf2e6c8, 9.27, 4.6, 0.52);
+    [[-0.6, 0.1, 0x9a5a22], [-0.15, -0.12, 0xb9772e], [0.3, 0.12, 0x8a4a1c], [0.7, -0.1, 0xc98a3a]].forEach(function (e) { o = muehlOrt(8.8 + e[1], 4.6 + e[0]); K.form(kugel, e[2], o[0], boden(o[0], o[1]) + 0.95, o[1], w + e[0], 0, 0, 0.42, 0.22, 0.26); });
+    k(0.5, 0.3, 0.4, 0x8a6a3c, 8.7, 3.2, 0.15); o = muehlOrt(8.7, 3.2); K.form(kugel, 0xefe6cf, o[0], boden(o[0], o[1]) + 0.36, o[1], 0, 0, 0, 0.42, 0.2, 0.34);        // Kiste mit Mehl
+    // Blumentöpfe und ein kleiner Zaun zum Hang
+    [[6.9, 0.9, 0xd94f6a], [6.9, -0.9, 0xf6c915]].forEach(function (e) { o = muehlOrt(e[0], e[1]); y = boden(o[0], o[1]); K.form(walze, 0xb5613a, o[0], y + 0.18, o[1], 0, 0, 0, 0.42, 0.36, 0.42); K.form(kugel, 0x4f9a3e, o[0], y + 0.46, o[1], 0, 0, 0, 0.5, 0.36, 0.5); K.form(kugel, e[2], o[0], y + 0.62, o[1], 0, 0, 0, 0.3, 0.2, 0.3); });
+    var m = K.netz(); m.castShadow = true; szene.add(m);
+    var t = BAU.tafel('🥖 Mühlenbrot', 0.42, { grund: '#f2e6c8', farbe: '#5a3212', schrift: 60 }), tq = muehlOrt(9.31, 4.6);
+    t.material.side = THREE.FrontSide; t.position.set(tq[0], boden(tq[0], tq[1]) + 0.52, tq[1]); t.rotation.y = w; t.scale.setScalar(Math.min(1, 1.7 / t.userData.breite)); szene.add(t);
+    o = muehlOrt(8.8, 4.6); sperre(o[0], o[1], 1.0);
+  }
+  function kaufeBrot() {
+    if (!STAND.zahle(2)) { KERN.meldung('Ein Mühlenbrot kostet 2 🪙', 'knapp'); return; }
+    pose('essen', 2.4); getan.brot = (getan.brot || 0) + 1;
+    [0, 0.4, 0.8].forEach(function (t) { KERN.ton(190, 0.06, 'square', 0.05, t); KERN.ton(150, 0.06, 'square', 0.05, t + 0.15); });
+    KERN.meldung(['🥖 Noch warm aus dem Ofen!', '🥨 Eine Brezel mit Salz! Mmmh', '🍞 Körnerbrot mit Butter!'][getan.brot % 3], 'perfekt');
+    sage('Das Mehl dafür hat die Mühle selbst gemahlen!', 5);
+  }
+  function steigeMuehle() {
+    var gy = boden(MUEHLE.x, MUEHLE.z);
+    setzen({ x: I.x, z: I.z, pose: 'steh', kurs: I.kurs, fx: 0, fz: 0, text: '', blick: { x: MUEHLE.x, y: gy + 23.5, z: MUEHLE.z, w: kamW + Math.PI, dreh: true, tief: 11 } });
+    [392, 494, 587].forEach(function (f, i) { KERN.ton(f, 0.12, 'triangle', 0.08, i * 0.2); });
+    sage('So viele Stufen! Aber schau: der See, der Bach und ganz hinten der große Wald!', 6);
+    if (!getan.muehle) { getan.muehle = true; lohn(2, '🌬️ Ganz oben in der Windmühle'); }
+  }
+  function muehlenAktion() {
+    var d = Math.hypot(I.x - MUEHLE.x, I.z - MUEHLE.z), st;
+    if (d > 16) return null;
+    st = muehlOrt(8.8, 4.6);
+    if (Math.hypot(I.x - st[0], I.z - st[1]) < 2.7) return { text: '🥖 Mühlenbrot kaufen (2 🪙)', tun: kaufeBrot };
+    if (d < 9.6) return { text: '🪜 In der Mühle nach oben steigen', tun: steigeMuehle };
+    return null;
+  }
+
+  // ---------- Kanu auf dem Lindensee (seit 11.12.2026, Kristian: „Baue ein, dass man auf dem See Kanu fahren kann“) ----------
+  var KANU = { tempo: 3.4, dreh: 1.5, nah: 4.6, tiefMin: 0.38 }, kanu = null, KS = LAND.SEE;
+  // Wie tief ist der Lindensee hier? (−1 = hier ist kein See)
+  function seeTief(x, z) { return Math.hypot((x - KS.x) / KS.rx, (z - KS.z) / KS.rz) < 1.05 ? KS.stand - boden(x, z) : -1; }
+  function kanuPlatz() {            // der Liegeplatz: vom Zeltplatz aus gesehen die erste Stelle, an der das Wasser tief genug ist
+    var F0 = TIEFWALD.FEUER, dx = KS.x - (F0.x - 6), dz = KS.z - (F0.z + 9), l = Math.hypot(dx, dz), a;
+    for (a = 0; a < 40; a += 0.5) if (seeTief(F0.x - 6 + dx / l * a, F0.z + 9 + dz / l * a) > 0.5) break;
+    return { x: F0.x - 6 + dx / l * a, z: F0.z + 9 + dz / l * a, kurs: Math.atan2(dx, dz) + 1.2 };
+  }
+  function baueKanu() {
+    LAND.vorbereiten();
+    var K = LAND.Kleber(), kasten = new THREE.BoxGeometry(1, 1, 1), walze = new THREE.CylinderGeometry(0.5, 0.5, 1, 8), i, j;
+    // der Rumpf: Spanten von hinten nach vorn, jeder ein halber Bogen; vorn und hinten läuft er spitz und etwas hoch zu
+    var pos = [], N = 14, Q = 8, L = 2.3, sp = [];
+    for (i = 0; i <= N; i++) {
+      var u = i / N * 2 - 1, br = 0.46 * Math.pow(1 - u * u, 0.55) + 0.012, hoch = 0.1 * u * u, reihe = [];
+      for (j = 0; j <= Q; j++) { var a = (j / Q - 0.5) * Math.PI; reihe.push([Math.sin(a) * br, -0.3 * Math.pow(Math.cos(a), 0.7) * (0.55 + 0.45 * Math.sqrt(1 - u * u)) + hoch, u * L]); }
+      sp.push(reihe);
+    }
+    for (i = 0; i < N; i++) for (j = 0; j < Q; j++) { var A = sp[i][j], B2 = sp[i + 1][j], C = sp[i + 1][j + 1], D = sp[i][j + 1]; pos.push.apply(pos, A.concat(B2, C, A, C, D)); }
+    var rumpf = new THREE.BufferGeometry(); rumpf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rumpf.computeVertexNormals();
+    K.form(rumpf, 0xc8402c, 0, 0, 0);
+    for (i = 0; i < N; i++) [0, Q].forEach(function (e) {              // heller Rand oben (Süllrand)
+      var p0 = sp[i][e], p1 = sp[i + 1][e], lx = p1[0] - p0[0], lz = p1[2] - p0[2];
+      K.form(kasten, 0xf4f0e6, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 0.015, (p0[2] + p1[2]) / 2, Math.atan2(lx, lz), 0, 0, 0.05, 0.05, Math.hypot(lx, lz) + 0.02);
+    });
+    K.form(kasten, 0xb9843c, 0, -0.24, 0, 0, 0, 0, 0.5, 0.03, 2.9);                                   // Bodenbrett
+    [-0.95, 0.15, 1.2].forEach(function (z) { K.form(kasten, 0x9a6b3f, 0, -0.06, z, 0, 0, 0, 0.82 * Math.pow(1 - z * z / (L * L), 0.55), 0.04, 0.22); });   // Sitzbretter
+    var g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+    var netz = K.netz(mat); netz.castShadow = true; g.add(netz);
+    // das Doppelpaddel liegt quer vor dem Bauch und taucht abwechselnd links und rechts ein
+    var P = LAND.Kleber(), paddel = new THREE.Group();
+    P.form(walze, 0xa57a4c, 0, 0, 0, 0, 0, Math.PI / 2, 0.035, 2.0, 0.035);
+    [-1, 1].forEach(function (s) { P.form(kasten, 0xf2c230, s * 1.18, 0, 0, 0, s * 0.5, 0, 0.42, 0.2, 0.025); });
+    var pn = P.netz(); pn.castShadow = true; paddel.add(pn); paddel.position.set(0, 0.3, 0.5); g.add(paddel);
+    szene.add(g);
+    // die Badeinsel mitten im See: ein Floß aus Stämmen mit Fahne, daneben Seerosen
+    var S = LAND.Kleber(), ix = KS.x - 9, iz = KS.z + 5, st = KS.stand;
+    for (i = 0; i < 7; i++) S.form(walze, i % 2 ? 0x8a6a3c : 0x7a5632, ix - 1.5 + i * 0.5, st + 0.08, iz, 0, Math.PI / 2, 0, 0.5, 3.4, 0.5);
+    [-1.2, 1.2].forEach(function (e) { S.form(kasten, 0x6b4a2a, ix, st + 0.34, iz + e, 0, 0, 0, 3.5, 0.08, 0.3); });
+    S.form(walze, 0x6b4a2a, ix + 1.4, st + 1.3, iz - 1.3, 0, 0, 0, 0.07, 2.2, 0.07); S.form(kasten, 0xf2c230, ix + 1.75, st + 2.15, iz - 1.3, 0, 0, 0, 0.7, 0.42, 0.03);
+    S.form(walze, 0xd94f6a, ix - 0.9, st + 0.5, iz + 0.5, 0, 0, 0, 0.5, 0.3, 0.5); S.form(walze, 0xf4f0e6, ix - 0.9, st + 0.66, iz + 0.5, 0, 0, 0, 0.36, 0.03, 0.36);      // ein Sitzkissen
+    var zs = 7;
+    for (i = 0; i < 26; i++) {
+      zs = (zs * 16807) % 2147483647; var sw = zs / 2147483647 * 6.283; zs = (zs * 16807) % 2147483647; var sr = 0.62 + zs / 2147483647 * 0.26;
+      var lx = KS.x + Math.cos(sw) * KS.rx * sr, lz = KS.z + Math.sin(sw) * KS.rz * sr;
+      S.form(walze, 0x3f8f4a, lx, st + 0.03, lz, sw, 0, 0, 0.7 + (i % 3) * 0.15, 0.02, 0.6); if (i % 3 === 0) S.form(walze, i % 2 ? 0xf7c6d9 : 0xffffff, lx + 0.1, st + 0.1, lz, 0, 0, 0, 0.22, 0.12, 0.22);
+    }
+    var sn = S.netz(); szene.add(sn);
+    kanu = { g: g, paddel: paddel, x: 0, z: 0, kurs: 0, v: 0, phase: 0, weg: 0, insel: { x: ix, z: iz }, nass: 0, melde: 0 };
+    kanuZurueck();
+  }
+  function kanuZurueck() { if (!kanu) return; var p = kanuPlatz(); kanu.x = p.x; kanu.z = p.z; kanu.kurs = p.kurs; kanu.v = 0; if (I) I.kanu = false; kanuStelle(0); }
+  function kanuStelle(dt) {
+    kanu.phase += dt * (1.2 + kanu.v * 1.6);
+    var schaukel = Math.sin(zeit * 1.3) * 0.02;
+    kanu.g.position.set(kanu.x, KS.stand + 0.33 + schaukel, kanu.z);          // das Kanu liegt flach auf dem Wasser, sonst schiene das Wasser durch den Boden kanu.g.rotation.set(Math.sin(zeit * 0.9) * 0.015, kanu.kurs, Math.sin(zeit * 1.1) * 0.03);
+    var zug = Math.min(1, kanu.v / 1.2);
+    kanu.paddel.visible = !!(I && I.kanu);
+    kanu.paddel.rotation.set(0, Math.cos(kanu.phase) * 0.45 * zug, Math.sin(kanu.phase) * 0.5 * zug);
+  }
+  function kanuSchritt(dt) { if (kanu && !I.kanu && Math.hypot(I.x - kanu.x, I.z - kanu.z) < 260) kanuStelle(dt); }
+  function kanuNah() { return kanu && !I.kanu && !I.sitzt && Math.hypot(I.x - kanu.x, I.z - kanu.z) < KANU.nah; }
+  function kanuEin() {
+    I.kanu = true; I.x = kanu.x; I.z = kanu.z; I.kurs = kanu.kurs; I.tempo = 0; I.pose = null; I.poseZeit = 0; kanu.v = 0;
+    ich.setzePose('kanu', true);
+    KERN.ton(330, 0.1, 'triangle', 0.12); ring(kanu.x, kanu.z, 2.2, KS.stand);
+    if (mitPferd && !fuehrt) KERN.meldung('🛶 ' + mein.name + ' wartet am Ufer und grast.', 'gut'); else KERN.meldung('🛶 Lenke, wohin du paddeln willst.', 'gut');
+  }
+  function kanuUfer() {             // die nächste Stelle am Ufer, an der man trockenen Fußes aussteigen kann (oder null)
+    var dx = kanu.x - KS.x, dz = kanu.z - KS.z, l = Math.hypot(dx, dz) || 1, a;
+    for (a = 1; a < 11; a += 0.5) if (seeTief(kanu.x + dx / l * a, kanu.z + dz / l * a) < 0.12) return [kanu.x + dx / l * (a + 0.4), kanu.z + dz / l * (a + 0.4)];
+    return null;
+  }
+  function kanuAus() {
+    var u = kanuUfer();
+    if (!u) { KERN.meldung('🛶 Paddle erst näher ans Ufer.', 'knapp'); return; }
+    I.kanu = false; kanu.v = 0; I.kurs = Math.atan2(u[0] - kanu.x, u[1] - kanu.z); I.x = u[0]; I.z = u[1]; I.tempo = 0;
+    ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); I.radius = 0.35; fussGrenze(I);
+    KERN.ton(520, 0.1, 'triangle', 0.14); kanuStelle(0);
+  }
+  function paddeln(dt, ex, ez, st) {
+    if (st > 0.05) kanu.kurs += Math.max(-KANU.dreh * dt, Math.min(KANU.dreh * dt, winkel(Math.atan2(ex, ez) - kanu.kurs)));
+    var gerade = st > 0.05 ? Math.max(0.25, Math.cos(winkel(Math.atan2(ex, ez) - kanu.kurs))) : 0;
+    kanu.v += (st * gerade * KANU.tempo - kanu.v) * Math.min(1, dt * (st > 0.05 ? 1.3 : 0.6));          // ein Kanu kommt langsam in Fahrt und gleitet lange aus
+    var nx = kanu.x + Math.sin(kanu.kurs) * kanu.v * dt, nz = kanu.z + Math.cos(kanu.kurs) * kanu.v * dt, In = kanu.insel;
+    function frei(x, z) { return seeTief(x, z) > KANU.tiefMin && Math.hypot(x - In.x, z - In.z) > 3.1; }
+    if (frei(nx, nz)) { kanu.weg += Math.hypot(nx - kanu.x, nz - kanu.z); kanu.x = nx; kanu.z = nz; }
+    else if (frei(nx, kanu.z)) { kanu.x = nx; kanu.v *= 0.9; } else if (frei(kanu.x, nz)) { kanu.z = nz; kanu.v *= 0.9; } else kanu.v *= 0.5;
+    I.x = kanu.x; I.z = kanu.z; I.kurs = kanu.kurs; I.tempo = kanu.v;
+    kanuStelle(dt);
+    // jedes Mal, wenn ein Paddelblatt eintaucht, platscht es und es bleibt ein Ring auf dem Wasser
+    kanu.nass -= dt;
+    if (kanu.v > 0.5 && Math.abs(Math.sin(kanu.phase)) > 0.96 && kanu.nass <= 0) {
+      kanu.nass = 0.5; var se = Math.sin(kanu.phase) > 0 ? 1 : -1;
+      ring(kanu.x + Math.cos(kanu.kurs) * se * 1.1 + Math.sin(kanu.kurs) * 0.5, kanu.z - Math.sin(kanu.kurs) * se * 1.1 + Math.cos(kanu.kurs) * 0.5, 0.8, KS.stand);
+      KERN.huf(0.05, 2600 + Math.random() * 700);
+    }
+    ich.gehe(0, 0); ich.setzePose(kanu.v > 0.4 && st > 0.05 ? (Math.sin(kanu.phase) > 0 ? 'kanuL' : 'kanuR') : 'kanu'); ich.bewege(dt);
+    ich.wurzel.position.set(kanu.x - Math.sin(kanu.kurs) * 0.1, kanu.g.position.y - 0.1, kanu.z - Math.cos(kanu.kurs) * 0.1); ich.wurzel.rotation.y = kanu.kurs;
+    if (kanu.weg > 45 && !getan.kanu) { getan.kanu = true; lohn(3, '🛶 Deine erste Kanufahrt auf dem Lindensee!'); sage('Du paddelst ja wie ein Profi!', 4); }
+    if (!getan.badeinsel && Math.hypot(kanu.x - In.x, kanu.z - In.z) < 5.2) { getan.badeinsel = true; lohn(2, '🏝️ Die Badeinsel mitten im See!'); }
+    var ufer = kanuUfer();
+    aktuell = ufer && kanu.v < 1.5 ? { text: '🛶 Anlegen und aussteigen', tun: kanuAus } : null;
+    zweitListe = ufer && kanu.v < 1.5 ? [] : [{ text: '🛶 Aussteigen', tun: kanuAus }];
+    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(null);
+  }
+
   var brot = null;
   function brotStock() {
     if (brot) return brot;
@@ -1662,7 +1834,7 @@ WELTEN.ausritt = (function () {
     var zuF = modus === 'fuss' || (modus !== 'ritt' && warFuss);
     if (zuF || wieHof) {
       // K = um wen die Kamera kreist: zu Fuß die Spielerin, beim freien Reiten das Pferd (dieselbe Kamera, kein Wechsel beim Auf- und Absteigen)
-      var K = zuF ? { x: I.x, z: I.z, y: ich.wurzel.position.y, kurs: I.kurs, tempo: I.tempo, d: I.sitzt ? 5.5 : I.rad ? 9 : 7.5, hoch: 1.1 } : { x: M.x, z: M.z, y: M.y, kurs: M.kurs, tempo: M.tempo, d: 10.5, hoch: 1.7 };
+      var K = zuF ? { x: I.x, z: I.z, y: ich.wurzel.position.y, kurs: I.kurs, tempo: I.tempo, d: I.sitzt ? 5.5 : I.rad || I.kanu ? 9 : 7.5, hoch: 1.1 } : { x: M.x, z: M.z, y: M.y, kurs: M.kurs, tempo: M.tempo, d: 10.5, hoch: 1.7 };
       var c = Math.cos(0.5), kd = K.d, iy = K.y, BL = zuF && I.sitzt && I.sitzt.blick, blickHoch = K.hoch;
       if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
         if (BL.dreh) BL.w += dt * 0.09;
@@ -1746,9 +1918,9 @@ WELTEN.ausritt = (function () {
     if (!getan.picknick) { getan.picknick = true; lohn(3, '🍰 Mmmh, Apfelkuchen!'); } else KERN.meldung(['🧃 Lecker Saft!', '🍎 Ein Apfel!', '🥪 Ein Käsebrot!'][Math.floor(Math.random() * 3)], 'gut');
   }
   function pose(name, sek) { ich.setzePose(name); I.pose = name; I.poseZeit = sek; }
-  function ring(x, z, gross) {
+  function ring(x, z, gross, y) {
     var r = wasserRinge.sort(function (a, b) { return b.t - a.t; })[0];
-    r.t = 0; r.gross = gross || 1; r.g.position.set(x, WASSER + 0.03, z); r.g.visible = true;
+    r.t = 0; r.gross = gross || 1; r.g.position.set(x, (y === undefined ? WASSER : y) + 0.03, z); r.g.visible = true;
     KERN.ton(900 + Math.random() * 500, 0.06, 'sine', 0.1);
   }
   function wirfStein(wx, wz) {
@@ -1908,6 +2080,8 @@ WELTEN.ausritt = (function () {
     if (I.sitzt || I.pose === 'stammBrot' || I.pose === 'stammEssen' || I.pose === 'pfluecken' || I.pose === 'werfen' || I.pose === 'essen' || I.pose === 'auf') st = 0;
     if (st > 0.05 && angel) { schwimmer.visible = false; angel = null; I.pose = null; I.poseZeit = 0; ich.setzePose('steh'); }
     if (I.rad) { radeln(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); return; }
+    kanuSchritt(dt);
+    if (I.kanu) { paddeln(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); return; }
     I.tempo += (st * (fuehrt ? 3.4 : 4.6) - I.tempo) * Math.min(1, dt * 10);
     var steg = aufSteg(I.x, I.z), bruecke = aufBruecke(I.x, I.z), wasserTief = WASSER - boden(I.x, I.z), imWasser = wasserTief > 0.05 && steg === null && !bruecke;
     if (st > 0.05) {
@@ -1971,6 +2145,8 @@ WELTEN.ausritt = (function () {
       if (!aktuell && (ufer || amBach) && !stein.fl) aktuell = { text: '🪨 Stein flitschen lassen', tun: function () { if (ufer) wirfStein(zumSee[0], zumSee[1]); else { fluss.abstand(I.x, I.z, 12); var q = fluss.p[fluss.nr]; wirfStein(q[0] - I.x + 0.01, q[1] - I.z); } } };
       if (!aktuell && Math.hypot(I.x + 72, I.z + 48) < 24) aktuell = { text: '🌸 Blume pflücken', tun: pfluecke };
       if (!aktuell && huetteDrin) aktuell = huetteAktion();
+      if (!aktuell && !nacht) aktuell = muehlenAktion();
+      if (!aktuell && !nacht && !fuehrt && kanuNah()) aktuell = { text: '🛶 Ins Kanu steigen', tun: kanuEin };
       if (!aktuell) aktuell = tiefwaldAktion();
       if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
       if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
@@ -2016,6 +2192,7 @@ WELTEN.ausritt = (function () {
     REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch, dauer: dauer } : { durch: durch, dauer: dauer });
   }
   function raeumeAuf() {
+    if (I.kanu) { I.kanu = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); }
     if (I.rad) { I.rad = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); ich.wurzel.rotation.z = 0; }        // ob man weiterradelt, weiß der Hof aus „durch.rad“
     if (modus === 'fuss' || ich.wurzel.parent !== szene) { if (ich.wurzel.parent) ich.wurzel.parent.remove(ich.wurzel); szene.add(ich.wurzel); }
     modus = 'aus'; setzeHinweis(null); REITEN.zweit(null); if (radar) radar.el.style.display = 'none';
@@ -2241,6 +2418,7 @@ WELTEN.ausritt = (function () {
       M.setze(sx, sz, sk); M.eigen = 0; F.setze(sx - 2.6 * Math.cos(sk), sz - 1.2 * Math.cos(sk), sk);
       FO.x = sx + 5; FO.z = sz - 3 * Math.cos(sk); FO.tempo = 0;
       I.rad = false; RAD.setzeFaehrt(false); ich.wurzel.rotation.z = 0;
+      kanuZurueck();
       I.x = sx; I.z = sz; I.kurs = sk; I.sitzt = null; I.pose = null; I.poseZeit = 0; I.tempo = 0; kamW = sk + Math.PI;
       if (dw && typeof dw.w === 'number') kamW = dw.w;
       meins.wurzel.visible = mitPferd; freund.wurzel.visible = mitFreundin && mitPferd; freundin.wurzel.visible = mitFreundin;
@@ -2292,7 +2470,7 @@ WELTEN.ausritt = (function () {
     // für die Autofahrt (js/fahrt.js): Straße und Boden im Ausrittquadrat, die gemalte Landkarte
     strasse: function () { daten(); return strasse; }, boden: function (x, z) { daten(); return boden(x, z); },
     karte: function () { daten(); return { bild: maleKarte(), x0: KMITTE[0] - KHALB, z0: KMITTE[1] - KHALB, spann: KHALB * 2 }; },
-    zustand: function () { return { M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, huette: { lokal: huLokal, welt: huWelt, drin: function () { return huetteDrin; }, teile: huette }, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; if (k === 'kamW') kamW = m[k]; } } }; },
+    zustand: function () { return { kanu: kanu, M: M, F: F, I: I, B: B, FO: FO, aktuell: aktuell, zweit: zweitListe, getan: getan, steg: STEG, gefunden: gefunden, gesehen: gesehen, modus: modus, orte: ORTE, aepfel: aepfel, linien: linien, boden: boden, hoehe: hoehe, herden: herden, traktoren: traktoren, tore: tore, ringe: ringe, staemme: staemme, rennen: rennen, fuehrt: fuehrt, mein: mein, ihr: ihr, stuecke: stuecke, fallBaum: fallBaum, huette: { lokal: huLokal, welt: huWelt, drin: function () { return huetteDrin; }, teile: huette }, setze: function (m) { for (var k in m) { if (k === 'rennPause') rennPause = m[k]; if (k === 'kamW') kamW = m[k]; } } }; },
     steigeAb: steigeAb, steigeAuf: steigeAuf, fuehre: fuehre, tausche: tausche
   };
   return API;
