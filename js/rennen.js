@@ -239,6 +239,7 @@ WELTEN.rennen = (function () {
 
   var API = {
     name: '🏁 Galopprennen',
+    hufBoden: 'gras',            // die Rennbahn ist aus Gras: so klingen die Hufe
     text: 'Eine Runde auf der Rennbahn gegen fünf Gegner. <b>↑ ↓</b> treiben oder zurücknehmen, <b>← →</b> die Spur wechseln, <b>Leertaste</b> anfeuern. Innen ist der Weg kürzer. Teil dir die Ausdauer gut ein!<br><b>iPad / iPhone:</b> hoch / runter und links / rechts wischen, tippen feuert an.',
     knopf: '🏁 Rennen starten',
     start: function (o) {

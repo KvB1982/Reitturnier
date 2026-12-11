@@ -248,6 +248,7 @@ var REITEN = (function () {
       if (opt.grenze) opt.grenze(R);
       // Hufschlag
       if (R.laut > 0 && !R.sprung && R.tempo > 0.5 && typeof KERN !== 'undefined') {
+        if (opt.hufBoden) SOUND.boden(opt.hufBoden(R.x, R.z));      // worauf tritt das Pferd gerade?
         if (R.gang === 'galopp') KERN.galoppTon(alt, R.phase, Math.min(1, R.tempo / 7) * R.laut);
         else {
           var takte = R.gang === 'trab' ? 2 : 4, a = Math.floor(alt / (Math.PI * 2) * takte), b = Math.floor(R.phase / (Math.PI * 2) * takte);

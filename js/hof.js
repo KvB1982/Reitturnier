@@ -707,7 +707,7 @@ WELTEN.hof = (function () {
       var phaseAlt = P.phase;
       P.phase += weg * Math.PI * 2 / (P.gang === 'galopp' ? 4.19 : P.gang === 'trab' ? 2.9 : 1.9);
       // Hufschlag, wenn auf der Koppel getrabt oder galoppiert wird
-      if (P.ort !== 'kind' && (art === 'geritten' || art === 'weide') && P.tempo > 2.7 && !(P.hoch > 0.05) && Math.floor(phaseAlt / Math.PI) !== Math.floor(P.phase / Math.PI) && Math.hypot(P.x - S.x, P.z - S.z) < 25) KERN.huf(art === 'geritten' ? 0.13 : 0.06, 190 + (Math.floor(P.phase / Math.PI) % 2) * 40);
+      if (P.ort !== 'kind' && (art === 'geritten' || art === 'weide') && P.tempo > 2.7 && !(P.hoch > 0.05) && Math.floor(phaseAlt / Math.PI) !== Math.floor(P.phase / Math.PI) && Math.hypot(P.x - S.x, P.z - S.z) < 25) SOUND.boden(hufBoden(P.x, P.z)), KERN.huf(art === 'geritten' ? 0.13 : 0.06, 190 + (Math.floor(P.phase / Math.PI) % 2) * 40);
       // hoch, nick und sprungQ setzt hofkinder.js, wenn das Pferd über ein Hindernis springt
       t.wurzel.position.set(P.x, P.hoch || 0, P.z);
       t.wurzel.rotation.y = P.kurs;
@@ -848,6 +848,14 @@ WELTEN.hof = (function () {
   }
 
   // ---------- Bewegung der Spielerin ----------
+  // Worauf tritt ein Pferd hier? Danach sucht sound.js den Hufschlag aus.
+  var HUF_KIES = [[-16, -9, 18, 11], [-3, 11, 3, 52], [-22, 20, 22, 24], [-36, 42, 38, 46]];      // die Kieswege (wie oben bei flaeche)
+  function hufBoden(x, z) {
+    function drin(r) { return x > r[0] && x < r[2] && z > r[1] && z < r[3]; }
+    if (x > STALL.x0 && x < STALL.x1 && z > STALL.z0 && z < STALL.z1) return 'stein';
+    if (drin(ORT.training.platz) || drin(ORT.turnier.platz) || Math.hypot(x - ORT.longe.mitte[0], z - ORT.longe.mitte[1]) < ORT.longe.r) return 'sand';
+    return HUF_KIES.some(drin) ? 'weg' : 'gras';
+  }
   function stoss(o, r) {
     var i, w;
     for (i = 0; i < waende.length; i++) {
