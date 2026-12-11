@@ -436,6 +436,18 @@ WELTEN.hof = (function () {
       for (t = z0; t <= z1; t += schritt) { ringBaum(x0 + (zuf2() - 0.5) * 1.6, t + (zuf2() - 0.5) * 3, innenReihe); ringBaum(x1 + (zuf2() - 0.5) * 1.6, t + (zuf2() - 0.5) * 3, innenReihe); }
     }
     ringReihe(2.6, true); ringReihe(-3.2, false);
+    // Auch zur Landstraße hin und auf der anderen Straßenseite soll es grün sein (seit 11.12.2026):
+    // eine Baumreihe zwischen Koppel und Straße und drüben eine lockere Reihe mit ein paar Bäumen dahinter.
+    function strassenBaum(x, z) {
+      if (Math.abs(x - zufX) < 7 && z > -38) return;                              // die Zufahrt bleibt frei
+      for (var d = -2; d <= 2; d += 2) if (LAND.belagBei(x + d, z - LAND.DZ) || LAND.belagBei(x, z + d - LAND.DZ)) return;      // nicht auf Straßen und Wegen
+      if (LAND.wasserStand(x, z - LAND.DZ) !== null) return;
+      for (var q = 0; q < baeume.length; q++) if (Math.hypot(baeume[q][0] - x, baeume[q][2] - z) < 3.6) return;
+      baeume.push([x, 0, z, 0.85 + zuf2() * 0.8, zuf2() < 0.3 ? 1 : 0]);
+    }
+    var sb;
+    for (sb = RX0 + 5; sb < -22; sb += 12) strassenBaum(sb + (zuf2() - 0.5) * 3, -27.1 + (zuf2() - 0.5) * 0.5);
+    for (sb = RX0 - 10; sb < RX1 + 12; sb += 10.5) { strassenBaum(sb + (zuf2() - 0.5) * 4, -41.2 + (zuf2() - 0.5) * 1.6); if (zuf2() < 0.3) strassenBaum(sb + (zuf2() - 0.5) * 6, -47 - zuf2() * 7); }
     szene.add(BAU.wald(baeume));
     // Blumen auf den Wiesen des Hofs (kleine Gruppen; gebaut werden sie unten beim Bewuchs)
     var blumenOrte = [];
@@ -448,9 +460,9 @@ WELTEN.hof = (function () {
     // Hohes Gras und Büsche an allen Zäunen, Blumen dazwischen, dunkle Flecken unter den Bäumen, Schilf am Bach
     // und draußen vor dem Zaun ein wilder Streifen. Vier Formen (Westen, Osten, Süden, Mitte), damit nur gemalt wird, was im Bild ist.
     (function () {
-      var teile = [NATUR.bewuchs(31), NATUR.bewuchs(32), NATUR.bewuchs(33), NATUR.bewuchs(34)], Z = teile[0].zuf;
+      var teile = [NATUR.bewuchs(31), NATUR.bewuchs(32), NATUR.bewuchs(33), NATUR.bewuchs(34), NATUR.bewuchs(35)], Z = teile[0].zuf;
       var BUNT = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff, 0xff8a3c, 0xe8483f], WILD = 0x3f7f34, ERDE = 0x55703a;
-      function B(x, z) { return teile[x < -45 ? 0 : x > 50 ? 1 : z > 26 ? 2 : 3]; }
+      function B(x, z) { return teile[z < RZ0 - 0.6 ? 4 : x < -45 ? 0 : x > 50 ? 1 : z > 26 ? 2 : 3]; }      // 4 = an der Landstraße und gegenüber
       function amTor(x, z) {
         if (Math.abs(x) < 4.6 && z > 43.5) return true;                                              // Südtor und der Weg hinaus
         if ((Math.abs(x + 34) < 4.6 || Math.abs(x - 36) < 4.6) && z > 42.5) return true;             // Rennbahn, Gelände
@@ -468,7 +480,10 @@ WELTEN.hof = (function () {
           if (Math.hypot(x - ORT.maschine.mitte[0], z - ORT.maschine.mitte[1]) < ORT.maschine.r + 1) return false;
           return true;
         }
-        if (z < RZ0 - 1 || z > LAND.HOFR.z1 + LAND.DZ + 22 || x < LAND.HOFR.x0 - 6) return false;    // im Norden liegt gleich die Landstraße
+        if (z < -58 || z > LAND.HOFR.z1 + LAND.DZ + 22 || x < LAND.HOFR.x0 - 6) return false;
+        if (z < RZ0 + 0.5) {                                                                         // im Norden liegt die Landstraße: mit Abstand zum Straßenrand
+          if (LAND.belagBei(x, z - 1.3 - LAND.DZ) || LAND.belagBei(x, z + 1.3 - LAND.DZ) || LAND.belagBei(x - 1.3, z - LAND.DZ) || LAND.belagBei(x + 1.3, z - LAND.DZ)) return false;
+        }
         return !LAND.belagBei(x, z - LAND.DZ) && LAND.wasserStand(x, z - LAND.DZ) === null;
       }
       function bluemchen(x, z, n) { var f = BUNT[Math.floor(Z() * BUNT.length)]; for (var i = 0; i < n; i++) { var bx = x + (Z() - 0.5) * 1.6, bz = z + (Z() - 0.5) * 1.6; if (frei(bx, bz)) B(bx, bz).blume(bx, bz, f, 0.9 + Z() * 0.5); } }
@@ -529,6 +544,30 @@ WELTEN.hof = (function () {
         if (art < 0.3) { B(x, z).busch(x, z, 0.9 + Z() * 1.0); if (Z() < 0.5) B(x, z).fleck(x, z, 2 + Z() * 1.5, WILD, 0.45); }
         else if (art < 0.48) bluemchen(x, z, 4 + Math.floor(Z() * 4));
         else { for (var hi = 0; hi < 4; hi++) { var gx = x + (Z() - 0.5) * 2.4, gz = z + (Z() - 0.5) * 2.4; if (frei(gx, gz)) B(gx, gz).halme(gx, gz, 1.1 + Z() * 0.8, Z() < 0.2 ? 'gelb' : null); } if (Z() < 0.4) B(x, z).fleck(x, z, 2.2 + Z() * 2, WILD, 0.4); }
+      }
+      // zur Landstraße hin: zwischen Zaun und Straße eine Hecke mit hohem Gras (nördlich der Koppel ist mehr Platz, da wächst sie breiter)
+      for (x = RX0 - 8; x < RX1 + 8; x += 0.9 + Z() * 0.7) {
+        var zaunZ = x < -18 ? -25 : RZ0, breit = x < -18 ? 2.6 : 0.5;
+        z = zaunZ - 0.75 - Z() * breit;
+        if (!frei(x, z)) { Z(); continue; }
+        var wahlN = Z();
+        if (wahlN < 0.42) B(x, z).busch(x, z, (x < -18 ? 0.95 : 0.7) + Z() * 0.6);
+        else { B(x, z).halme(x, z, 1.1 + Z() * 0.7, Z() < 0.2 ? 'gelb' : null); if (wahlN > 0.86) bluemchen(x, z, 3); }
+        if (wahlN > 0.7) B(x, z).fleck(x, z, 1.4 + Z() * 1.2, WILD, 0.45);
+      }
+      // und auf der anderen Seite der Straße: ein Saum aus hohem Gras am Straßenrand, dahinter Büsche, Blumen und wildes Gras
+      for (x = RX0 - 14; x < RX1 + 14; x += 1.0 + Z() * 0.8) {
+        z = -39.2 - Z() * 1.2;
+        if (frei(x, z)) { B(x, z).halme(x, z, 1 + Z() * 0.8, Z() < 0.25 ? 'gelb' : null); if (Z() < 0.1) bluemchen(x, z, 3); } else Z();
+      }
+      for (n = 0, versuch = 0; n < 230 && versuch < 2500; versuch++) {
+        x = RX0 - 14 + Z() * (RX1 - RX0 + 28); z = -39.6 - Z() * Z() * 17;
+        if (!frei(x, z)) continue;
+        n++;
+        art = Z();
+        if (art < 0.34) { B(x, z).busch(x, z, 0.9 + Z() * 1.1); if (Z() < 0.5) B(x, z).fleck(x, z, 2 + Z() * 1.5, WILD, 0.45); }
+        else if (art < 0.52) bluemchen(x, z, 4 + Math.floor(Z() * 4));
+        else { for (hi = 0; hi < 4; hi++) { gx = x + (Z() - 0.5) * 2.4; gz = z + (Z() - 0.5) * 2.4; if (frei(gx, gz)) B(gx, gz).halme(gx, gz, 1.1 + Z() * 0.8, Z() < 0.2 ? 'gelb' : null); } if (Z() < 0.4) B(x, z).fleck(x, z, 2.2 + Z() * 2, WILD, 0.4); }
       }
       // und mitten auf den Wiesen des Hofs: wilde Ecken mit dunklerem Gras, Büscheln und Blumen (nicht auf der Koppel, die ist abgegrast)
       for (n = 0, versuch = 0; n < 120 && versuch < 2500; versuch++) {
