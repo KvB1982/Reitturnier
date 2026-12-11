@@ -109,7 +109,7 @@ var NATUR = (function () {
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
     var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, side: THREE.DoubleSide });
     function kette(o) {
-      var N = 220, R = 7, pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color(), wellen = [], i, k;
+      var N = 160, R = 6, pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color(), wellen = [], i, k;
       for (i = 0; i < o.wellen.length; i++) wellen.push([o.wellen[i][0], o.wellen[i][1], zuf() * 6.283, o.wellen[i][2] || 1]);
       function kamm(a) {
         var h = 0, sum = 0;
