@@ -350,24 +350,24 @@ var NATUR = (function () {
       }
     }
     // ein Büschel Gras: ein paar spitze Halme. art: 'schilf' = hoch, schmal und dunkler (am Wasser), 'gelb' = trockenes Gras
-    function halme(x, z, gr, art) {
-      gr = gr || 1;
+    function halme(x, z, gr, art, y0) {
+      gr = gr || 1; y0 = y0 || 0;
       var n = 3 + Math.floor(zuf() * 3), schilf = art === 'schilf', F = HALM_GRUEN[Math.floor(zuf() * HALM_GRUEN.length)], i;
       if (schilf) F = [0.30, 0.50, 0.20]; else if (art === 'gelb') F = [0.62, 0.66, 0.30];
       for (i = 0; i < n; i++) {
         var w = zuf() * 6.283, ab = zuf() * 0.2 * gr, bx = x + Math.cos(w) * ab, bz = z + Math.sin(w) * ab;
         var h = gr * (schilf ? 0.9 + zuf() * 0.7 : 0.3 + zuf() * 0.38), br = (schilf ? 0.035 : 0.05) * (0.8 + gr * 0.3), q = w + 1.57, neig = h * (schilf ? 0.12 : 0.32) * (0.4 + zuf());
         var d = 0.55 + zuf() * 0.15, t = 1.05 + zuf() * 0.25;
-        ecke(bx - Math.cos(q) * br, 0, bz - Math.sin(q) * br, F[0] * d, F[1] * d, F[2] * d);
-        ecke(bx + Math.cos(q) * br, 0, bz + Math.sin(q) * br, F[0] * d, F[1] * d, F[2] * d);
-        ecke(bx + Math.cos(w) * neig, h, bz + Math.sin(w) * neig, Math.min(1, F[0] * t + (schilf ? 0.12 : 0)), Math.min(1, F[1] * t), F[2] * t);
+        ecke(bx - Math.cos(q) * br, y0, bz - Math.sin(q) * br, F[0] * d, F[1] * d, F[2] * d);
+        ecke(bx + Math.cos(q) * br, y0, bz + Math.sin(q) * br, F[0] * d, F[1] * d, F[2] * d);
+        ecke(bx + Math.cos(w) * neig, y0 + h, bz + Math.sin(w) * neig, Math.min(1, F[0] * t + (schilf ? 0.12 : 0)), Math.min(1, F[1] * t), F[2] * t);
       }
     }
     // eine Blume: ein dünner Stiel und eine kleine bunte Blüte (farbe als Zahl wie 0xff6fae)
-    function blume(x, z, f, gr) {
-      gr = gr || 1;
-      var h = gr * (0.22 + zuf() * 0.24), r = gr * (0.045 + zuf() * 0.03), R = ((f >> 16) & 255) / 255, G = ((f >> 8) & 255) / 255, Bl = (f & 255) / 255, i;
-      ecke(x - 0.012, 0, z, 0.25, 0.5, 0.2); ecke(x + 0.012, 0, z, 0.25, 0.5, 0.2); ecke(x, h, z, 0.3, 0.6, 0.24);
+    function blume(x, z, f, gr, y0) {
+      gr = gr || 1; y0 = y0 || 0;
+      var h = y0 + gr * (0.22 + zuf() * 0.24), r = gr * (0.045 + zuf() * 0.03), R = ((f >> 16) & 255) / 255, G = ((f >> 8) & 255) / 255, Bl = (f & 255) / 255, i;
+      ecke(x - 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x + 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x, h, z, 0.3, 0.6, 0.24);
       for (i = 0; i < 4; i++) {
         var w0 = i * 1.5708, w1 = w0 + 1.5708;
         ecke(x + Math.cos(w0) * r, h, z + Math.sin(w0) * r, R, G, Bl); ecke(x + Math.cos(w1) * r, h, z + Math.sin(w1) * r, R, G, Bl); ecke(x, h + r * 0.45, z, 1, 0.92, 0.45);
@@ -402,7 +402,8 @@ var NATUR = (function () {
         g2.setAttribute('position', new THREE.Float32BufferAttribute(fOrt, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(fFarbe, 4));
         g2.computeVertexNormals(); g2.computeBoundingSphere();
         var m2 = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-        m2.castShadow = false; m2.receiveShadow = true; m2.renderOrder = -19.5;        // vor den Wegen und Plätzen malen (NATUR.saum), damit kein Fleck über einem Weg liegt eltern.add(m2); teile.push(m2);
+        m2.castShadow = false; m2.receiveShadow = true; m2.renderOrder = -19.5;        // vor den Wegen und Plätzen malen (NATUR.saum), damit kein Fleck über einem Weg liegt
+        eltern.add(m2); teile.push(m2);
       }
       ort = []; farbe = []; fOrt = []; fFarbe = [];
       return teile;
