@@ -22,6 +22,7 @@ var FORMEN = (function () {
   var BILD = 1024, FELD = { weiss: [0, 0, 128, 128], START: [0, 256, 512, 128], ZIEL: [512, 256, 512, 128], hof: [0, 384, 1024, 128], stadion: [0, 512, 1024, 128],
     RICHTER: [0, 640, 512, 128], EINRITT: [512, 640, 512, 128], uhr: [0, 768, 256, 256] };
   for (var nr = 1; nr <= 14; nr++) FELD['nr' + nr] = [(nr < 8 ? nr : nr - 7) * 128, nr < 8 ? 0 : 128, 128, 128];
+  'AKVESHCMRBPF'.split('').forEach(function (b, i) { FELD['b' + b] = [256 + (i % 6) * 128, 768 + Math.floor(i / 6) * 128, 128, 128]; });      // Bahnbuchstaben vom Dressurviereck
   var SCHRIFT = '"Trebuchet MS", "Segoe UI", Arial, sans-serif', bild = null, mat = null;
   function schilder() {
     if (bild) return bild;
@@ -48,6 +49,7 @@ var FORMEN = (function () {
     text('stadion', 'SPRINGSTADION', '#1d4a38', '#f6dc9a', 88, '#c9a253');
     text('RICHTER', 'RICHTER', '#1d4a38', '#f6dc9a', 80, '#c9a253');
     text('EINRITT', 'EINRITT', '#1d4a38', '#f6dc9a', 80, '#c9a253');
+    'AKVESHCMRBPF'.split('').forEach(function (b) { var f = FELD['b' + b]; g.fillStyle = '#1d2433'; g.font = 'bold 112px ' + SCHRIFT; g.fillText(b, f[0] + 64, f[1] + 70); });
     // die Turmuhr: zehn nach zehn
     g.fillStyle = '#fbf6e6'; g.fillRect(0, 768, 256, 256);
     g.strokeStyle = '#1d2433'; g.lineCap = 'round';
@@ -136,9 +138,12 @@ var FORMEN = (function () {
       var i, k, reihe = [], P = profil, m = P.length;
       function norm(i0, i1) { var dr = P[i1][0] - P[i0][0], dy = P[i1][1] - P[i0][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; }
       if (eckig) {
-        for (i = 0; i < m - 1; i++) { var nn = norm(i, i + 1), r0 = [], r1 = [];
+        for (i = 0; i < m - 1; i++) {
+          if (P[i][0] === P[i + 1][0] && P[i][1] === P[i + 1][1]) continue;     // zweimal derselbe Punkt: da gibt es keine Fläche
+          var nn = norm(i, i + 1), r0 = [], r1 = [];
           for (k = 0; k <= seg; k++) { var w = k / seg * PI2, c = Math.cos(w), s = Math.sin(w); r0.push(ecke(x + c * P[i][0], y + P[i][1], z + s * P[i][0], c * nn[0], nn[1], s * nn[0])); r1.push(ecke(x + c * P[i + 1][0], y + P[i + 1][1], z + s * P[i + 1][0], c * nn[0], nn[1], s * nn[0])); }
-          for (k = 0; k < seg; k++) vier(r0[k], r1[k], r1[k + 1], r0[k + 1]); }
+          // Deckel und Boden laufen in der Mitte zu einem Punkt zusammen, da reicht ein Dreieck je Tortenstück
+          for (k = 0; k < seg; k++) { if (!P[i][0]) drei(r0[k], r1[k], r1[k + 1]); else if (!P[i + 1][0]) drei(r0[k], r1[k], r0[k + 1]); else vier(r0[k], r1[k], r1[k + 1], r0[k + 1]); } }
         return K;
       }
       for (i = 0; i < m; i++) {

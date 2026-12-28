@@ -302,7 +302,7 @@ WELTEN.dressur = (function () {
   var KI_PROZENT = { sehrleicht: [45, 58], leicht: [52, 66], mittel: [60, 74], schwer: [68, 82] };
   var KI_PROZENT_AUTO = { sehrleicht: [60, 75], leicht: [68, 82], mittel: [76, 89], schwer: [84, 95] };
 
-  var gebaut = false, szene, kamera, sonne, opt = {}, R = null, punkte = null, ringe = null, sterneNetz = null, ende = null, haus = null, vierecke = {};
+  var gebaut = false, szene, kamera, sonne, opt = {}, R = null, punkte = null, ringe = null, sterneNetz = null, ende = null, haus = null, stadion = null, vierecke = {};
   var modus = 'aus', aufgabe = null, nr = 0, lek = null, stufe = 0, noten = [], steuerung = 'lenken';
   var mess = {}, summen = {}, haltZeit = 0, zeit = 0, altHoch = 0, altTaste = { s: false, l: false }, stopp = null, gruss = 0, bremsWeg = 1;
   var druck = false, iNah = 0, abNr = 0, gnade = 0, querGlatt = 0, eigenPhase = 0, hupf = 0, verritten = 0, wegZeit = 0, plan = null, planPferd = null;
@@ -310,26 +310,57 @@ WELTEN.dressur = (function () {
   // ---------- Die Welt: Wiese, Richterhaus, Bäume (steht immer) ----------
   function baue() {
     szene = new THREE.Scene();
-    sonne = BAU.licht(szene, { schatten: 36, nebelNah: 90, nebelFern: 280 });
+    sonne = BAU.licht(szene, { schatten: 36, nebelNah: 100, nebelFern: 380, bodenLicht: 0xb0a878 });
     kamera = REITEN.neueKamera();
-    var wiese = BAU.netz(new THREE.PlaneGeometry(400, 400), 0x7cc35a, szene); wiese.rotation.x = -PI / 2; wiese.castShadow = false;
-    // Richterhäuschen bei C (wandert mit, wenn das Viereck länger wird)
+    baueHimmel(szene); szene.add(baueWiese(420, 0x7fae4e));
+    // Richterhäuschen bei C (wandert mit, wenn das Viereck länger wird): Holzboden, weiße Brüstung, grünes Walmdach, Blumenkästen
     haus = new THREE.Group(); szene.add(haus);
-    BAU.kasten(5, 0.3, 3, 0x9a6b3f, haus, 0, 0.6, 0); BAU.kasten(5, 1.0, 0.15, 0xf4f1e8, haus, 0, 1.25, 1.4);
-    [-2.4, 2.4].forEach(function (x) { BAU.kasten(0.15, 2.4, 0.15, 0xf4f1e8, haus, x, 1.95, 1.4); BAU.kasten(0.15, 2.4, 0.15, 0xf4f1e8, haus, x, 1.95, -1.4); });
-    var dach = BAU.netz(new THREE.ConeGeometry(4.2, 1.5, 4), 0xa9432f, haus, 0, 3.9, 0); dach.rotation.y = PI / 4;
+    var K = FORMEN.Kleber(), zuf = FORMEN.zufall(9), i, s, w, x, z;
+    K.farbe(0x8d877b).kasten(5.8, 0.22, 3.7, 0, 0.11, 0);
+    for (i = 0; i < 9; i++) K.farbe(0xa9794a, 0.92 + (i % 3) * 0.06).kasten(0.61, 0.53, 3.4, -2.48 + i * 0.62, 0.48, 0, 0.02);
+    for (i = 0; i < 9; i++) { K.farbe(0xf5f0e2, 0.95 + (i % 2) * 0.05).kasten(0.6, 1.05, 0.12, -2.48 + i * 0.62, 1.2, 1.5, 0.02).kasten(0.6, 2.5, 0.12, -2.48 + i * 0.62, 1.95, -1.5, 0.02); }
+    [-1, 1].forEach(function (q) { for (i = 0; i < 5; i++) K.farbe(0xf5f0e2, 0.95 + (i % 2) * 0.05).kasten(0.12, 1.05, 0.6, q * 2.7, 1.2, -1.2 + i * 0.6, 0.02); [-1.5, 1.5].forEach(function (e) { K.farbe(0x1d4a38).kasten(0.2, 2.75, 0.2, q * 2.7, 2.05, e); }); });
+    K.farbe(0x1d4a38).kasten(5.7, 0.1, 0.34, 0, 1.76, 1.48).farbe(0xffffff).kasten(5.9, 0.16, 3.9, 0, 3.42, 0);
+    var a = [-3.2, 3.5, 2.2], b = [3.2, 3.5, 2.2], c = [3.2, 3.5, -2.2], d = [-3.2, 3.5, -2.2], e = [-1.2, 5.0, 0], f = [1.2, 5.0, 0];
+    K.farbe(0x2c7a58).flaeche([a, b, f, e], [0.82, 0.82, 1.1, 1.1]).flaeche([c, d, e, f], [0.82, 0.82, 1.1, 1.1]).flaeche([b, c, f], [0.82, 0.82, 1.1]).flaeche([d, a, e], [0.82, 0.82, 1.1]);
+    for (i = 1; i < 6; i++) { var t = i / 6; K.farbe(0x1d5b40).stab([-3.2 + 2 * t, 3.52 + 1.5 * t, 2.2 - 2.2 * t], [3.2 - 2 * t, 3.52 + 1.5 * t, 2.2 - 2.2 * t], 0.025, 4); }
+    K.farbe(0x1d4a38).stab([-1.25, 5.02, 0], [1.25, 5.02, 0], 0.07, 6).farbe(0xe2b23c).kugel(0.12, -1.25, 5.12, 0, 1, 1, 1, 9, 6).kugel(0.12, 1.25, 5.12, 0, 1, 1, 1, 9, 6);
+    K.farbe(0xffffff).kasten(2.6, 0.62, 0.06, 0, 1.2, 1.6).schild('RICHTER', 2.4, 0.52, 0, 1.2, 1.64);
+    [-2.05, 2.05].forEach(function (q) { FORMEN.blumenkasten(K, 1.15, q, 1.0, 1.72, 0x1d4a38, [0xe5412d, 0xffffff, 0xff8fc4], zuf); });
+    haus.add(K.netz());
     for (var r = 0; r < 3; r++) {
       var richter = baueFigur(KERN.zufallsOutfit(Math.random() < 0.5 ? 'frau' : 'mann'), { helm: false });
       richter.setzePose({ beinL: [-1.5, 0, 0], beinR: [-1.5, 0, 0], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.7, 0, 0], armR: [-0.7, 0, 0], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0], hoch: 0.55 }, true);
-      richter.wurzel.position.set(-1.5 + r * 1.5, 0.75, 0.4); haus.add(richter.wurzel);
+      richter.wurzel.position.set(-1.5 + r * 1.5, 1.02, 0.4); haus.add(richter.wurzel);
     }
-    var schild = BAU.tafel('Richter', 0.45, { farbe: '#7a3b12' }); schild.position.set(0, 1.25, 1.49); haus.add(schild);
-    // Bäume und Zaun drumherum
-    var baeume = [], zf = 9;
-    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    for (var bn = 0; bn < 80; bn++) { var w = zuf() * PI * 2, e = 50 + zuf() * 60; baeume.push([Math.sin(w) * e, 0, Math.cos(w) * e, 0.9 + zuf(), zuf() < 0.3 ? 1 : 0]); }
-    szene.add(BAU.wald(baeume));
-    szene.add(BAU.zaun([[-24, 44], [-24, -44], [24, -44], [24, 44]], { farbe: 0x8a5a33 }));
+    // weißer Zaun rundherum, Buchsbaumkugeln in Töpfen, Wimpel am Einritt
+    var P = FORMEN.Kleber();
+    klebeZaun(P, [[-3.4, 44], [-24, 44], [-24, -44], [24, -44], [24, 44], [3.4, 44]], 4);
+    [[-14.5, 38], [14.5, 38], [-14.5, -38], [14.5, -38], [-14.5, 13], [14.5, 13], [-14.5, -13], [14.5, -13]].forEach(function (o, nr) {
+      P.farbe(0xf5f0e2).dreh([[0.42, 0], [0.55, 0.62], [0.6, 0.62], [0.6, 0.72], [0.5, 0.72]], 12, o[0], 0, o[1], true).farbe(0x3f8a3a).knubbel(0.72, o[0], 1.28, o[1], 0.14, 1, 1, nr);
+      for (i = 0; i < 14; i++) { w = i / 14 * 6.28; FORMEN.bluete(P, o[0] + Math.cos(w) * 0.5, 0.8, o[1] + Math.sin(w) * 0.5, 0.09, nr % 2 ? 0xffffff : 0xe667b4); }
+    });
+    [-3.4, 3.4].forEach(function (q) { P.farbe(0xf7f3e8).kasten(0.4, 3.6, 0.4, q, 1.8, 44, 0.03).farbe(0xe2b23c).kugel(0.24, q, 3.8, 44, 1, 1, 1, 11, 7); });
+    P.farbe(0xffffff).kasten(6.4, 0.8, 0.14, 0, 3.15, 44).an({ x: 0, y: 3.15, z: 44 }, function () { P.schild('EINRITT', 2.8, 0.7, 0, 0, 0.08).an({ dy: PI }, function () { P.schild('hof', 5.6, 0.7, 0, 0, 0.08); }); });
+    szene.add(P.netz());
+    // zwei kleine Tribünen an den langen Seiten
+    stadion = baueStadion({ ecken: false, titel: 'DRESSURSTADION', masse: { reihen: 3 }, tribuenen: [[36, 27.2, 0, PI / 2], [36, -27.2, 0, -PI / 2]] });
+    szene.add(stadion.gruppe);
+    // Bäume, Büsche, Blumen
+    var baeume = [], B = NATUR.bewuchs(23);
+    for (i = 0; i < 130; i++) {
+      w = zuf() * PI * 2; var ab = 52 + zuf() * zuf() * 70, gr = 0.95 + zuf() * 0.8; x = Math.sin(w) * ab * 0.86; z = Math.cos(w) * ab * 1.05;
+      if (Math.abs(x) < 36 && Math.abs(z) < 49 || Math.abs(x) < 5 && z > 0) continue;
+      var art = i % 3 === 0 ? 4 : i % 7 === 0 ? 3 : zuf() < 0.25 ? 1 : 0;
+      baeume.push([x, 0, z, gr, art]); if (art < 4) B.fleck(x, z, 2.4 * gr, 0x4a6b33, 0.5);
+    }
+    for (i = 0; i < 420; i++) {
+      var lang2 = zuf() < 0.65, sg = zuf() < 0.5 ? -1 : 1, wo = 0.4 + zuf() * 0.8; x = lang2 ? sg * (24 + wo) : (zuf() - 0.5) * 48; z = lang2 ? (zuf() - 0.5) * 88 : sg * (44 + wo);
+      if (!lang2 && Math.abs(x) < 4) continue;
+      if (i % 3) B.halme(x, z, 0.6 + zuf() * 0.4); else B.blume(x, z, [0xffffff, 0xffd23a, 0xf28ab8, 0x7fb2ef][Math.floor(zuf() * 4)], 1.2);
+    }
+    B.fertig(szene);
+    szene.add(BAEUME.wald(baeume, { stuecke: 6, fern: false }));
     // Linie der aktuellen Lektion: bunte Punkte am Boden (Farbe = Gangart), gelbe Ringe = Knopf halten, Sterne = Wechsel
     punkte = new THREE.InstancedMesh(new THREE.CircleGeometry(0.14, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 420);
     ringe = new THREE.InstancedMesh(new THREE.RingGeometry(0.2, 0.34, 10), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, depthWrite: false }), 420);
@@ -360,21 +391,31 @@ WELTEN.dressur = (function () {
     haus.position.set(0, 0, -(HL + 5.5));
     if (vierecke[lang]) { vierecke[lang].visible = true; return; }
     var g = new THREE.Group(); szene.add(g); vierecke[lang] = g;
-    var sand = BAU.netz(new THREE.PlaneGeometry(20, lang), 0xe6d3a3, g, 0, 0.02, 0); sand.rotation.x = -PI / 2; sand.castShadow = false;
-    var vor = BAU.netz(new THREE.PlaneGeometry(6, 10), 0xe6d3a3, g, 0, 0.015, HL + 5); vor.rotation.x = -PI / 2; vor.castShadow = false;
-    // niedrige weiße Einfassung, bei A offen
-    g.add(BAU.zaun([[-1.6, HL], [-10, HL], [-10, -HL], [10, -HL], [10, HL], [1.6, HL]], { hoehe: 0.4, latten: 1, abstand: 2 }));
-    (lang === 60 ? 'AKVESHCMRBPF' : 'AKEHCMBF').split('').forEach(function (b) {
-      var p = pkt(b), aus = b === 'A' ? [2.6, HL + 1.3] : b === 'C' ? [0, -(HL + 1.6)] : [p[0] > 0 ? 11.5 : -11.5, p[1]];
-      BAU.kasten(0.8, 0.9, 0.8, 0xffffff, g, aus[0], 0.45, aus[1]);
-      for (var s = 0; s < 4; s++) {
-        var t = BAU.tafel(b, 0.7, { grund: null, farbe: '#1c1c1c', schrift: 80 });
-        t.position.set(aus[0] + Math.sin(s * PI / 2) * 0.41, 0.48, aus[1] + Math.cos(s * PI / 2) * 0.41); t.rotation.y = s * PI / 2;
-        g.add(t);
+    // rund ums Viereck fester hellbrauner Boden, der in die Wiese ausfranst, darin der helle geeggte Sand
+    NATUR.saum(g, -12.8, -HL - 3.2, 12.8, HL + 9, 0xb9a272, 0.004, { weit: 1.6 });
+    var sand = baueSand(20, lang, { rand: 1.6 }); sand.position.y = 0.02; g.add(sand);
+    // niedrige weiße Einfassung aus Brettern, bei A offen; außen Schalen mit Blumen
+    var K = FORMEN.Kleber(), zuf = FORMEN.zufall(lang);
+    [[-1.6, HL, -10, HL], [-10, HL, -10, -HL], [-10, -HL, 10, -HL], [10, -HL, 10, HL], [10, HL, 1.6, HL]].forEach(function (l) {
+      var L = Math.hypot(l[2] - l[0], l[3] - l[1]), n = Math.round(L / 2);
+      for (var i = 0; i < n; i++) {
+        var t = (i + 0.5) / n;
+        K.an({ x: l[0] + (l[2] - l[0]) * t, z: l[1] + (l[3] - l[1]) * t, dy: Math.atan2(l[2] - l[0], l[3] - l[1]) }, function () {
+          K.farbe(0xfbfaf5).kasten(0.06, 0.24, L / n - 0.06, 0, 0.24, 0, 0.02).kasten(0.16, 0.38, 0.14, 0, 0.19, L / n / 2, 0.03).farbe(0xe2b23c).kugel(0.06, 0, 0.42, L / n / 2, 1, 0.8, 1, 7, 5);
+        });
       }
-      var blume = BAU.netz(new THREE.SphereGeometry(0.28, 8, 6), [0xff6fae, 0xffe36b, 0xb07cff][b.charCodeAt(0) % 3], g, aus[0], 1.05, aus[1]);
-      blume.scale.y = 0.7;
     });
+    // Bahnbuchstaben: weiße Kästen, auf allen vier Seiten beschriftet, oben ein Blumenstrauß
+    (lang === 60 ? 'AKVESHCMRBPF' : 'AKEHCMBF').split('').forEach(function (b, nr) {
+      var p = pkt(b), aus = b === 'A' ? [2.6, HL + 1.3] : b === 'C' ? [0, -(HL + 1.6)] : [p[0] > 0 ? 11.5 : -11.5, p[1]];
+      K.an({ x: aus[0], z: aus[1] }, function () {
+        K.farbe(0x1d4a38).kasten(0.86, 0.1, 0.86, 0, 0.05, 0).farbe(0xffffff).kasten(0.74, 0.86, 0.74, 0, 0.53, 0, 0.03).farbe(0x1d4a38).kasten(0.82, 0.07, 0.82, 0, 0.99, 0);
+        for (var s = 0; s < 4; s++) K.farbe(0xffffff).an({ dy: s * PI / 2 }, function () { K.schild('b' + b, 0.66, 0.66, 0, 0.53, 0.376); });
+        for (s = 0; s < 6; s++) K.farbe(0x4f9c3b, 0.85 + zuf() * 0.3).knubbel(0.19, Math.cos(s) * 0.2, 1.1, Math.sin(s) * 0.2, 0.3, 0, 0.8, s);
+        for (s = 0; s < 20; s++) { var w = zuf() * 6.28, r = zuf() * 0.34; FORMEN.bluete(K, Math.cos(w) * r, 1.34 - r * 0.45, Math.sin(w) * r, 0.075, [[0xff6fae, 0xffffff], [0xffd23a, 0xffffff], [0x9b7be0, 0xffffff]][nr % 3][s % 4 ? 0 : 1]); }
+      });
+    });
+    g.add(K.netz());
   }
 
   // ---------- Die Linie am Boden ----------
@@ -630,7 +671,7 @@ WELTEN.dressur = (function () {
     if (modus !== 'kuer' || KUER_TEILE[K.teil].gang !== 0 || K.gruss >= 0 || K.schluss < 0.6) return;
     K.gruss = Math.max(0, 10 - Math.hypot(R.x, R.z) * 2.2);
     gruss = 1.2;
-    KERN.klang('klatschen'); KERN.applaus(1.5, 0.1);
+    KERN.klang('klatschen'); KERN.applaus(1.5, 0.1); stadion.jubel(0.8, 2);
     KERN.setzeAktion(null); ende.visible = false;
   }
   function kuerFertig() {
@@ -786,6 +827,7 @@ WELTEN.dressur = (function () {
   function schritt(dt, z) {
     zeit = z;
     if (modus === 'aus') return;
+    stadion.bewege(dt, z);
     var lenk = 0, pferd = KERN.pferd;
     aktivSpez = null; eigen = null;
     if (modus === 'ritt' && lek) lenk = rittSchritt(dt);
@@ -834,7 +876,7 @@ WELTEN.dressur = (function () {
     if (modus !== 'ritt' || !lek || !lek.halt || haltZeit < 0.8) return;
     var d = Math.hypot(R.x - lek.punkt[0], R.z - lek.punkt[1]);
     gruss = 1.2;
-    KERN.klang('klatschen'); KERN.applaus(1.2, 0.08);
+    KERN.klang('klatschen'); KERN.applaus(1.2, 0.08); stadion.jubel(0.7, 1.6);
     KERN.setzeAktion(null);
     bewerte(9.8 - Math.max(0, d - bremsWeg) * 1.8);   // ein Meter daneben ist noch sehr gut
   }

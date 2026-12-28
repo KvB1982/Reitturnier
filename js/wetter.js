@@ -116,8 +116,9 @@ var WETTER = (function () {
     szene.background.lerp(z.himmel, k);
     // tief im Wald (szene.userData.tief, 0 bis 1, setzt der Ausritt): näherer grüner Dunst und weniger Licht von oben
     var tief = szene.userData.tief || 0;
-    szene.fog.color.copy(szene.background);
+    if (!szene.userData.himmelbild) NATUR.dunst(szene);
     if (tief > 0) szene.fog.color.lerp(c2.set(0x3f5a3a).multiplyScalar(Math.min(1, z.hell)), 0.45 * tief);
+    if (szene.userData.himmelbild) szene.userData.himmelbild();      // gemalter Himmel der Turnierplätze (js/platz.js)
     szene.fog.near += (L.basis.nah * z.nah * (1 - 0.75 * tief) - szene.fog.near) * k;
     szene.fog.far += (L.basis.fern * z.fern * (1 - 0.62 * tief) - szene.fog.far) * k;
     L.sonne.color.lerp(z.farbe, k);
@@ -132,7 +133,7 @@ var WETTER = (function () {
     if (blitzZeit > 0) {                 // Wetterleuchten: kurz ist alles taghell
       blitzZeit -= dt;
       var bl = Math.max(0, blitzZeit / 0.3) * blitzKraft;
-      L.hemi.intensity += 1.9 * bl; szene.background.lerp(c2.set(0xdfe6ff), 0.45 * bl); szene.fog.color.copy(szene.background);
+      L.hemi.intensity += 1.9 * bl; szene.background.lerp(c2.set(0xdfe6ff), 0.45 * bl); if (szene.userData.himmelbild) szene.userData.himmelbild(); else NATUR.dunst(szene);
     }
     if (typeof STURM !== 'undefined') STURM.effekte(dt, welt);
   }

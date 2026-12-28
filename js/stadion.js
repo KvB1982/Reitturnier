@@ -74,8 +74,14 @@ function zuschauerForm() {
   return g;
 }
 
-function baueStadion() {
-  var B = PLATZ.breite, T = PLATZ.tiefe, gruppe = new THREE.Group(), TB = TRIBUENE, zf = FORMEN.zufall(99);
+// opt (alles freiwillig, für die anderen Turnierplätze):
+//   tribuenen: [[Länge, x, z, Drehung], …]   statt der vier Tribünen vom Springplatz
+//   masse: { reihen: 3 }                      andere Maße als in TRIBUENE
+//   titel: 'RENNBAHN SONNENTAL'               steht auf den ersten Werbetafeln
+//   ecken: false                              ohne Richterturm, Einritt-Tor, Hufeisen, Anzeigetafel und Flutlicht
+function baueStadion(opt) {
+  opt = opt || {};
+  var B = PLATZ.breite, T = PLATZ.tiefe, gruppe = new THREE.Group(), TB = Object.assign({}, TRIBUENE, opt.masse), zf = FORMEN.zufall(99);
   var uhr = { value: 0 }, jubelU = { value: 0 }, PI = Math.PI;
   var tiefe = TB.gang + TB.reihen * TB.tiefe, oben = TB.vorn + (TB.reihen - 1) * TB.stufe;
   var stadionMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: FORMEN.schilder() });
@@ -83,7 +89,7 @@ function baueStadion() {
   // ---------- Werbebande: acht gemalte Tafeln ----------
   var c = document.createElement('canvas'); c.width = 2048; c.height = 512;
   var g = c.getContext('2d');
-  [['#1d4a38', '#f6dc9a', 'SPRINGSTADION SONNENTAL', ''], ['#fbf6e6', '#1d4a38', 'PONYHOF SONNENTAL', '🐴'], ['#d9a02c', '#33220a', 'HAFER & HEU', '🌾'], ['#1f3a73', '#ffffff', 'SATTLEREI STERN', '⭐'],
+  [['#1d4a38', '#f6dc9a', opt.titel || 'SPRINGSTADION SONNENTAL', ''], ['#fbf6e6', '#1d4a38', 'PONYHOF SONNENTAL', '🐴'], ['#d9a02c', '#33220a', 'HAFER & HEU', '🌾'], ['#1f3a73', '#ffffff', 'SATTLEREI STERN', '⭐'],
     ['#b8322a', '#ffffff', 'GESTÜT SONNENWIESE', '🌻'], ['#fbf6e6', '#b8322a', 'APFELHOF LINDNER', '🍎'], ['#3f7fb5', '#ffffff', 'MÜHLE LINDENAU', '🥖'], ['#efe3f5', '#6c3483', 'BLUMEN MÜHLBACH', '🌷']].forEach(function (f, i) {
     var x = (i % 2) * 1024, y = Math.floor(i / 2) * 128;
     g.fillStyle = f[0]; g.fillRect(x, y, 1024, 128);
@@ -193,14 +199,14 @@ function baueStadion() {
     for (i = 0; i < Math.round(L / 0.62); i++) { var xl = -L / 2 + (i + 0.5) * 0.62; K.farbe(0xb98f5c, 0.92 + (i % 3) * 0.06).kasten(0.08, 1.2, 0.04, xl, oben + 0.7, tiefe - 0.0, 0).kasten(0.09, wandH - 0.3, 0.05, xl, wandH / 2, tiefe + 0.2, 0); }
     K.farbe(0x1d4a38).kasten(L, 0.5, 0.1, 0, 0.25, tiefe + 0.24, 0);
     // Masten, Dachträger mit Strebe und Seil
-    var dachH = 7.0, hinten = tiefe + 0.45, vorn = -1.15;
+    var dachH = oben + 3.65, hinten = tiefe + 0.45, vorn = -1.15;
     for (i = 0; i <= bau; i++) {
       var xm = -L / 2 + i * feld;
-      K.farbe(0xf7f5ef).stab([xm, 0, hinten], [xm, 9.3, hinten], 0.15, 10, 0.09).farbe(0x8d877b).kasten(0.5, 0.3, 0.5, xm, 0.15, hinten);
-      K.farbe(0xf7f5ef).stab([xm, dachH - 0.25, hinten], [xm, dachH + 0.15, vorn], 0.12, 8, 0.06).stab([xm, 4.7, hinten], [xm, dachH - 0.12, 3.6], 0.07, 7);
-      S.farbe(0xdfe4e8).stab([xm, 9.15, hinten], [xm, dachH + 0.2, vorn + 0.2], 0.018, 4).stab([xm, 9.15, hinten], [xm, dachH + 0.05, 3.2], 0.018, 4).stab([xm, 9.15, hinten], [xm, 0.1, hinten + 2.2], 0.018, 4);
-      S.farbe(0xe2b23c).kugel(0.12, xm, 9.38, hinten, 1, 1, 1, 8, 6);
-      if (i % 2 === 0) fahne(t.matrixWorld, xm + 0.08, 9.2, hinten, 1.7, 0.85, [[0x1d6b45, 0xffffff], [0xb8322a, 0xf6dc9a], [0x1f3a73, 0xffffff], [0xe2b23c, 0x1d4a38]][(i / 2) % 4]);
+      K.farbe(0xf7f5ef).stab([xm, 0, hinten], [xm, dachH + 2.3, hinten], 0.15, 10, 0.09).farbe(0x8d877b).kasten(0.5, 0.3, 0.5, xm, 0.15, hinten);
+      K.farbe(0xf7f5ef).stab([xm, dachH - 0.25, hinten], [xm, dachH + 0.15, vorn], 0.12, 8, 0.06).stab([xm, dachH - 2.3, hinten], [xm, dachH - 0.12, tiefe * 0.6], 0.07, 7);
+      S.farbe(0xdfe4e8).stab([xm, dachH + 2.15, hinten], [xm, dachH + 0.2, vorn + 0.2], 0.018, 4).stab([xm, dachH + 2.15, hinten], [xm, dachH + 0.05, tiefe * 0.53], 0.018, 4).stab([xm, dachH + 2.15, hinten], [xm, 0.1, hinten + 2.2], 0.018, 4);
+      S.farbe(0xe2b23c).kugel(0.12, xm, dachH + 2.38, hinten, 1, 1, 1, 8, 6);
+      if (i % 2 === 0) fahne(t.matrixWorld, xm + 0.08, dachH + 2.2, hinten, 1.7, 0.85, [[0x1d6b45, 0xffffff], [0xb8322a, 0xf6dc9a], [0x1f3a73, 0xffffff], [0xe2b23c, 0x1d4a38]][(i / 2) % 4]);
     }
     // Zeltdach: über jedem Feld wölbt sich eine weiße Bahn, vorn ist sie geschwungen ausgeschnitten
     var U = 10, V = 7;
@@ -226,10 +232,8 @@ function baueStadion() {
     }
   }
   var ab = 3.2;   // Abstand der Tribuene vom Zaun
-  tribuene(B - 2, 0, T / 2 + ab, 0);
-  tribuene(B - 2, 0, -T / 2 - ab, PI);
-  tribuene(T - 4, B / 2 + ab, 0, PI / 2);
-  tribuene(T - 4, -B / 2 - ab, 0, -PI / 2);
+  var reihe = opt.tribuenen || [[B - 2, 0, T / 2 + ab, 0], [B - 2, 0, -T / 2 - ab, PI], [T - 4, B / 2 + ab, 0, PI / 2], [T - 4, -B / 2 - ab, 0, -PI / 2]];
+  reihe.forEach(function (t) { tribuene(t[0], t[1], t[2], t[3]); });
 
   var bande = new THREE.BufferGeometry();
   bande.setAttribute('position', new THREE.Float32BufferAttribute(bOrt, 3)); bande.setAttribute('normal', new THREE.Float32BufferAttribute(bNor, 3)); bande.setAttribute('uv', new THREE.Float32BufferAttribute(bUv, 2)); bande.setIndex(bInd);
@@ -245,9 +249,12 @@ function baueStadion() {
       for (i = 0; i < n; i++) G.farbe(0x4f9c3b, 0.9 + zf() * 0.2).knubbel(0.17, -L / 2 + zf() * L, 0.07, -1.18 + (zf() - 0.5) * 0.3, 0.3, 0, 0.7, i);
     });
   }
-  beet(B - 2, 0, T / 2 + ab, 0); beet(B - 2, 0, -T / 2 - ab, PI); beet(T - 4, B / 2 + ab, 0, PI / 2); beet(T - 4, -B / 2 - ab, 0, -PI / 2);
+  reihe.forEach(function (t) { beet(t[0], t[1], t[2], t[3]); });
+  gruppe.add(G.netz(new THREE.MeshLambertMaterial({ vertexColors: true }), false));
 
   // ---------- Die vier Ecken ----------
+  var maleTafel = function () { };
+  if (opt.ecken !== false) {
   var E = FORMEN.Kleber(), ex = B / 2 + 6.2, ez = T / 2 + 5.6;
   // hinten links der Richterturm, er schaut zur Mitte
   E.an({ x: -ex, z: -ez, dy: 0.95, s: 1.12 }, function () { klebeRichterturm(E); });
@@ -293,14 +300,14 @@ function baueStadion() {
       });
     });
   });
-  gruppe.add(E.netz(stadionMat, true)); gruppe.add(G.netz(new THREE.MeshLambertMaterial({ vertexColors: true }), false));
+  gruppe.add(E.netz(stadionMat, true));
 
   // ---------- Anzeigetafel: zeigt, wer reitet ----------
   var tc = document.createElement('canvas'); tc.width = 512; tc.height = 288;
   var tg = tc.getContext('2d'), tafelBild = new THREE.CanvasTexture(tc), tafelAlt = null; tafelBild.colorSpace = THREE.SRGBColorSpace;
   var schirm = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 3.7), new THREE.MeshBasicMaterial({ map: tafelBild }));
   schirm.position.set(ex, 4.9, -ez); schirm.rotation.y = tafelDreh; schirm.translateZ(0.19); gruppe.add(schirm);
-  function maleTafel(t) {      // t = { name, punkte, hindernis }, malt nur, wenn sich etwas geändert hat
+  maleTafel = function (t) {      // t = { name, punkte, hindernis }, malt nur, wenn sich etwas geändert hat
     var neu = t ? t.name + '|' + t.punkte + '|' + t.hindernis : ''; if (neu === tafelAlt) return; tafelAlt = neu;
     var S = '"Trebuchet MS", "Segoe UI", Arial, sans-serif';
     tg.fillStyle = '#0d1f1a'; tg.fillRect(0, 0, 512, 288); tg.fillStyle = '#1d6b45'; tg.fillRect(0, 0, 512, 74);
@@ -312,8 +319,9 @@ function baueStadion() {
       tg.fillStyle = '#ffd86b'; tg.font = 'bold 120px ' + S; tg.fillText(String(t.punkte), 140, 200); tg.fillStyle = '#ffffff'; tg.font = 'bold 72px ' + S; tg.fillText(t.hindernis, 372, 200, 220);
     }
     tafelBild.needsUpdate = true;
-  }
+  };
   maleTafel(null);
+  }
 
   // ---------- Fahnen im Wind ----------
   var wf = new THREE.BufferGeometry();

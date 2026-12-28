@@ -792,11 +792,22 @@ var HAEUSER = (function () {
     M.wimpel(R, 38.65, 0.3, 49.35, 0.3, 2.4, 24);
     T.glas[1] = R.fertig();
     ziel = null;
-    MODELLE3D.setze('gaestehaus', T.huelle, { x: 44, z: 0, y: -TIEF, dreh: Math.PI, masse: [12.0, H.hoehe, 8.1] });
+    MODELLE3D.setze('gaestehaus', T.huelle, { x: 44, z: 0, y: -TIEF, dreh: Math.PI, masse: [12.0, H.hoehe, 8.1], fertig: schieferdach });
     // Schild „Sonnenschein“ auf dem runden Brett, das am Verandadach hängt (beidseitig)
     var schild = BAU.tafel('Sonnenschein', 0.24, { grund: null, farbe: '#fff1b8', schrift: 48 });
     schild.position.set(43.02, 2.93 - TIEF, -3.2); schild.rotation.y = Math.PI; T.huelle.add(schild);
     teile.gast = T;
+  }
+  // Das Dach vom Gästehaus ist im Modell fast schwarz. Hier wird nur das Dunkle zu blaugrauem Schiefer aufgehellt, der Rest bleibt.
+  function schieferdach(gr, k) {
+    k.traverse(function (t) {
+      if (!t.isMesh) return;
+      t.material = t.material.clone();
+      t.material.onBeforeCompile = function (sh) {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat dkl = 1.0 - smoothstep(0.02, 0.075, dot(diffuseColor.rgb, vec3(0.33)));\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 3.2 + vec3(0.05, 0.075, 0.10), dkl);');
+      };
+      t.material.customProgramCacheKey = function () { return 'schiefer'; };
+    });
   }
   // Schilder mit den Namen der Ferienkinder über ihren Betten
   function zeigeNamen(liste) {
@@ -813,9 +824,9 @@ var HAEUSER = (function () {
   // Der Hof zwischen den Häusern: Kies, langer Tisch, Wäscheleine, Gemüsegarten
   function baueHof(szene) {
     var S = new STUBEN.Sammler(); S.ort(0, 0, 0);
-    S.K(15, 0.02, 10.6, 0xd9c9a3, 44, 0.015, -11.4);                                   // Kies
-    S.K(1.6, 0.02, 1.9, 0xd9c9a3, GAST.treppe, 0.016, GAST.veranda - 1.0);              // Weg zur Treppe vom Gästehaus
-    S.K(9.5, 0.02, 1.4, 0xd9c9a3, 31.2, 0.014, -12.0);                                 // Weg vom Wohnhaus herüber
+    NATUR.saum(szene, 36.5, -16.7, 51.5, -6.1, 0xd9c9a3, 0.0206);                                   // Kies
+    NATUR.saum(szene, GAST.treppe - 0.8, GAST.veranda - 3.4, GAST.treppe + 0.8, GAST.veranda - 0.05, 0xd9c9a3, 0.0207, { weit: 0.5 });              // Weg zur Treppe vom Gästehaus
+    NATUR.saum(szene, 24, -12.8, 37, -11.2, 0xd9c9a3, 0.0205, { weit: 0.6 });                                 // Weg vom Wohnhaus herüber
     tischMitBaenken(S, HOFTISCH[0], HOFTISCH[1], 3.2, HOLZ);
     hindernis(HOFTISCH[0] - 1.65, HOFTISCH[1] - 0.95, HOFTISCH[0] + 1.65, HOFTISCH[1] + 0.95);
     // Sonnenschirm-Baum? Nein: ein großer Kübel mit Blumen an jeder Tischseite

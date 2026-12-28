@@ -6,11 +6,56 @@ var NATUR = (function () {
   'use strict';
   var weiss = new THREE.Color(0xffffff), hf = new THREE.Vector3();
 
+  // Das Bild der Wolken: unten = Horizont, oben = steil über uns. Haufenwolken mit bläulichem Bauch, dazu ein paar dünne Schleier.
+  var wolken = null;
+  function wolkenZeile(grad, H) { return H - Math.sqrt(Math.max(0, grad - 2) / 78) * H; }
+  function wolkenBild() {
+    if (wolken) return wolken;
+    var B = 2048, H = 768, c = document.createElement('canvas'), g, zf = FORMEN.zufall(23), i, k;
+    c.width = B; c.height = H; g = c.getContext('2d');
+    function fleck(x, y, rx, ry, farbe, deckt) {      // weicher Tupfen; am Bildrand geht er auf der anderen Seite weiter
+      [-B, 0, B].forEach(function (d) {
+        if (x + d + rx < 0 || x + d - rx > B) return;
+        g.save(); g.translate(x + d, y); g.scale(rx, ry);
+        var r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        r.addColorStop(0, 'rgba(' + farbe + ',' + deckt + ')'); r.addColorStop(0.55, 'rgba(' + farbe + ',' + deckt * 0.72 + ')'); r.addColorStop(1, 'rgba(' + farbe + ',0)');
+        g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore();
+      });
+    }
+    for (i = 0; i < 9; i++) fleck(zf() * B, wolkenZeile(34 + zf() * 26, H), 130 + zf() * 160, 6 + zf() * 8, '255,255,255', 0.25);
+    for (i = 0; i < 15; i++) {
+      var wx = (i + zf() * 0.8) / 15 * B, breit = 60 + zf() * 110, wy = wolkenZeile(13 + zf() * zf() * 34, H), hoch = breit * (0.34 + zf() * 0.14);
+      for (k = 0; k < 9; k++) fleck(wx + (zf() - 0.5) * breit * 1.5, wy + hoch * 0.12, breit * (0.3 + zf() * 0.25), hoch * 0.34, '188,206,224', 0.5);
+      for (k = 0; k < 28; k++) { var t = zf() * 2 - 1, u = zf(); fleck(wx + t * breit * 0.85, wy - u * hoch * (1 - t * t) * 0.95, breit * (0.13 + zf() * 0.15), hoch * (0.22 + zf() * 0.18), '255,255,255', 0.6); }
+    }
+    wolken = new THREE.CanvasTexture(c); wolken.colorSpace = THREE.SRGBColorSpace; wolken.wrapS = THREE.RepeatWrapping; wolken.repeat.x = 2;
+    return wolken;
+  }
+  function wolkenForm(W) {
+    var ort = [], uv = [], ind = [], S = 40, R = 9, i, k;
+    for (k = 0; k <= R; k++) for (i = 0; i <= S; i++) {
+      var e = 2 + 78 * Math.pow(k / R, 2), er = e * Math.PI / 180, a = i / S * Math.PI * 2;
+      ort.push(Math.cos(a) * Math.cos(er) * W, Math.sin(er) * W, Math.sin(a) * Math.cos(er) * W); uv.push(i / S, k / R * 0.998);
+      if (k < R && i < S) { var q = k * (S + 1) + i; ind.push(q, q + 1, q + S + 1, q + 1, q + S + 2, q + S + 1); }
+    }
+    var f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); f.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); f.setIndex(ind);
+    return f;
+  }
+
+  // ---------- Dunst: Was weit weg ist, wird blass-grün wie die fernen Hügel, nicht himmelblau ----------
+  // Bei Nebel und Regen (grauer Himmel) bleibt der Dunst grau.
+  var TAG = new THREE.Color(0x9fd4f5), DUNST = new THREE.Color(0xa9c6b4), dunstTon = new THREE.Color();
+  function tagTon(himmelFarbe, ziel) { return ziel.setRGB(Math.min(1.05, himmelFarbe.r / TAG.r), Math.min(1.05, himmelFarbe.g / TAG.g), Math.min(1.05, himmelFarbe.b / TAG.b)); }
+  function dunst(szene) {
+    var b = szene.background, bunt = Math.max(b.r, b.g, b.b), blau = Math.max(0, Math.min(1, (bunt - Math.min(b.r, b.g, b.b)) / Math.max(0.001, bunt) / 0.5));
+    tagTon(b, dunstTon).multiply(DUNST); szene.fog.color.copy(b).lerp(dunstTon, blau);
+  }
+
   // ---------- Himmel: Kuppel mit Farbverlauf, Sonne, ziehende Wolken, Vogelschwärme ----------
-  // opt: { wolken: Anzahl, voegel: Anzahl der Schwärme, hoch: Flughöhe der Vögel }
+  // opt: { voegel: Anzahl der Schwärme, hoch: Flughöhe der Vögel }
   function himmel(szene, opt) {
     opt = opt || {};
-    var H = { wolken: [], voegel: [], ruf: 6 }, i, k;
+    var H = { wolken: null, voegel: [], ruf: 6 }, i, k;
     // Kuppel: am Horizont hell, oben kräftig blau. Die Grundfarbe kommt vom Wetter (szene.background).
     var geo = new THREE.SphereGeometry(1500, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), pos = geo.attributes.position, farben = new Float32Array(pos.count * 3);
     for (i = 0; i < pos.count; i++) {
@@ -27,21 +72,12 @@ var NATUR = (function () {
     g.fillStyle = v; g.fillRect(0, 0, 128, 128);
     H.sonne = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), fog: false, depthWrite: false, transparent: true }));
     H.sonne.scale.setScalar(330); H.sonne.renderOrder = -9; szene.add(H.sonne);
-    // Wolken: flache Haufen aus Kugeln
-    H.wolkenMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-    var kugel = new THREE.SphereGeometry(1, 9, 6), zf = 5;
+    // Wolken: ein durchsichtiges gemaltes Band rund um die Welt, das sich ganz langsam dreht (ein Zeichenaufruf statt etwa neunzig).
+    // CustomBlending ohne transparent: So werden sie gleich nach dem Himmel gemalt, und die Berge verdecken sie.
+    H.wolkenMat = new THREE.MeshBasicMaterial({ map: wolkenBild(), fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    H.wolken = new THREE.Mesh(wolkenForm(1480), H.wolkenMat); H.wolken.renderOrder = -8; H.wolken.frustumCulled = false; szene.add(H.wolken);
+    var zf = 5;
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    for (i = 0; i < (opt.wolken === undefined ? 16 : opt.wolken); i++) {
-      var w = new THREE.Group(), n = 4 + Math.floor(zuf() * 4), gr = 38 + zuf() * 50;
-      for (k = 0; k < n; k++) {
-        var b = new THREE.Mesh(kugel, H.wolkenMat);
-        b.position.set((k - n / 2) * gr * 0.62 + zuf() * 10, zuf() * gr * 0.16, (zuf() - 0.5) * gr * 0.7);
-        b.scale.set(gr * (0.6 + zuf() * 0.5), gr * (0.3 + zuf() * 0.16), gr * (0.5 + zuf() * 0.4));
-        w.add(b);
-      }
-      w.userData = { x: (zuf() - 0.5) * 2400, z: (zuf() - 0.5) * 2400, y: 230 + zuf() * 190, v: 2.5 + zuf() * 3 };
-      szene.add(w); H.wolken.push(w);
-    }
     // Vögel: kleine Schwärme, die über der Landschaft kreisen
     var fluegel = new THREE.BufferGeometry();
     fluegel.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0.16, 0, 0, -0.16, 0.75, 0, -0.1]), 3));
@@ -65,7 +101,11 @@ var NATUR = (function () {
       var szene2 = wirt || szene, L = szene2.userData.licht, hell = L ? Math.max(0.16, Math.min(1, L.hemi.intensity / 1.5)) : 1, kp = kamera.position;
       H.kuppel.position.set(kp.x, -30, kp.z);
       H.kuppel.material.color.copy(szene2.background);
-      H.wolkenMat.color.copy(szene2.background).lerp(weiss, 0.8).multiplyScalar(0.35 + 0.65 * hell);
+      {
+        // Wolken nehmen die Farbe vom Himmel an: mittags weiß, abends rosa, bei Regen grau, nachts nur ein dunkler Hauch
+        var hb = szene2.background, licht = Math.min(1, Math.max(hb.r, hb.g, hb.b) * 1.15);
+        H.wolkenMat.color.copy(hb).multiplyScalar(1 / Math.max(0.02, hb.r, hb.g, hb.b)).lerp(weiss, 0.72).multiplyScalar(licht * (0.4 + 0.6 * hell));
+      }
       if (L) {
         hf.copy(L.ri).normalize();
         H.sonne.position.set(kp.x + hf.x * 1300, kp.y + hf.y * 1300, kp.z + hf.z * 1300);
@@ -73,11 +113,7 @@ var NATUR = (function () {
         H.sonne.material.opacity = trueb ? 0.25 : 1; H.sonne.scale.setScalar(nacht ? 150 : 330);
         H.sonne.material.color.setHex(nacht ? 0xdfe8ff : 0xffffff);
       }
-      H.wolken.forEach(function (w) {
-        var u = w.userData;
-        u.x += u.v * dt; if (u.x > 1200) u.x -= 2400;
-        w.position.set(kp.x * 0.6 + u.x, u.y, kp.z * 0.6 + u.z);
-      });
+      H.wolken.position.set(kp.x, 0, kp.z); H.wolken.rotation.y += dt * 0.0022;       // einmal herum dauert etwa 48 Minuten
       H.voegel.forEach(function (s) {
         s.w += s.v * dt;
         var cx = (mx === undefined ? kp.x : mx) + s.dx + Math.sin(s.w) * s.r, cz = (mz === undefined ? kp.z : mz) + s.dz + Math.cos(s.w) * s.r, kurs = s.w + Math.PI / 2;
@@ -107,7 +143,14 @@ var NATUR = (function () {
   function berge(szene, mx, mz, radius, saat) {
     var zf = saat || 9, g = new THREE.Group();
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, side: THREE.DoubleSide });
+    // Licht und Schatten sind schon in die Farben gerechnet. Wie hell und bunt die Berge sind, sagt der Himmel (Abend, Regen, Nacht).
+    var mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), sonne = new THREE.Vector3(0.55, 0.6, 0.58);
+    var trueb = { value: 0 }, truebTon = { value: new THREE.Color() };      // bei Nebel und Regen versinken die Berge im Grau
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.trueb = trueb; sh.uniforms.truebTon = truebTon;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float trueb; uniform vec3 truebTon;').replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, truebTon, trueb);\n#include <opaque_fragment>');
+    };
+    mat.customProgramCacheKey = function () { return 'berge'; };
     function kette(o) {
       var N = 160, R = 6, pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color(), wellen = [], i, k;
       for (i = 0; i < o.wellen.length; i++) wellen.push([o.wellen[i][0], o.wellen[i][1], zuf() * 6.283, o.wellen[i][2] || 1]);
@@ -134,12 +177,19 @@ var NATUR = (function () {
       var geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setIndex(idx); geo.computeVertexNormals();
-      var m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; g.add(m);
+      var no = geo.attributes.normal, fa = geo.attributes.color, dunstig = new THREE.Color(0xa9c6b4);
+      for (i = 0; i < no.count; i++) {
+        var s = Math.abs(no.getY(i)) * sonne.y + (no.getX(i) * sonne.x + no.getZ(i) * sonne.z) * (no.getY(i) < 0 ? -1 : 1), yy = pos[i * 3 + 1];
+        c.setRGB(fa.getX(i), fa.getY(i), fa.getZ(i)).multiplyScalar(0.8 + 0.4 * s);
+        c.lerp(dunstig, Math.max(o.dunst, Math.min(1, 1 - (yy - 6) / 60)));                     // unten verschwinden die Hänge im Dunst
+        fa.setXYZ(i, c.r, c.g, c.b);
+      }
+      var m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.onBeforeRender = function (r, haupt) { if (haupt.background && haupt.background.isColor) { tagTon(haupt.background, mat.color); if (haupt.fog) { trueb.value = Math.max(0, Math.min(1, 1 - (haupt.fog.far - 120) / 300)); truebTon.value.copy(haupt.fog.color); } } }; m.castShadow = false; m.receiveShadow = false; g.add(m);
     }
     // wellen: [wie viele rund um die Welt, wie stark, wie spitz]
-    kette({ weit: 1.22, fuss: 130, hoch: 330, tief: 240, rippen: 31, steil: 1.5, unten: 0x93a9c4, oben: 0xa9b9cf, schnee: 0.62, wellen: [[3, 1, 1.2], [7, 0.8, 1.6], [13, 0.55, 2.2], [29, 0.22, 1.5], [61, 0.08, 1]] });
-    kette({ weit: 1.02, fuss: 80, hoch: 190, tief: 200, rippen: 23, steil: 1.35, unten: 0x6f8fa0, oben: 0x8ba0b4, schnee: 0.9, wellen: [[2, 1, 1], [5, 0.9, 1.4], [11, 0.5, 1.8], [23, 0.2, 1.3], [47, 0.07, 1]] });
-    kette({ weit: 0.8, fuss: 26, hoch: 78, tief: 170, rippen: 17, steil: 1.1, unten: 0x5d9a55, oben: 0x6c9f74, wellen: [[3, 1, 1], [5, 0.8, 1], [9, 0.5, 1.2], [19, 0.18, 1], [37, 0.06, 1]] });
+    kette({ weit: 1.22, fuss: 130, hoch: 330, tief: 240, rippen: 31, steil: 1.5, dunst: 0.12, unten: 0x9db9d2, oben: 0xaec5dc, schnee: 0.62, wellen: [[3, 1, 1.2], [7, 0.8, 1.6], [13, 0.55, 2.2], [29, 0.22, 1.5], [61, 0.08, 1]] });
+    kette({ weit: 1.02, fuss: 80, hoch: 190, tief: 200, rippen: 23, steil: 1.35, dunst: 0.1, unten: 0x86aeb4, oben: 0x9dbccb, schnee: 0.9, wellen: [[2, 1, 1], [5, 0.9, 1.4], [11, 0.5, 1.8], [23, 0.2, 1.3], [47, 0.07, 1]] });
+    kette({ weit: 0.8, fuss: 26, hoch: 78, tief: 170, rippen: 17, steil: 1.1, dunst: 0.12, unten: 0x6fa56a, oben: 0x7db07a, wellen: [[3, 1, 1], [5, 0.8, 1], [9, 0.5, 1.2], [19, 0.18, 1], [37, 0.06, 1]] });
     szene.add(g);
     return g;
   }
@@ -322,33 +372,14 @@ var NATUR = (function () {
   // Damit sieht ein Platz „eingewachsen“ aus. Alles wird zu ganz wenigen Formen zusammengeklebt (ein Zeichenaufruf je Form):
   //   var B = NATUR.bewuchs(saat);  B.busch(x, z, groesse);  B.halme(x, z, groesse, art);  B.blume(x, z, farbe);  B.fleck(x, z, r, farbe, deckt);
   //   B.fertig(eltern)  hängt alles ein. Nichts davon ist ein Hindernis, nichts wirft einen Schatten (das spart Dreiecke).
-  var IKO = (function () {                 // die 20 Dreiecke einer Kugel aus Dreiecken (Ikosaeder), Ecken mit Abstand 1 zur Mitte
-    var g = new THREE.IcosahedronGeometry(1, 0), a = g.attributes.position.array, l = [];
-    for (var i = 0; i < a.length; i++) l.push(a[i]);
-    g.dispose();
-    return l;
-  })();
-  var BUSCH_GRUEN = [[0.20, 0.42, 0.17], [0.25, 0.50, 0.20], [0.17, 0.37, 0.16], [0.30, 0.52, 0.19], [0.22, 0.45, 0.24]];
   var HALM_GRUEN = [[0.36, 0.62, 0.22], [0.42, 0.68, 0.26], [0.50, 0.70, 0.28], [0.33, 0.56, 0.22]];
   function bewuchs(saat) {
-    var zf = saat || 11, ort = [], farbe = [], fOrt = [], fFarbe = [];
+    var zf = saat || 11, ort = [], farbe = [], fOrt = [], fFarbe = [], buesche = [];
     function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
     function lin(v) { return Math.pow(Math.max(0, Math.min(1, v)), 2.2); }       // Farben wie auf dem Bildschirm gemeint → so, wie die Grafikkarte rechnet
     function ecke(x, y, z, r, g, b) { ort.push(x, y, z); farbe.push(lin(r), lin(g), lin(b)); }
-    // ein Busch: zwei bis drei knubbelige Kugeln, unten dunkler als oben
-    function busch(x, z, gr, y0) {
-      gr = gr || 1; y0 = y0 || 0;
-      var n = gr > 1.45 ? 3 : 2, k, i;
-      for (k = 0; k < n; k++) {
-        var r = gr * (0.42 + zuf() * 0.3), w = zuf() * 6.283, ab = k ? gr * (0.3 + zuf() * 0.35) : 0, mx = x + Math.cos(w) * ab, mz = z + Math.sin(w) * ab;
-        var hoch = r * (0.75 + zuf() * 0.25), my = y0 + hoch * 0.62, dr = zuf() * 6.283, c = Math.cos(dr), s = Math.sin(dr), F = BUSCH_GRUEN[Math.floor(zuf() * BUSCH_GRUEN.length)];
-        for (i = 0; i < IKO.length; i += 3) {
-          var px = IKO[i], py = IKO[i + 1], pz = IKO[i + 2], zack = 0.82 + (((i * 7 + k * 13) % 9) / 9) * 0.36;      // jede Ecke ein wenig anders weit draußen
-          var qx = (px * c - pz * s) * r * zack, qz = (px * s + pz * c) * r * zack, qy = py * hoch * zack, hell = 0.72 + 0.4 * (py * 0.5 + 0.5);
-          ecke(mx + qx, Math.max(y0 + 0.02, my + qy), mz + qz, F[0] * hell, F[1] * hell, F[2] * hell);
-        }
-      }
-    }
+    // ein Busch mit richtigem Laub (die Sorte „strauch“ aus js/baeume.js); alle Büsche eines Sammlers sind ein Zeichenaufruf
+    function busch(x, z, gr, y0) { buesche.push([x, (y0 || 0) - 0.04, z, (gr || 1) * (0.85 + zuf() * 0.3), 5, zuf() * 6.283]); }
     // ein Büschel Gras: ein paar spitze Halme. art: 'schilf' = hoch, schmal und dunkler (am Wasser), 'gelb' = trockenes Gras
     function halme(x, z, gr, art, y0) {
       gr = gr || 1; y0 = y0 || 0;
@@ -405,10 +436,11 @@ var NATUR = (function () {
         m2.castShadow = false; m2.receiveShadow = true; m2.renderOrder = -19.5;        // vor den Wegen und Plätzen malen (NATUR.saum), damit kein Fleck über einem Weg liegt
         eltern.add(m2); teile.push(m2);
       }
-      ort = []; farbe = []; fOrt = []; fFarbe = [];
+      if (buesche.length) BAEUME.wald(buesche, { fern: true, schatten: false }).children.slice().forEach(function (b) { eltern.add(b); teile.push(b); });
+      ort = []; farbe = []; fOrt = []; fFarbe = []; buesche = [];
       return teile;
     }
-    return { busch: busch, halme: halme, blume: blume, fleck: fleck, fertig: fertig, zuf: zuf, dreiecke: function () { return (ort.length + fOrt.length) / 9; } };
+    return { busch: busch, halme: halme, blume: blume, fleck: fleck, fertig: fertig, zuf: zuf, dreiecke: function () { return (ort.length + fOrt.length) / 9 + buesche.length * 56; } };
   }
 
   // ---------- Wasser: kleine Wellen, Glitzern, zum Ufer hin flach und durchsichtig ----------
@@ -448,5 +480,5 @@ var NATUR = (function () {
     return mat;
   }
 
-  return { himmel: himmel, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
+  return { himmel: himmel, dunst: dunst, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
 })();

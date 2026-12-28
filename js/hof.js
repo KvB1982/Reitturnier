@@ -342,14 +342,21 @@ WELTEN.hof = (function () {
     var w3 = BAU.wegweiser('Longierzirkel', { hoehe: 0.7, fuss: 1.9 }); w3.position.set(L.mitte[0] - 4.5, 0, L.tor[1] - 0.2); szene.add(w3);
     var w4 = BAU.wegweiser('Schrittmaschine', { hoehe: 0.7, fuss: 1.9 }); w4.position.set(M.mitte[0] + 4.8, 0, M.tor[1] - 0.2); szene.add(w4);
     orte.karussell = new THREE.Group(); orte.karussell.position.set(M.mitte[0], 0, M.mitte[1]); szene.add(orte.karussell);
-    BAU.walze(0.25, 0.3, 3.2, 0x6b6f76, szene, M.mitte[0], 1.6, M.mitte[1]);
-    for (var a = 0; a < 4; a++) {
-      var arm = new THREE.Group(); arm.rotation.y = a * Math.PI / 2; orte.karussell.add(arm);
-      BAU.kasten(0.1, 0.1, M.r - 0.6, 0x8a8f96, arm, 0, 3.0, (M.r - 0.6) / 2);
-      BAU.kasten(0.06, 2.1, 2.0, 0x9aa0a8, arm, 0, 1.9, M.r - 2.2).material = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.55 });
-    }
-    var huetchen = BAU.netz(new THREE.ConeGeometry(1.2, 0.7, 12), 0xa9432f, szene, M.mitte[0], 3.5, M.mitte[1]);
-    huetchen.castShadow = true;
+    // Schrittmaschine: in der Mitte ein Motor auf einem Betonsockel, daran drehen sich vier Arme mit Trenngittern
+    var MM = FORMEN.Kleber(), MA = FORMEN.Kleber(), STAHL = 0x8d949c;
+    MM.farbe(0xb3aca0).walze(0.95, 0.85, 0.3, 0, 0, 0, 16).farbe(0x3f6f57).walze(0.42, 0.42, 0.9, 0, 0.3, 0, 12).farbe(STAHL).walze(0.17, 0.15, 2.4, 0, 1.2, 0, 10).farbe(0xf2c230).kasten(0.3, 0.2, 0.03, 0, 0.85, 0.42, 0);
+    MM.farbe(0xb0452f).dreh([[1.35, 3.28], [1.38, 3.34], [0.7, 3.72], [0.1, 4.05], [0, 4.08]], 12, 0, 0, 0).farbe(0xe2b23c).kugel(0.1, 0, 4.14, 0, 1, 1, 1, 8, 6);
+    var mm = MM.netz(); mm.position.set(M.mitte[0], 0, M.mitte[1]); szene.add(mm);
+    for (var a = 0; a < 4; a++) MA.an({ dy: a * Math.PI / 2 }, function () {
+      var l = M.r - 0.6, z0 = M.r - 3.2, z1 = M.r - 1.2, k;
+      MA.farbe(STAHL).stab([0, 3.15, 0.1], [0, 3.05, l], 0.05, 6).stab([0, 2.75, 0.1], [0, 2.98, z1], 0.035, 5);
+      for (k = 1; k < 6; k++) MA.stab([0, 2.78 + k * 0.035, k * 0.6], [0, 3.13 - k * 0.012, k * 0.6 + 0.3], 0.02, 4);
+      // das Trenngitter hängt am Arm: Rahmen, Stäbe und unten eine Gummimatte
+      MA.farbe(0x3f6f57).stab([0, 3.05, z0], [0, 0.55, z0], 0.04, 6).stab([0, 3.05, z1], [0, 0.55, z1], 0.04, 6).stab([0, 2.5, z0], [0, 2.5, z1], 0.035, 5).stab([0, 1.45, z0], [0, 1.45, z1], 0.035, 5);
+      for (k = 1; k < 7; k++) MA.farbe(STAHL).stab([0, 1.45, z0 + k * 2 / 7], [0, 2.5, z0 + k * 2 / 7], 0.016, 4);
+      MA.farbe(0x3b3d42).kasten(0.05, 0.9, 1.92, 0, 0.98, (z0 + z1) / 2, 0.02);
+    });
+    orte.karussell.add(MA.netz());
 
     // Weide
     zaunRechteck(ORT.weide.platz, { seite: 'o', bei: -2, breit: 3 }, 0x8a5a33);
@@ -365,8 +372,15 @@ WELTEN.hof = (function () {
     // Tore zur Rennbahn und ins Gelaende
     function torbogen(x, z, text, farbe, aussen) {
       var g = new THREE.Group(); g.position.set(x, 0, z); szene.add(g);
-      BAU.walze(0.18, 0.2, 4.2, 0x7a4a2a, g, -2.6, 2.1, 0); BAU.walze(0.18, 0.2, 4.2, 0x7a4a2a, g, 2.6, 2.1, 0);
-      BAU.kasten(6.2, 1.1, 0.2, farbe, g, 0, 4.2, 0);
+      var K = FORMEN.Kleber(), STAMM = 0x7a4a2a;
+      [-1, 1].forEach(function (s) {
+        K.farbe(0x9d968a).kasten(0.62, 0.34, 0.62, s * 2.6, 0.17, 0, 0.06).farbe(STAMM).walze(0.2, 0.17, 4.5, s * 2.6, 0.3, 0, 9).farbe(STAMM, 1.15).stab([s * 2.6, 2.75, 0], [s * 1.8, 3.62, 0], 0.09, 6);
+        [0.7, 1.6].forEach(function (y) { K.farbe(0x5b3820).dreh([[0.2, y], [0.215, y + 0.04], [0.2, y + 0.08]], 9, s * 2.6, 0, 0); });
+        FORMEN.blumenkasten(K, 0.9, s * 2.6, 0, 0.6, 0x9a6b3f, [0xe5412d, 0xffd23a, 0xffffff], FORMEN.zufall(s + 5), 0.32);
+      });
+      K.farbe(farbe).kasten(5.5, 0.92, 0.14, 0, 4.2, 0, 0.03).farbe(0xf3ead6).kasten(5.62, 0.07, 0.18, 0, 4.67, 0, 0.02).kasten(5.62, 0.07, 0.18, 0, 3.73, 0, 0.02);
+      K.an({ y: 4.72 }, function () { klebeSatteldach(K, 6.3, 0.9, 0.34, 0xb0452f, 2); });
+      g.add(K.netz());
       var t = BAU.tafel(text, 0.7, { grund: null, farbe: '#ffffff', schrift: 60 }); t.position.set(0, 4.2, -0.12); t.rotation.y = Math.PI; g.add(t);
       var t2 = aussen ? BAU.tafel(aussen, 0.7, { grund: null, farbe: '#ffffff', schrift: 60 }) : t.clone(); t2.position.set(0, 4.2, 0.12); t2.rotation.y = 0; g.add(t2);      // von draußen gelesen
       waende.push([x - 2.8, z - 0.2, x - 2.4, z + 0.2], [x + 2.4, z - 0.2, x + 2.8, z + 0.2]);
@@ -490,6 +504,7 @@ WELTEN.hof = (function () {
           if (hufBoden(x, z) !== 'gras') return false;
           if (x > STALL.x0 - 2 && x < STALL.x1 + 2 && z > -13 && z < STALL.z1 + 2) return false;     // Stall mit Flügel
           if (x > 17 && x < 62 && z > -28 && z < 9) return false;                                    // Zufahrt, Wohnhaus, Bauernhaus, Gästehaus, Garten
+          if (x > -13.4 && x < -4.6 && z > 11.4 && z < 18) return false;                              // Pflaster vom Putzplatz
           if (Math.hypot(x - ORT.maschine.mitte[0], z - ORT.maschine.mitte[1]) < ORT.maschine.r + 1) return false;
           return true;
         }
@@ -637,7 +652,9 @@ WELTEN.hof = (function () {
     // Sattelbock und Putzkiste vor dem Stalltor, Apfelbaeume am Wohnhaus
     MODELLE3D.setze('sattelbock', szene, { x: 9.3, z: 4.2, hoehe: 1.25 }); MODELLE3D.setze('putzkiste', szene, { x: 9.2, z: 5.6, dreh: -Math.PI / 2, hoehe: 0.75 });
     waende.push([8.6, 3.4, 9.9, 6.2]);
-    [[19.6, -19.5, 4.6], [6.6, -18.6, 4.2], [23.4, -13.6, 3.9]].forEach(function (a, i) { MODELLE3D.setze('apfelbaum', szene, { x: a[0], z: a[1], dreh: i * 2.1, hoehe: a[2] }); kreise.push([a[0], a[1], 0.45, 0, 0]); });
+    var aepfel = [[19.6, -19.5, 4.6], [6.6, -18.6, 4.2], [23.4, -13.6, 3.9]];
+    aepfel.forEach(function (a) { kreise.push([a[0], a[1], 0.45, 0, 0]); });
+    szene.add(BAEUME.wald(aepfel.map(function (a, i) { return [a[0], 0, a[1], a[2] / 4.1, 6, i * 2.1]; }), { fern: false }));
   }
 
   // Die große Koppel: Bach, Baumstämme zum Springen, Schilf und Steine
@@ -695,16 +712,29 @@ WELTEN.hof = (function () {
   // Putzplatz draussen: Anbindebalken, Wasserschlauch, Putzkiste
   function bauePutzplatz() {
     var m = ORT.putzplatz.mitte, x = m[0], z = m[1], HOLZ = 0x7a4a2a;
-    var f = BAU.netz(new THREE.PlaneGeometry(8, 6), 0xb9b2a4, szene, x, 0.022, z + 0.4); f.rotation.x = -Math.PI / 2; f.castShadow = false;
-    for (var i = 0; i < 5; i++) { var fu = BAU.netz(new THREE.PlaneGeometry(8, 0.05), 0x9a9488, szene, x, 0.026, z - 2.2 + i * 1.3); fu.rotation.x = -Math.PI / 2; fu.castShadow = false; }
-    [-2.6, 2.6].forEach(function (dx) { BAU.walze(0.09, 0.1, 1.3, HOLZ, szene, x + dx, 0.65, z - 2.1, 8); });
-    var balken = BAU.walze(0.07, 0.07, 5.6, HOLZ, szene, x, 1.2, z - 2.1, 8); balken.rotation.z = Math.PI / 2;
+    // Pflaster aus einzelnen Steinen mit Randsteinen, in der Mitte ein Abfluss
+    var K = FORMEN.Kleber(), zp = FORMEN.zufall(15), i, k, mz = z + 0.4;
+    K.farbe(0x8f897d).kasten(8.1, 0.04, 6.1, x, 0.005, mz, 0);
+    for (k = 0; k < 15; k++) for (i = k % 2 ? -0.5 : 0; i < 13; i++) {
+      var ax = Math.max(0, i) * 8 / 13 + 0.02 + x - 4, bx = Math.min(13, i + 1) * 8 / 13 - 0.02 + x - 4, az = mz - 3 + k * 0.4 + 0.02, bz = az + 0.36;
+      if (Math.abs((ax + bx) / 2 - x) < 0.3 && k === 7) continue;
+      K.farbe(0xbdb5a5, 0.84 + zp() * 0.28).flaeche([[ax, 0.031, bz], [bx, 0.031, bz], [bx, 0.031, az], [ax, 0.031, az]]);
+    }
+    K.farbe(0x4a4e55).kasten(0.5, 0.03, 0.3, x, 0.03, mz + 0.0, 0.01); for (i = 0; i < 5; i++) K.farbe(0x23262a).kasten(0.05, 0.01, 0.24, x - 0.16 + i * 0.08, 0.047, mz, 0);
+    [[8.3, 0.16, 0, 3.08], [8.3, 0.16, 0, -3.08], [0.16, 6.1, 4.08, 0], [0.16, 6.1, -4.08, 0]].forEach(function (r) { K.farbe(0xcac3b5).kasten(r[0], 0.12, r[1], x + r[2], 0.0, mz + r[3], 0.02); });
+    // Anbindebalken mit Eisenringen und Stricken
+    [-2.6, 0, 2.6].forEach(function (dx) { K.farbe(HOLZ).walze(0.11, 0.09, 1.32, x + dx, 0, z - 2.1, 8).farbe(0x5b3820).dreh([[0.12, 1.3], [0.12, 1.36], [0, 1.42]], 8, x + dx, 0, z - 2.1); });
+    K.farbe(HOLZ, 1.15).stab([x - 2.85, 1.17, z - 2.1], [x + 2.85, 1.17, z - 2.1], 0.08, 8);
+    [-1.3, 1.3].forEach(function (dx, n) {
+      for (k = 0; k < 8; k++) { var w0 = k * Math.PI / 4, w1 = w0 + Math.PI / 4; K.farbe(0x9aa0a8).stab([x + dx + Math.cos(w0) * 0.08, 1.02 + Math.sin(w0) * 0.08, z - 2.0], [x + dx + Math.cos(w1) * 0.08, 1.02 + Math.sin(w1) * 0.08, z - 2.0], 0.014, 4); }
+      K.farbe(n ? 0x2f6fd6 : 0xd6382f).stab([x + dx, 0.95, z - 1.98], [x + dx + 0.05, 0.4, z - 1.96], 0.022, 5).stab([x + dx + 0.05, 0.4, z - 1.96], [x + dx + 0.16, 0.62, z - 1.97], 0.022, 5);
+    });
     waende.push([x - 2.8, z - 2.25, x + 2.8, z - 1.95]);
-    // Schlauch an einem Pfosten, Eimer, Putzkiste
-    BAU.walze(0.07, 0.08, 1.5, 0x6b6f76, szene, x - 3.5, 0.75, z - 2.1, 8);
-    var rolle = BAU.netz(new THREE.TorusGeometry(0.26, 0.07, 8, 16), 0x2e9e5b, szene, x - 3.5, 1.05, z - 1.98);
-    BAU.kasten(0.12, 0.1, 0.1, 0xd4a017, szene, x - 3.5, 1.42, z - 2.0);
-    BAU.walze(0.2, 0.16, 0.34, 0x2f6fb5, szene, x + 3.4, 0.17, z - 1.6, 10);
+    // Schlauch auf einer Rolle an einem Pfosten, Wasserhahn, zwei Eimer
+    K.farbe(0x6b6f76).walze(0.08, 0.07, 1.5, x - 3.5, 0, z - 2.1, 8).farbe(0xd4a017).stab([x - 3.5, 1.42, z - 2.05], [x - 3.5, 1.42, z - 1.88], 0.035, 6).stab([x - 3.5, 1.42, z - 1.9], [x - 3.5, 1.3, z - 1.88], 0.03, 6);
+    for (i = 0; i < 3; i++) for (k = 0; k < 14; k++) { var q0 = k / 14 * 6.2832, q1 = (k + 1) / 14 * 6.2832, rr = 0.2 + i * 0.055; K.farbe(0x2e9e5b, 0.9 + i * 0.1).stab([x - 3.5 + Math.cos(q0) * rr, 1.0 + Math.sin(q0) * rr, z - 1.96], [x - 3.5 + Math.cos(q1) * rr, 1.0 + Math.sin(q1) * rr, z - 1.96], 0.03, 4); }
+    [[3.4, -1.6, 0x2f6fb5], [-3.1, -1.55, 0xd6382f]].forEach(function (e) { K.farbe(e[2]).dreh([[0.15, 0.03], [0.2, 0.36], [0.215, 0.37], [0.19, 0.36], [0.145, 0.08]], 12, x + e[0], 0, z + e[1]).farbe(0x8fc3dc).dreh([[0.18, 0.28], [0, 0.281]], 12, x + e[0], 0, z + e[1]); });
+    szene.add(K.netz());
     var kisteAlt = BAU.kasten(0.7, 0.4, 0.45, 0xc0392b, szene, x + 3.3, 0.2, z - 0.4);
     MODELLE3D.setze('putzkiste', szene, { x: x + 3.3, z: z - 0.4, dreh: -Math.PI / 2, hoehe: 0.7, statt: [kisteAlt] });
     kreise.push([x - 3.5, z - 2.1, 0.3, 0, 0], [x + 3.35, z - 1.0, 0.75, 0, 0]);

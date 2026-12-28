@@ -612,50 +612,13 @@ var LAND = (function () {
 
   // ---------- Bäume (einfach und billig, für die weite Landschaft) ----------
   // Jeder Baum ist EINE Form (Stamm und Krone zusammen, Farben an den Ecken). So braucht ein Waldstück nur zwei Zeichenaufrufe.
-  var baumFormen = null;
-  function baumFormenBauen() {
-    if (baumFormen) return baumFormen;
-    function stueck(geo, farbe, x, y, z, sx, sy, sz) {
-      var g2 = geo.index ? geo.toNonIndexed() : geo; g2.scale(sx || 1, sy || 1, sz || 1); g2.translate(x, y, z);
-      var n = g2.attributes.position.count, col = new Float32Array(n * 3), c = new THREE.Color(farbe);
-      for (var i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-      return { p: g2.attributes.position.array, c: col };
-    }
-    function zusammen(teile) {
-      var len = 0; teile.forEach(function (t) { len += t.p.length; });
-      var P = new Float32Array(len), C = new Float32Array(len), o = 0;
-      teile.forEach(function (t) { P.set(t.p, o); C.set(t.c, o); o += t.p.length; });
-      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeVertexNormals();
-      return g;
-    }
-    baumFormen = {
-      laub: zusammen([stueck(new THREE.CylinderGeometry(0.22, 0.34, 2.6, 5, 1, true), 0x6b4a2a, 0, 1.2, 0),
-        stueck(new THREE.IcosahedronGeometry(1.9, 0), 0x4a9c40, 0, 3.7, 0, 1.1, 1.05, 1.1),
-        stueck(new THREE.IcosahedronGeometry(1.3, 0), 0x5aa648, 0.9, 4.5, -0.5)]),
-      tanne: zusammen([stueck(new THREE.CylinderGeometry(0.15, 0.24, 1.6, 5, 1, true), 0x6b4a2a, 0, 0.8, 0),
-        stueck(new THREE.ConeGeometry(1.8, 3.6, 7), 0x2f6b3a, 0, 3.1, 0),
-        stueck(new THREE.ConeGeometry(1.25, 3.0, 7), 0x37763f, 0, 5.0, 0)]),
-      // sehr hohe Waldbäume (für den tiefen Wald): langer Stamm, die Krone hoch oben (bei Größe 1 etwa 15 m hoch)
-      hochLaub: zusammen([stueck(new THREE.CylinderGeometry(0.26, 0.46, 10.5, 6, 1, true), 0x5e4128, 0, 5.2, 0),
-        stueck(new THREE.IcosahedronGeometry(3.1, 0), 0x3f8a38, 0, 11.6, 0, 1.15, 0.9, 1.1),
-        stueck(new THREE.IcosahedronGeometry(2.3, 0), 0x4e9a40, 1.3, 13.4, -0.8),
-        stueck(new THREE.IcosahedronGeometry(2.0, 0), 0x46923c, -1.4, 12.6, 1.0)]),
-      hochTanne: zusammen([stueck(new THREE.CylinderGeometry(0.2, 0.36, 6, 6, 1, true), 0x5a3d22, 0, 3, 0),
-        stueck(new THREE.ConeGeometry(2.6, 5.2, 7), 0x285f33, 0, 6.6, 0),
-        stueck(new THREE.ConeGeometry(2.1, 4.6, 7), 0x2f6b3a, 0, 9.4, 0),
-        stueck(new THREE.ConeGeometry(1.6, 4.0, 7), 0x33703c, 0, 12.0, 0),
-        stueck(new THREE.ConeGeometry(1.0, 3.4, 7), 0x37763f, 0, 14.4, 0)]),
-      mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })
-    };
-    return baumFormen;
-  }
   // liste: [x, y, z, groesse, art]  art: 0 (oder false) = Laubbaum, 1 (oder true) = Tanne, 2 = sehr hoher Laubbaum, 3 = sehr hohe Fichte
   function baeume(liste) {
-    var g = new THREE.Group(), d = new THREE.Object3D(), c = new THREE.Color(), BF = baumFormenBauen();
+    var g = new THREE.Group(), d = new THREE.Object3D(), c = new THREE.Color();
     function art(b) { return b[4] === true ? 1 : b[4] || 0; }
-    [[0, BF.laub], [1, BF.tanne], [2, BF.hochLaub], [3, BF.hochTanne]].map(function (e) { return [liste.filter(function (b) { return art(b) === e[0]; }), e[1]]; }).forEach(function (e) {
+    ['waldLaub', 'waldTanne', 'waldHochLaub', 'waldHochTanne'].map(function (name, nr) { return [nr, BAEUME.form(name)]; }).map(function (e) { return [liste.filter(function (b) { return art(b) === e[0]; }), e[1]]; }).forEach(function (e) {
       if (!e[0].length) return;
-      var im = new THREE.InstancedMesh(e[1], BF.mat, e[0].length);
+      var im = new THREE.InstancedMesh(e[1], BAEUME.material(), e[0].length);
       e[0].forEach(function (b, i) {
         d.position.set(b[0], b[1], b[2]); d.rotation.set(0, b[0] * 1.7 + b[2], 0);
         d.scale.set(b[3] * (0.95 + hash(b[0], 1) * 0.2), b[3] * (0.9 + hash(b[2], 2) * 0.3), b[3] * (0.95 + hash(b[0], 5) * 0.2));
