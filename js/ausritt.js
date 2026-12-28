@@ -534,6 +534,12 @@ WELTEN.ausritt = (function () {
     gastTeile.forEach(function (t) { if (an) { t.userData.gastWar = t.visible; t.visible = false; } else if (t.userData.gastWar !== undefined) { t.visible = t.userData.gastWar; t.userData.gastWar = undefined; } });
     if (an) szene.userData.tief = 0;       // vom Hof aus gesehen steht kein Zaun rund um den Hof
   }
+  // Ist die Herde so weit weg, dass man sie kaum sieht? Dann wird sie nicht gemalt.
+  function herdeWeg(H, e) {
+    var weg = e > (H.art === 'hase' || H.art === 'fuchs' || H.art === 'storch' ? 130 : 220);
+    if (weg) H.tiere.forEach(function (T) { T.g.visible = false; if (T.modell) T.modell.ruhe(); });
+    return weg;
+  }
   // jedes Bild, solange man auf dem Hof ist: nur zeigen, was von dort in Sicht ist; Himmel, Wolken und Vögel ziehen weiter
   // kx, ky, kz: die Kamera in Land-Metern; wirt: die Szene des Hofs (ihr Licht und ihr Dunst gelten)
   function gastSchritt(dt, z, kx, ky, kz, wirt) {
@@ -544,6 +550,11 @@ WELTEN.ausritt = (function () {
     gastKam.position.set(kx, ky, kz);
     zeigeRad(dt);
     himmel.schritt(dt, z, gastKam, kx, kz, wirt);
+    // vom Hof aus gesehen stehen die Tiere draußen und grasen
+    herden.forEach(function (H) {
+      if (herdeWeg(H, Math.hypot(kx - H.x, kz - H.z))) return;
+      H.tiere.forEach(function (T, n) { T.v = 0; T.g.visible = true; T.g.position.set(T.x, hoehe(T.x, T.z), T.z); T.g.rotation.y = T.kurs; T.schritt(dt, z, 0, ((z * 0.13 + n * 0.37) % 1) < 0.6); });
+    });
   }
   // nur die Stücke von Land und Wald zeichnen, die in der Nähe der Kamera sind (das große Land: js/land.js)
   function sicht(kx, kz, fern) {
@@ -1714,7 +1725,7 @@ WELTEN.ausritt = (function () {
     if (bachWeit < 34) SOUND.schleife('bach', Math.pow(1 - bachWeit / 34, 1.5) * 0.6);
     herden.forEach(function (H) {
       var e = Math.hypot(px - H.x, pz - H.z);
-      if (e > 260) { H.tiere.forEach(function (T) { T.g.visible = false; }); return; }
+      if (herdeWeg(H, e)) return;
       if (e < 30 && H.art !== 'schaf') sieh(H.art);
       if (e < 26 && (H.art === 'kuh' || H.art === 'schaf')) SOUND.spiel(H.art, 0.45, 0.92 + Math.random() * 0.16, 0, { pause: 9 + Math.random() * 6 });
       if (H.scheu && H.flucht <= 0 && e < (pt > 3 ? H.scheu * 1.5 : pt > 0.4 ? H.scheu * 0.55 : 3)) {      // weglaufen: im Schritt kommt man näher heran
@@ -1728,7 +1739,7 @@ WELTEN.ausritt = (function () {
         var zx = H.x + T.dx, zz = H.z + T.dz, dx = zx - T.x, dz = zz - T.z, a = Math.hypot(dx, dz);
         T.pause -= dt;
         if (a < 0.5 && H.flucht <= 0 && T.pause <= 0 && !H.fest) { T.pause = 4 + Math.random() * 9; var w2 = Math.random() * 6.283, r2 = Math.random() * (H.art === 'kuh' ? 16 : 5); T.dx = Math.sin(w2) * r2; T.dz = Math.cos(w2) * r2; }
-        var schnell = H.flucht > 0 || a > 9, soll = a < 0.4 ? 0 : schnell ? (H.art === 'schaf' || H.art === 'kuh' ? 2.2 : 8.5) : H.art === 'storch' ? 0.5 : 1.1;
+        var schnell = H.flucht > 0 || a > 9, soll = a < 0.4 ? 0 : schnell ? (H.art === 'schaf' || H.art === 'kuh' ? 2.2 : 8.5) : H.art === 'storch' ? 0.5 : T.modell && T.modell.da ? T.modell.tempoVon('geh') * T.g.scale.x * 1.8 : 1.1;      // so schnell, dass die Füße nicht rutschen
         T.v += (soll - T.v) * Math.min(1, dt * 4);
         if (a > 0.3) { T.kurs += winkel(Math.atan2(dx, dz) - T.kurs) * Math.min(1, dt * 5); T.x += Math.sin(T.kurs) * T.v * dt; T.z += Math.cos(T.kurs) * T.v * dt; }
         T.g.position.set(T.x, hoehe(T.x, T.z), T.z); T.g.rotation.y = T.kurs;
