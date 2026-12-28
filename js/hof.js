@@ -1215,7 +1215,7 @@ WELTEN.hof = (function () {
     if (P && ZUCHT.schont(P)) { zurueckSchieben(); KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
     if (ritt) steigeAb(true);
     if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt, durch: durch } });
-    else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, durch: durch, zurueck: function (erg) { HOFTAG.vergeht(erg && erg.durch && typeof erg.durch === 'object' ? Math.min(0.5, (erg.dauer || 0) / 60) : 0.5); API.start({ zurueckVon: 'ausritt', durch: erg && erg.durch }); } });
+    else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, durch: durch, zurueck: function (erg) { HOFTAG.vergeht(erg && erg.durch && typeof erg.durch === 'object' ? Math.min(0.5, (erg.dauer || 0) / UHR.sekProStunde) : 0.5); API.start({ zurueckVon: 'ausritt', durch: erg && erg.durch }); } });
   }
   // ---------- Fahrrad (js/fahrrad.js): aufsteigen, fahren, absteigen. Draußen im Land geht es in js/ausritt.js genauso weiter ----------
   function radNah() { var o = RAD.ort(); return !RAD.faehrt() && RAD.aufHof() && Math.hypot(S.x - o.x, S.z - (o.z + LAND.DZ)) < RAD.NAH; }
@@ -1485,14 +1485,15 @@ WELTEN.hof = (function () {
       var Q = erg && erg.pferdId ? pferde.filter(function (p) { return p.def.id === erg.pferdId; })[0] : null;
       if (Q && Q !== P) { inBox(P); P = Q; P.ort = 'hand'; P.tempo = 0; P.tier.setzeZaum(true, false); S.fuehrt = P; }
       // nach dem Reiten: Pferd ist etwas schmutziger, hungriger und fitter
-      // nur kurz über den Hofrand hinaus und wieder herein? Dann zählt nur die Zeit, die man wirklich draußen war (1 Minute = 1 Spielstunde)
-      var f = erg && erg.durch && typeof erg.durch === 'object' ? Math.max(0, Math.min(1, (erg.dauer || 0) / 60)) : 1;
+      // nur kurz über den Hofrand hinaus und wieder herein? Dann zählt nur die Zeit, die man wirklich draußen war (umgerechnet mit der Uhr im Spiel, höchstens eine Stunde)
+      var kurz = erg && erg.durch && typeof erg.durch === 'object', f = kurz ? Math.max(0, Math.min(1, (erg.dauer || 0) / UHR.sekProStunde)) : 1;
+      var richtig = !kurz || (erg.dauer || 0) > 15;      // länger als 15 echte Sekunden: Das war ein richtiger Ausritt
       P.st.schmutz = Math.min(1, P.st.schmutz + 0.22 * f); P.st.hunger = Math.min(1, P.st.hunger + 0.18 * f); P.st.hufe = Math.min(1, P.st.hufe + 0.3 * f);
       P.st.fit = Math.min(1, (P.st.fit || 0) + 0.05 * f);
-      HOFTAG.vergeht(f); if (f > 0.25) HOFTAG.zaehle('ritt', 1);
+      HOFTAG.vergeht(f); if (richtig) HOFTAG.zaehle('ritt', 1);
       STAND.speichere();
       API.start({ zurueckVon: ort, durch: erg && erg.durch });
-      if (f > 0.25) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
+      if (richtig) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
       zeigeZustand(P, true);
       // im Sattel über den Hofrand hereingeritten: dann sitzt man auch auf dem Hof gleich wieder oben
       var d = erg && erg.durch;
@@ -1699,10 +1700,11 @@ WELTEN.hof = (function () {
   function kamKnoepfe() {
     if (KERN.el('kamKnoepfe')) return;
     var k = document.createElement('div'); k.id = 'kamKnoepfe';
-    [['aufgaben', '📋', 'Aufgaben für heute'], ['kalender', '📅', 'Kalender: was ist wann und wo?'], ['karte', '🗺️', 'Übersicht'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
+    [['aufgaben', '📋', 'Aufgaben für heute'], ['kalender', '📅', 'Kalender: was ist wann und wo?'], ['zeit', '⏩', 'Zeit vergehen lassen'], ['karte', '🗺️', 'Übersicht'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = e[1]; b.title = e[2]; b.setAttribute('aria-label', e[2]);
       if (e[0] === 'aufgaben') b.addEventListener('click', function () { if (modus === 'frei') HOFTAG.zeigeAufgaben(); });
       else if (e[0] === 'kalender') b.addEventListener('click', zeigeTermine);
+      else if (e[0] === 'zeit') b.addEventListener('click', function () { if (modus === 'frei') ZEIT.zeige(); });
       else if (e[0] === 'karte') b.addEventListener('click', function () {
         var weit = kam.zd > 60;
         kam.zd = weit ? KAM_START.d : KAM_WEIT.d; kam.ze = weit ? KAM_START.e : KAM_WEIT.e;
@@ -1818,7 +1820,7 @@ WELTEN.hof = (function () {
     // das Land draußen gehört zum Bild (js/verbund.js): Es zeigt nur, was von hier aus in Sicht ist
     if (VERBUND.pruefe(API)) WELTEN.ausritt.gastSchritt(dt, zeit, kamera.position.x, kamera.position.y + VERBUND.HOCH, kamera.position.z - LAND.DZ, szene);
     // Aktion in der Naehe
-    aktion = modus === 'frei' && !S.rad ? findeAktion() : null;
+    aktion = modus === 'frei' && !S.rad && !ZEIT.schnell() ? findeAktion() : null;
     zeigeRad(dt);
     KERN.setzeAktion(aktion && aktion.text ? aktion.text : null);
     var zw = [];
@@ -1843,6 +1845,7 @@ WELTEN.hof = (function () {
       var mb = !S.fuehrt && !S.reitet && !S.rad && zw.length < 3 ? inBoxVon(S.x, S.z) : null;
       if (mb && mb.pferd && mb.pferd.ort === 'box' && !STAND.istMeins(mb.pferd.def.id)) zw.push({ text: '⭐ Zu meinem Pferd machen', tun: (function (B) { return function () { frageMeins(B); }; })(mb.pferd) });
     }
+    if (ZEIT.schnell()) zw = [{ text: '⏹️ Uhr anhalten', tun: function () { ZEIT.halt(''); } }];
     if (meinStern) {
       var MP = meinPferd();
       meinStern.visible = MP.ort !== 'box' && !MP.versteckt && modus !== 'pflege';
@@ -1865,7 +1868,7 @@ WELTEN.hof = (function () {
       var P2 = S.fuehrt || S.reitet || orte.longePferd || (modus === 'pflege' ? PFLEGE.pferd() : null);
       var b = !P2 && inBoxVon(S.x, S.z);
       if (b && b.pferd && b.pferd.ort === 'box') P2 = b.pferd;
-      var html = REITEN.kachel('Münzen', '🪙 ' + STAND.daten.muenzen) + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()) + HOFTAG.kachel();
+      var html = REITEN.kachel('Münzen', '🪙 ' + STAND.daten.muenzen) + REITEN.kachel(ZEIT.zeichen() + WETTER.uhr() + ' Uhr', WETTER.text()) + HOFTAG.kachel();
       if (P2) html += REITEN.kachel(P2.def.name, 'Sauber ' + REITEN.messer(1 - P2.st.schmutz) + ' &nbsp;Satt ' + REITEN.messer(1 - P2.st.hunger) + ' &nbsp;Fit ' + REITEN.messer(P2.st.fit || 0));
       KERN.setzeHud(html);
     }
@@ -1970,7 +1973,7 @@ WELTEN.hof = (function () {
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
     alsGast: alsGast, gastSchritt: gastSchritt, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
-    tipp: function (e) { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
+    tipp: function (e) { if (ZEIT.schnell()) { ZEIT.halt(''); return; } if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else kamZeiger(typ, e); },
     rad: function (delta) { if (modus !== 'pflege') { kam.zd *= delta > 0 ? 1.12 : 0.89; kamGrenzen(); } },
     tasteGedrueckt: function (code) {
@@ -1985,7 +1988,9 @@ WELTEN.hof = (function () {
       if (modus === 'pflege') { PFLEGE.ende(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    // für die Uhr (js/zeit.js)
+    modus: function () { return modus; }, fuerZeit: { karte: karte, frei: function () { KERN.schliesseKarte(); modus = 'frei'; } },
     // fuer die Pflege
     setzeModus: function (m) { modus = m; API.ohneKnueppel = m === 'pflege'; },
     setzeKamera: function (k) { kamFest = k; },

@@ -39,7 +39,7 @@ Auf iPad und iPhone läuft man mit dem Finger wie mit einem Steuerknüppel, der 
 
 - **Kamera:** Auf dem Pferdehof lässt sich die Sicht frei wählen. Knöpfe rechts: ⟲ ⟳ drehen, ＋ － zoomen, 🗺️ Übersicht über Hof und Umgebung. Maus: rechte Taste ziehen und Mausrad. iPad: mit zwei Fingern drehen, neigen und zoomen. Tasten: Q/R drehen, T/G zoomen, M Übersicht.
 - **Aufgaben (📋):** Jeden Morgen gibt es fünf neue Aufgaben. Für jede gibt es Münzen, für alle zusammen einen Tagesstern. Die Liste steht in `TAGESAUFGABEN` in `js/config.js`.
-- **Tag und Nacht:** Ein Tag geht von 7 bis 21 Uhr. Nachts sind die Reitplätze zu. Im Wohnhaus nördlich vom Stall ist das eigene Zimmer mit Bett, Kleiderschrank, Aufgabenbuch und Pokalregal. Schlafen im Bett oder mit dem Fahrrad nach Hause fahren beendet den Tag.
+- **Tag und Nacht:** Ein Tag geht von 7 bis 21 Uhr. Er dauert etwa eine halbe Stunde. Beim Pflegen, Füttern, Reden und bei den Ferienkindern steht die Uhr fast still (☕), und mit dem Knopf ⏩ lässt man die Zeit bis zum nächsten Termin vergehen. Nachts sind die Reitplätze zu. Im Wohnhaus nördlich vom Stall ist das eigene Zimmer mit Bett, Kleiderschrank, Aufgabenbuch und Pokalregal. Schlafen im Bett oder mit dem Fahrrad nach Hause fahren beendet den Tag.
 - **Schubkarre:** Steht westlich am Stall. In die Boxen fahren, Mist schaufeln und am Misthaufen abladen.
 - **Reitladen:** Reitkappen, Frisuren, Oberteile, Extras, Farbpakete, Sachen fürs Pferd und fürs Zimmer (`LADEN` in `js/config.js`, gezeichnet in `js/mode.js`).
 - **Ausritt:** Anhalten und absteigen, auf die Picknickdecke oder die Bank setzen, am See Steine flitschen, auf dem Steg Enten füttern und angeln, auf der Wiese Blumen pflücken.

@@ -544,7 +544,8 @@ var HOFLEBEN = (function () {
   function zeigeFohlenKarte() {
     var f = fohlenDaten(), jetzt = KALENDER.wach(), name = esc(f.name || 'Fohlen');
     geheNah();
-    function rest(wann) { return typeof wann !== 'number' || wann > jetzt ? 0 : Math.max(0, Math.ceil((wann + FOHLEN_PAUSE - jetzt) * UHR.sekProStunde)); }
+    function rest(wann) { return typeof wann !== 'number' || wann > jetzt ? 0 : Math.max(0, wann + FOHLEN_PAUSE - jetzt); }       // in Spielstunden
+    function bis(r) { var h = STAND.daten.stunde + r; return h < 21 ? 'bis etwa ' + TERMINE.uhr(Math.ceil(h * 6) / 6) + ' Uhr' : 'für heute'; }
     var rF = rest(f.flasche), rB = rest(f.buerste), klein = f.wuchs < 1;
     var html = '<h2>🐴 ' + name + '</h2><div class="details">' + stufe(f.wuchs) + (klein ? ' · gewachsen: ' + REITEN.messer(f.wuchs) +
       '<br><small>Mit Milch, Bürsten und Streicheln wächst es schneller. Es wächst auch von allein, jeden Tag ein Stück.</small>' : '<br>Dein großes Pferd kommt beim Ausritt mit.') +
@@ -569,8 +570,8 @@ var HOFLEBEN = (function () {
     function satt() { KERN.ton(300, 0.1, 'triangle', 0.1); }
     var kn = [];
     if (klein) {
-      kn.push(rF ? { text: '🍼 Milch (noch ' + rF + ' s satt)', klasse: 'zweit', aktion: satt } : { text: '🍼 Fläschchen Milch geben', aktion: tat('flasche', 'flasche', 0.025, 'Schmatz! Das schmeckt.', '🍼', 3.4) });
-      kn.push(rB ? { text: '🖌️ Bürsten (noch ' + rB + ' s)', klasse: 'zweit', aktion: satt } : { text: '🖌️ Weich bürsten', aktion: tat('buerste', 'buerste', 0.015, 'So ein weiches Fell!', '✨', 3.4) });
+      kn.push(rF ? { text: '🍼 Milch (satt ' + bis(rF) + ')', klasse: 'zweit', aktion: satt } : { text: '🍼 Fläschchen Milch geben', aktion: tat('flasche', 'flasche', 0.025, 'Schmatz! Das schmeckt.', '🍼', 3.4) });
+      kn.push(rB ? { text: '🖌️ Bürsten (sauber ' + bis(rB) + ')', klasse: 'zweit', aktion: satt } : { text: '🖌️ Weich bürsten', aktion: tat('buerste', 'buerste', 0.015, 'So ein weiches Fell!', '✨', 3.4) });
     }
     kn.push({ text: '💕 Streicheln', aktion: tat('streicheln', null, klein ? 0.004 : 0, (f.name || 'Das Fohlen') + ' mag dich!', '💕', 2.6) });
     kn.push({ text: 'Fertig', klasse: 'zweit', aktion: function () { merkeName(); STAND.speichere(); zeigeFohlen(); verlasseNah(); } });
