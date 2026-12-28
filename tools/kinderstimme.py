@@ -33,6 +33,14 @@ STIMMEN = {
     'carla':  (1.10, 1.13, 1.06),
     'jule':   (1.10, 1.16, 1.06),
     'ich_m':  (1.10, 1.17, 1.06),
+    # Jungen (Stufe B): aus den Männerstimmen, bis die Stimme bei etwa 210 Hertz liegt
+    'jonas':  (1.14, 1.60, 1.05),
+    'ben':    (1.14, 1.43, 1.05),
+    'paul':   (1.14, 1.49, 1.05),
+    'tom':    (1.14, 1.37, 1.05),
+    'ich_j':  (1.14, 1.42, 1.05),
+    # Oskars Stimme (River) ist von Haus aus so hoch wie die eines Kindes: nur etwas heller
+    'oskar':  (1.06, 1.00, 1.05),
 }
 
 
