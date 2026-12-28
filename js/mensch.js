@@ -232,17 +232,33 @@ var MENSCH = (function () {
           lade('haar_' + name, function (H) {
             if (haarName !== name) return;
             while (haar.children.length) haar.remove(haar.children[0]);
-            var kopie = H.szene.clone(true);
+            H.szene.updateMatrixWorld(true);
+            var kopie = H.szene.clone(true);          // steht noch genau wie in der Datei
+            kopie.updateMatrixWorld(true);
+            haar.scale.setScalar(V.kopfHoehe / H.kopfhoch);      // auf die Groesse dieses Kopfes bringen
+            kopie.traverse(function (o) {
+              if (!o.isMesh) return;
+              o.material = haarMat = o.material.clone();
+              // zweite Form für unter dem Reithelm (einmal je Frisur ausgerechnet, alle Köpfe teilen sie sich)
+              var frei = o.geometry;
+              o.userData.frei = frei;
+              if (!frei.userData.helm) frei.userData.helm = REITHELM.haareDrunter(frei, o.matrixWorld, H.kopfhoch / 0.215, H.kopf);
+            });
             kopie.position.copy(H.kopf).negate();
             haar.add(kopie);
-            haar.scale.setScalar(V.kopfHoehe / H.kopfhoch);      // auf die Groesse dieses Kopfes bringen
-            kopie.traverse(function (o) { if (o.isMesh) { o.material = haarMat = o.material.clone(); } });
+            zustand.helm();
             if (zustand.haarFarbe) haarMat.color.set(zustand.haarFarbe);
           });
         }
         zustand.haarFarbe = farbe;
         if (haarMat && farbe) haarMat.color.set(farbe);
       }
+      // Helm auf oder ab: die passende Form der Haare zeigen
+      zustand.helm = function (an) {
+        if (an !== undefined) zustand.helmAn = an;
+        haar.traverse(function (o) { if (o.userData.frei) o.geometry = zustand.helmAn ? o.userData.frei.userData.helm : o.userData.frei; });
+      };
+      if (F.helmAn) zustand.helmAn = F.helmAn();
       zustand.farben = function (o) {
         k.netze.forEach(function (m) {
           var teil = (m.material.name || '').split('_')[0], schluessel = FARBE[teil];

@@ -244,7 +244,7 @@ var REDEN = (function () {
     ],
     nele: [
       { id: 'nele_malen', text: 'Ich male gerade alle Pferde vom Hof in meinen Block. Pferdebeine sind so schwer zu malen!', antworten: [
-        { text: 'Zeigst du mir ein Bild?', herz: 1, dann: 'Erst wenn es fertig ist. Dann bekommst du das schönste.' },
+        { text: 'Zeigst du mir ein Bild?', herz: 1, tun: function () { MALBILD.versprich(); }, dann: 'Erst wenn es fertig ist. Dann bekommst du das schönste.' },
         { text: 'Welches Pferd malst du zuerst?', herz: 1, dann: 'Das mit der weißen Blesse. Die sieht aus wie ein Blitz.' }] },
       { id: 'nele_berge', wenn: { herzen: 1 }, text: 'Bei uns in den Bergen tragen die Pferde im Sommer Glocken, damit man sie auf der Alm wiederfindet.', antworten: [
         { text: 'Das klingt bestimmt schön.', herz: 1, dann: 'Ja! Abends hört man sie über das ganze Tal.' },

@@ -183,12 +183,22 @@ var FERIEN = (function () {
 
   // ---------- Der Bus ----------
   function busFahre(weg, zustand, rueckwaerts) {
-    bus.weg = weg.slice(1); bus.zustand = zustand; bus.t = 0; bus.rueck = !!rueckwaerts; bus.g.visible = true;
+    bus.weg = weg.slice(1); bus.zustand = zustand; bus.t = 0; bus.rueck = !!rueckwaerts; bus.g.visible = !bus.durch;
     if (zustand === 'kommt') { bus.x = weg[0][0]; bus.z = weg[0][1]; bus.kurs = Math.atan2(weg[1][0] - weg[0][0], weg[1][1] - weg[0][1]); }
     if (bus.wand) { H.waende.splice(H.waende.indexOf(bus.wand), 1); bus.wand = null; }
   }
+  // Fährt man selbst mit Auto und Anhänger (js/fahrt.js), hält der Bus mit viel Abstand dahinter an: 22 m, denn die Kamera schwebt hinter
+  // dem Wagen, und ein Bus dazwischen würde alles verdecken. Nach 5 Sekunden fährt er unsichtbar vorbei, sonst stünden beide für immer.
+  var wagen = null, gewartet = 0;
+  function stehtImWeg() {
+    if (!wagen || !bus.weg || !bus.weg.length) return false;
+    var r = bus.rueck ? -1 : 1, fx = Math.sin(bus.kurs) * r, fz = Math.cos(bus.kurs) * r, dx = wagen[0] - bus.x, dz = wagen[1] - bus.z, vor = dx * fx + dz * fz;
+    return vor > 0 && vor < 22 && Math.abs(dx * fz - dz * fx) < 2.6;
+  }
   function busSchritt(dt) {
     if (!bus || bus.zustand === 'weg') return;
+    if (bus.durch && (!wagen || Math.hypot(wagen[0] - bus.x, wagen[1] - bus.z) > 26)) { bus.durch = false; bus.g.visible = true; }      // durch = der Bus fährt gerade am Wagen vorbei und schiebt ihn nicht vor sich her
+    if (!bus.durch && stehtImWeg()) { gewartet += dt; if (gewartet < 5) return; bus.durch = true; bus.g.visible = false; } else if (!bus.durch) gewartet = 0;
     bus.t += dt;
     if (bus.weg && bus.weg.length) {
       var p = bus.weg[0], dx = p[0] - bus.x, dz = p[1] - bus.z, dist = Math.hypot(dx, dz);
@@ -492,6 +502,7 @@ var FERIEN = (function () {
       [{ text: 'Gute Nacht! 🌙', aktion: function () {
         var s = saetze(G.wer.id).geschichte || '';
         REDEN.liesVor(s, 'geschichte', G.wer.id); sag(G, s, 4);
+        if (G.wer.id === 'nele') MALBILD.versprich('nacht');           // „Davon male ich morgen ein Bild“ – dann bekommt man es auch (js/malbild.js)
         KERN.meldung('📖 Die Ferienkinder schlafen ein.  +3 🪙  ❤️', 'perfekt');
         H.frei();
       } }], true);
@@ -513,6 +524,6 @@ var FERIEN = (function () {
     GAESTE: GAESTE, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
     besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
-    kinder: function () { return kinder; }, bus: function () { return bus; }, lage: lage
+    kinder: function () { return kinder; }, bus: function () { return bus; }, wagenBei: function (x, z) { wagen = x === undefined ? null : [x, z]; }, lage: lage
   };
 })();
