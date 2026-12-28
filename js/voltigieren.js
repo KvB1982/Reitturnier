@@ -41,7 +41,7 @@ WELTEN.voltigieren = (function () {
   ];
   var KI_NOTE = { sehrleicht: [4.5, 6.0], leicht: [5.3, 6.8], mittel: [6.2, 7.6], schwer: [7.2, 8.6] };
 
-  var gebaut = false, szene, kamera, licht, opt = {}, tier = null, turner = null, longe = null, fuehrer = null, leine = null, bein = null, beinRuheY = 0;
+  var gebaut = false, szene, kamera, licht, opt = {}, tier = null, turner = null, longe = null, fuehrer = null, leine = null, bein = null, beinRuheY = 0, stadion = null;
   var modus = 'aus', programm = null, nr = 0, ueb = null, stufe = 0, noten = [], stopp = null;
   var winkel = 0, phase = 0, zeit = 0, taktGuete = [], sperre = 0;
   var bal = 0, balZeit = 0, balGut = 0, rausch = [0, 0, 0];
@@ -61,19 +61,40 @@ WELTEN.voltigieren = (function () {
 
   function baue() {
     szene = new THREE.Scene();
-    licht = BAU.licht(szene, { schatten: 22, nebelNah: 70, nebelFern: 240 });
+    licht = BAU.licht(szene, { schatten: 22, nebelNah: 90, nebelFern: 330, bodenLicht: 0xb0a878 });
     kamera = REITEN.neueKamera();
     kamera.fov = 38; kamera.updateProjectionMatrix();
-    var wiese = BAU.netz(new THREE.PlaneGeometry(300, 300), 0x7cc35a, szene); wiese.rotation.x = -PI / 2; wiese.castShadow = false;
-    var sand = BAU.netz(new THREE.CircleGeometry(10, 48), 0xe6d3a3, szene, 0, 0.02, 0); sand.rotation.x = -PI / 2; sand.castShadow = false;
-    var spur = BAU.netz(new THREE.RingGeometry(RADIUS - 0.6, RADIUS + 0.6, 48), 0xd9c38e, szene, 0, 0.03, 0); spur.rotation.x = -PI / 2; spur.castShadow = false;
-    var rand = [], i;
+    var i, K = FORMEN.Kleber(), zuf = FORMEN.zufall(5), rand = [], FA = [0xff6fae, 0xffd23a, 0x4fa3e8, 0xffffff, 0x5cb85c];
+    baueHimmel(szene); szene.add(baueWiese(360, 0x7fae4e));
+    // der Zirkel: fester Boden außen herum, geeggter Sand, darin die tiefe Spur vom Pferd
+    NATUR.saum(szene, 0, 0, 12.6, 1, 0xb9a272, 0.004, { kreis: true, weit: 1.6 });
+    var sand = baueSand(20, 20, { kreis: true, rand: 1.6 }); sand.position.y = 0.02; szene.add(sand);
+    var spur = baueSpur({ laenge: PI * 2 * RADIUS, posBei: function (s, p) { p.set(Math.sin(s / RADIUS) * RADIUS, 0, Math.cos(s / RADIUS) * RADIUS); }, richtungBei: function (s, d) { d.set(Math.cos(s / RADIUS), 0, -Math.sin(s / RADIUS)); } }, true);
+    spur.position.y = 0.02; szene.add(spur);
     for (i = 0; i <= 28; i++) rand.push([Math.sin(i / 28 * PI * 2) * 10, Math.cos(i / 28 * PI * 2) * 10]);
-    szene.add(BAU.zaun(rand, { abstand: 2.2 }));
-    // Richtertisch und Zuschauer hinter dem Zaun
+    klebeZaun(K, rand, 2.4);
+    // Richterzelt mit Tisch: weiße Decke, Pokal und Blumen
+    klebeZelt(K, 0, -13.1, 0, 4.6, 3.0, 2.5, 0x1d6b45);
+    K.farbe(0xfbf7ec).kasten(3.2, 0.78, 0.9, 0, 0.39, -12.2, 0.03).farbe(0x1d6b45).kasten(3.3, 0.05, 1.0, 0, 0.8, -12.2).farbe(0xffffff).kasten(2.1, 0.5, 0.03, 0, 0.42, -11.74).schild('RICHTER', 2.0, 0.44, 0, 0.42, -11.72);
+    K.farbe(0xe2b23c).dreh([[0.1, 0], [0.03, 0.06], [0.03, 0.13], [0.11, 0.2], [0.13, 0.34]], 10, 1.2, 0.82, -12.2);
+    FORMEN.blumenkasten(K, 0.7, -1.15, 0.78, -12.1, 0x9a6b3f, [0xe5412d, 0xffffff, 0xffd23a], zuf);
+    // Fahnenstangen mit Wimpelketten dazwischen (über dem Richterzelt bleibt es frei)
+    var stangen = 9, vor = null;
+    for (i = 0; i <= stangen; i++) {
+      var sw = i / stangen * PI * 2 + PI / stangen, sp = [Math.sin(sw) * 10.9, 3.5, Math.cos(sw) * 10.9];
+      if (i < stangen) K.farbe(0xf7f5ef).stab([sp[0], 0, sp[2]], [sp[0], 3.7, sp[2]], 0.05, 7, 0.035).farbe(0xe2b23c).kugel(0.09, sp[0], 3.75, sp[2], 1, 1, 1, 8, 6);
+      if (vor && (sp[2] + vor[2]) / 2 > -9) klebeWimpel(K, vor, sp, 0.7, FA);
+      vor = sp;
+    }
+    // Blumenkübel am Zaun
+    for (i = 0; i < 12; i++) {
+      var kw = i / 12 * PI * 2 + 0.12, kx = Math.sin(kw) * 10.7, kz = Math.cos(kw) * 10.7; if (kz < -10) continue;
+      K.farbe(0xb5673a).dreh([[0.22, 0], [0.3, 0.36], [0.34, 0.36], [0.34, 0.44], [0.26, 0.44]], 10, kx, 0, kz, true);
+      for (var kb = 0; kb < 4; kb++) K.farbe(0x4f9c3b, 0.85 + zuf() * 0.3).knubbel(0.17, kx + Math.cos(kb * 1.57) * 0.13, 0.52, kz + Math.sin(kb * 1.57) * 0.13, 0.3, 0, 0.8, kb);
+      for (kb = 0; kb < 12; kb++) FORMEN.bluete(K, kx + (zuf() - 0.5) * 0.5, 0.62 + zuf() * 0.12, kz + (zuf() - 0.5) * 0.5, 0.06, [0xff6fae, 0xffd23a, 0xffffff][(i + (kb % 4 ? 0 : 1)) % 3]);
+    }
+    szene.add(K.netz());
     var tisch = new THREE.Group(); tisch.position.set(0, 0, -12.2); szene.add(tisch);
-    BAU.kasten(3.2, 0.8, 0.9, 0xf4f1e8, tisch, 0, 0.4, 0);
-    var schild = BAU.tafel('Richter', 0.4, { farbe: '#7a3b12' }); schild.position.set(0, 0.42, 0.46); tisch.add(schild);
     for (i = 0; i < 2; i++) {
       var r = baueFigur(KERN.zufallsOutfit(i ? 'frau' : 'mann'), { helm: false });
       r.setzePose({ beinL: [-1.5, 0, 0], beinR: [-1.5, 0, 0], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.7, 0, 0], armR: [-0.7, 0, 0], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0], hoch: 0.55 }, true);
@@ -93,18 +114,25 @@ WELTEN.voltigieren = (function () {
         var tw = 3.62 + i * 0.2, tk = baueFigur(KERN.zufallsOutfit(), { helm: false });
         tk.wurzel.position.set(Math.sin(tw) * 13.2, 0, Math.cos(tw) * 13.2); tk.wurzel.rotation.y = tw + PI + (i % 2 ? 0.25 : -0.2);
         tk.wurzel.scale.setScalar(0.84 + (i % 3) * 0.05);
-        BAU.kasten(1.0, 0.04, 1.9, [0x3a7bd5, 0xd9534f, 0x3e8f4a, 0xe0a030][i], tk.wurzel, 0, 0.02, 0.15);
+        BAU.kasten(1.0, 0.07, 1.9, [0x3a7bd5, 0xd9534f, 0x3e8f4a, 0xe0a030][i], tk.wurzel, 0, 0.02, 0.15);
         szene.add(tk.wurzel);
         turnKinder.push({ figur: tk, nr: i, zeit: i * 2.3, was: -1 });
       }
       var twS = BAU.tafel('Aufwärmen', 0.34, { farbe: '#3a7bd5' }); twS.position.set(Math.sin(3.92) * 15, 1.5, Math.cos(3.92) * 15); twS.rotation.y = 3.92 + PI; szene.add(twS);
       BAU.kasten(0.08, 1.5, 0.08, 0x7a5a3a, szene, Math.sin(3.92) * 15.05, 0.75, Math.cos(3.92) * 15.05);
     }
-    var baeume = [], zf = 5;
-    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    for (i = 0; i < 60; i++) { var bw = zuf() * PI * 2, e = 20 + zuf() * 60; baeume.push([Math.sin(bw) * e, 0, Math.cos(bw) * e, 0.9 + zuf(), zuf() < 0.3 ? 1 : 0]); }
-    szene.add(BAU.wald(baeume));
-    for (i = 0; i < 6; i++) { var f = BAU.flagge([0xff6fae, 0xffe36b, 0x6fb8ff][i % 3], 3.2); f.position.set(Math.sin(i / 6 * PI * 2 + 0.3) * 10.4, 0, Math.cos(i / 6 * PI * 2 + 0.3) * 10.4); szene.add(f); }
+    // drei kleine Tribünen hinter den Leuten am Zaun
+    stadion = baueStadion({ ecken: false, titel: 'VOLTIGIER-TURNIER', masse: { reihen: 3 }, tribuenen: [1.05, 2.3, 5.35].map(function (tw) { return [13, Math.sin(tw) * 16.5, Math.cos(tw) * 16.5, tw]; }) });
+    szene.add(stadion.gruppe);
+    // Bäume, Büsche, Gras und Blumen
+    var baeume = [], B = NATUR.bewuchs(29);
+    for (i = 0; i < 110; i++) {
+      var bw = zuf() * PI * 2, e = 27 + zuf() * zuf() * 60, bx = Math.sin(bw) * e, bz = Math.cos(bw) * e, gr = 0.9 + zuf() * 0.8, art = i % 3 === 0 ? 4 : i % 8 === 0 ? 3 : zuf() < 0.25 ? 1 : 0;
+      baeume.push([bx, 0, bz, gr, art]); if (art < 4) B.fleck(bx, bz, 2.4 * gr, 0x4a6b33, 0.5);
+    }
+    for (i = 0; i < 420; i++) { bw = zuf() * PI * 2; e = 15 + zuf() * 13; bx = Math.sin(bw) * e; bz = Math.cos(bw) * e; if (i % 3) B.halme(bx, bz, 0.5 + zuf() * 0.5); else B.blume(bx, bz, [0xffffff, 0xffd23a, 0xf28ab8, 0x7fb2ef][Math.floor(zuf() * 4)], 1.1); }
+    B.fertig(szene);
+    szene.add(BAEUME.wald(baeume, { stuecke: 6, fern: false }));
 
     // Pferd mit Voltigiergurt
     tier = HERDE.bauePferd({ saat: 7 });
@@ -247,7 +275,7 @@ WELTEN.voltigieren = (function () {
     if (sturz) n = Math.min(n * 0.5, 3);
     noten.push({ text: ueb.name, note: n });
     KERN.meldung(ueb.name + ': Note ' + note(n), n >= 7 ? 'gut' : 'knapp');
-    if (n >= 8) KERN.klang('klatschen');
+    if (n >= 8) { KERN.klang('klatschen'); stadion.jubel(0.7, 2.5); }
     zeigeHud();
   }
 
@@ -282,7 +310,7 @@ WELTEN.voltigieren = (function () {
       rang.forEach(function (r, i) { r.wert = r.p.toFixed(1).replace('.', ','); if (r.ich) platz = i + 1; });
       lohnText = STAND.belohne(PREISGELD.voltigieren[platz - 1] || 4, 'Voltigierturnier');
       html += '<div class="grossPunkte">' + (platz === 1 ? '🏆 1. Platz!' : platz + '. Platz') + '</div>' + REITEN.tabelle(rang, 'Note');
-      if (platz === 1) KERN.klang('fanfare'); else KERN.klang('jubel');
+      stadion.jubel(1, 6); if (platz === 1) KERN.klang('fanfare'); else KERN.klang('jubel');
     } else { lohnText = STAND.belohne(schnitt >= 7.5 ? 6 : schnitt >= 6 ? 3 : 1, 'Voltigiertraining'); KERN.klang('jubel'); }
     html += '<table class="tabelle"><tr><th class="links">Übung</th><th>Note</th></tr>' + zeilen + '</table>' + lohnText;
     KERN.zeigeKarte('mitte', html, [{ text: 'Nochmal', aktion: function () { KERN.schliesseKarte(); waehleProgramm(); } },
@@ -313,7 +341,7 @@ WELTEN.voltigieren = (function () {
   function schritt(dt) {
     if (modus === 'aus') return;
     zeit += dt;
-    bewegeLeute(dt);
+    bewegeLeute(dt); stadion.bewege(dt, zeit);
     if (sperre > 0) sperre -= dt;
     // Pferd im Kreis
     var alt = phase;
@@ -378,7 +406,7 @@ WELTEN.voltigieren = (function () {
         if (ort === 'welt') {
           longe.userData.fest = longe.position.clone();
           if (flug.sturz) turner.setzePose({ hoch: 0.8, armL: [-0.4, 0, 0.3], armR: [-0.4, 0, -0.3] });
-          else { turner.setzePose(POSE.jubel); KERN.klang('klatschen'); werte(false); zeit = 0; }
+          else { turner.setzePose(POSE.jubel); KERN.klang('klatschen'); stadion.jubel(0.8, 3); werte(false); zeit = 0; }
         } else if (ort === 'oben' && modus !== 'pause') turner.setzePose(POSE.griff);
         flug = null;
       }

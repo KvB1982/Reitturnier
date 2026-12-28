@@ -44,9 +44,58 @@ WELTEN.gelaende = (function () {
     return boden(x, z);
   }
 
+  // ---------- Die festen Hindernisse (y = Höhe des Bodens, t.breit × t.hoch) ----------
+  function blumenDavor(K, y, hb, z, zk) {
+    [-1, 1].forEach(function (s) {
+      for (var i = 0; i < 7; i++) K.farbe(0x4f8f3b, 0.8 + zk() * 0.35).knubbel(0.2 + zk() * 0.12, s * (hb - 0.1 - i * 0.16), y + 0.1, z + (zk() - 0.5) * 0.3, 0.3, 0, 0.8, i);
+      for (i = 0; i < 16; i++) FORMEN.bluete(K, s * (hb - zk() * 1.2), y + 0.28 + zk() * 0.14, z + (zk() - 0.5) * 0.5, 0.07, [0xe5412d, 0xffd23a, 0xffffff, 0xff8fc4][Math.floor(zk() * 4)]);
+    });
+  }
+  // dicker Baumstamm mit Rinde, Moos, Jahresringen und einem Aststumpf; er liegt auf zwei Klötzen
+  function klebeStamm(K, y, t, zk) {
+    var hb = t.breit / 2, r = 0.36, m = y + t.hoch - r, S = 16, L = 24, i, k;
+    var nrWelle = zk() * 6;
+    function punkt(i2, k2) { var w = k2 / S * Math.PI * 2, x = -hb + i2 / L * t.breit, q = r * (1 + 0.06 * Math.sin(w * 5 + i2 * 0.35) + 0.05 * Math.sin(w * 3 - i2 * 0.24) + 0.12 * Math.max(0, i2 / L - 0.7)); return [x, m + Math.sin(w) * q, Math.cos(w) * q]; }
+    for (i = 0; i < L; i++) for (k = 0; k < S; k++) {
+      var oben = Math.sin((k + 0.5) / S * Math.PI * 2), moos = oben > 0.4 && Math.sin(i * 0.55 + nrWelle) + (zk() - 0.5) * 1.4 > 0.5;
+      K.farbe(moos ? 0x7a7d3c : k % 2 ? 0x8a6240 : 0x7a5633, 0.82 + oben * 0.16 + zk() * 0.1).flaeche([punkt(i, k), punkt(i + 1, k), punkt(i + 1, k + 1), punkt(i, k + 1)]);
+    }
+    [-1, 1].forEach(function (s) {
+      K.an({ x: s * hb, y: m, dy: s * Math.PI / 2 }, function () { [[0.4, 0x7a5533], [0.33, 0xe0bd86], [0.23, 0xc99f66], [0.21, 0xe3c290], [0.11, 0xc99f66], [0.09, 0xe3c290]].forEach(function (q, n) { K.farbe(q[1]).scheibe('weiss', q[0] * (s > 0 ? 1.06 : 0.92), 0, 0, 0.004 + n * 0.004, 16); }); });
+      K.farbe(0x6b4526).an({ x: s * hb * 0.62, y: y + 0.16, dx: Math.PI / 2 }, function () { K.walze(0.24, 0.24, 1.2, 0, -0.6, 0, 9); });
+    });
+    K.farbe(0x7a5533).stab([hb * 0.35, m + 0.2, 0.1], [hb * 0.42, m + 0.62, 0.34], 0.1, 7, 0.07).farbe(0xe0bd86).kugel(0.07, hb * 0.42, m + 0.62, 0.34, 1, 0.4, 1, 7, 4);
+    blumenDavor(K, y, hb, -0.75, zk); blumenDavor(K, y, hb, 0.75, zk);
+  }
+  // Birkenreisig in einem Holzrahmen: Die Pferde springen oben durch die Zweige
+  function klebeHecke(K, y, t, zk) {
+    var hb = t.breit / 2, h = t.hoch * 0.62, i;
+    for (i = 0; i < 3; i++) [-0.42, 0.42].forEach(function (z) { K.farbe(0x8a5f38, 0.9 + i * 0.07).kasten(t.breit, h / 3 - 0.02, 0.09, 0, y + (i + 0.5) * h / 3, z, 0.02); });
+    for (i = 0; i <= 4; i++) K.farbe(0x6b4526).kasten(0.14, h + 0.1, 1.04, -hb + i * t.breit / 4, y + h / 2, 0, 0.02);
+    for (i = 0; i < 30; i++) K.farbe(0x3f7a34, 0.8 + zk() * 0.35).knubbel(0.27, -hb + 0.15 + i / 29 * (t.breit - 0.3), y + h + 0.03, (zk() - 0.5) * 0.4, 0.3, 0, 0.9, i);
+    for (i = 0; i < 260; i++) {      // aufrechte Zweige, oben heller
+      var x = -hb + 0.08 + zk() * (t.breit - 0.16), z = (zk() - 0.5) * 0.7, w = zk() * 3.14, o = y + t.hoch + 0.02 + zk() * 0.16, n = (zk() - 0.5) * 0.18, b = 0.05 + zk() * 0.04;
+      K.farbe([0x5f9a3e, 0x74ad48, 0x4d8436][i % 3]).flaeche([[x - Math.cos(w) * b, y + h - 0.1, z - Math.sin(w) * b], [x + Math.cos(w) * b, y + h - 0.1, z + Math.sin(w) * b], [x + n, o, z + n * 0.6]], [0.6, 0.6, 1.1]).flaeche([[x + Math.cos(w) * b, y + h - 0.1, z + Math.sin(w) * b], [x - Math.cos(w) * b, y + h - 0.1, z - Math.sin(w) * b], [x + n, o, z + n * 0.6]], [0.6, 0.6, 1.1]);
+    }
+    blumenDavor(K, y, hb, -0.75, zk); blumenDavor(K, y, hb, 0.75, zk);
+  }
+  // Feldsteinmauer: jeder Stein einzeln, obenauf flache Decksteine und etwas Moos
+  function klebeMauer(K, y, t, zk) {
+    var hb = t.breit / 2, reihen = 4, rh = (t.hoch - 0.12) / reihen, i, x;
+    K.farbe(0x5d5a52).kasten(t.breit - 0.1, t.hoch - 0.1, 0.5, 0, y + (t.hoch - 0.1) / 2, 0, 0);
+    for (i = 0; i < reihen; i++) for (x = -hb + (i % 2 ? -0.1 : 0); x < hb - 0.12;) {
+      var b = 0.3 + zk() * 0.3, x1 = Math.min(hb, x + b), x0 = Math.max(-hb, x), T2 = [0xa39e92, 0x8f8b80, 0xb5ad9b, 0x9a8f7c][Math.floor(zk() * 4)];
+      K.farbe(T2, 0.9 + zk() * 0.18).kasten(x1 - x0 - 0.03, rh - 0.03, 0.62 + zk() * 0.08, (x0 + x1) / 2, y + (i + 0.5) * rh, 0, 0.05); x += b;
+    }
+    for (x = -hb - 0.05; x < hb; x += 0.62) K.farbe(0xb9b2a2, 0.92 + zk() * 0.14).kasten(0.6, 0.12, 0.84, x + 0.33, y + t.hoch - 0.05, 0, 0.035);
+    for (i = 0; i < 9; i++) K.farbe(0x748f42, 0.9 + zk() * 0.2).knubbel(0.13, -hb + zk() * t.breit, y + t.hoch - 0.02, (zk() - 0.5) * 0.7, 0.3, 0, 0.35, i);
+    blumenDavor(K, y, hb, -0.7, zk); blumenDavor(K, y, hb, 0.7, zk);
+  }
+
   function baue() {
     szene = new THREE.Scene();
-    sonne = BAU.licht(szene, { schatten: 40, nebelNah: 90, nebelFern: 330, himmel: 0xa9d8f2 });
+    sonne = BAU.licht(szene, { schatten: 40, nebelNah: 100, nebelFern: 380 });
+    baueHimmel(szene);
     kamera = REITEN.neueKamera();
     // Gelaende mit Farben je nach Hoehe
     var G = 300, N = 150, geo = new THREE.PlaneGeometry(G, G, N, N);
@@ -55,19 +104,21 @@ WELTEN.gelaende = (function () {
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i), h = boden(x, z);
       pos.setY(i, h);
-      if (h < WASSER + 0.25) c.setHex(0xb9a57a);
-      else if (h < WASSER + 0.7) c.setHex(0x9fb86a);
-      else c.setHex(0x6fbb50).lerp(new THREE.Color(0x4f9a3e), Math.max(0, Math.min(1, (h - 1) / 7)));
+      // unter Wasser heller Sand, zur Mitte dunkel; am Ufer ein nasser Streifen, dann Wiese, auf den Hügeln dunkler
+      if (h < WASSER) c.setHex(0xb39c6c).lerp(new THREE.Color(0x4a5a48), Math.min(1, (WASSER - h) / 0.8));
+      else if (h < WASSER + 0.3) c.setHex(0xa08a5c);
+      else if (h < WASSER + 0.8) c.setHex(0xa5a862);
+      else c.setHex(0x86b852).lerp(new THREE.Color(0x5f9a40), Math.max(0, Math.min(1, (h - 1) / 7)));
       var fleck = HERDE.rausch(x * 0.15, 3, z * 0.15, 4);
       c.multiplyScalar(0.9 + fleck * 0.2);
       farben[i * 3] = c.r; farben[i * 3 + 1] = c.g; farben[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(farben, 3));
     geo.computeVertexNormals();
-    var land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    var land = new THREE.Mesh(geo, NATUR.koernig(new THREE.MeshLambertMaterial({ vertexColors: true })));
     land.receiveShadow = true;
     szene.add(land);
-    var wasser = new THREE.Mesh(new THREE.PlaneGeometry(G, G), new THREE.MeshStandardMaterial({ color: 0x3f97d6, transparent: true, opacity: 0.78, roughness: 0.2 }));
+    var wasser = new THREE.Mesh(new THREE.PlaneGeometry(G, G), NATUR.wasser());
     wasser.rotation.x = -Math.PI / 2; wasser.position.y = WASSER;
     szene.add(wasser);
 
@@ -92,38 +143,47 @@ WELTEN.gelaende = (function () {
         szene.add(fl);
       });
       var g = t.gruppe;
-      var vorher = g.children.length;
-      if (t.art === 'stamm') {
-        var stamm = BAU.walze(0.45, 0.5, t.breit, 0x7a5230, g, 0, y + 0.42, 0, 10); stamm.rotation.z = Math.PI / 2;
-        BAU.walze(0.4, 0.45, t.breit * 0.8, 0x6b4526, g, 0, y + 0.42 + (t.hoch > 0.85 ? 0.55 : -9), 0.1, 10).rotation.z = Math.PI / 2;
-        BAU.walze(0.13, 0.15, 0.7, 0x6b4526, g, 1.2, y + 0.9, 0.3, 6).rotation.x = 0.5;
-        MODELLE3D.setze('baumstamm', g, { y: y - 0.05, vordreh: Math.PI / 4, masse: [t.breit, t.hoch + 0.25, 1.5], statt: g.children.slice(vorher) });
-      } else if (t.art === 'hecke') {
-        BAU.kasten(t.breit, t.hoch, 0.9, 0x2f7d3a, g, 0, y + t.hoch / 2, 0);
-        for (var b = 0; b < 7; b++) BAU.netz(new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: b % 2 ? 0x3a8f45 : 0x2f7d3a, flatShading: true, roughness: 1 }), g, -t.breit / 2 + 0.4 + b * (t.breit - 0.8) / 6, y + t.hoch, 0);
-      } else if (t.art === 'mauer') {
-        BAU.kasten(t.breit, t.hoch, 0.7, 0x9a9a92, g, 0, y + t.hoch / 2, 0);
-        for (var st = 0; st < 9; st++) BAU.kasten(0.55, 0.22, 0.75, st % 2 ? 0x8a8a82 : 0xaaaaa2, g, -t.breit / 2 + 0.35 + st * (t.breit - 0.7) / 8, y + t.hoch + 0.08, 0);
-      } else if (t.art === 'start' || t.art === 'ziel') {
-        var banner = BAU.tafel(t.art === 'start' ? 'START' : 'ZIEL', 0.9, { grund: t.art === 'start' ? '#27ae60' : '#e5412d', farbe: '#ffffff' });
-        banner.position.set(0, y + 4.3, 0); banner.rotation.y = Math.PI; g.add(banner);
-        var hinten = banner.clone(); hinten.rotation.y = 0; hinten.position.z = 0.02; g.add(hinten);
+      var K = FORMEN.Kleber(), zk = FORMEN.zufall(nr * 7 + 3), hb = t.breit / 2, st;
+      if (t.art === 'stamm') klebeStamm(K, y, t, zk);
+      else if (t.art === 'hecke') klebeHecke(K, y, t, zk);
+      else if (t.art === 'mauer') klebeMauer(K, y, t, zk);
+      else if (t.art === 'start' || t.art === 'ziel') {
+        // Torbogen aus Holz mit Schild auf beiden Seiten und Strohballen an den Füßen
+        [-1, 1].forEach(function (s) {
+          K.farbe(0x8a5f38).stab([s * (hb + 0.1), y - 0.4, 0], [s * (hb + 0.1), y + 7.1, 0], 0.17, 9).stab([s * (hb + 0.1), y + 5.6, 0], [s * (hb - 1.1), y + 6.8, 0], 0.09, 7);
+          K.farbe(0xd9b45a).kasten(1.1, 0.62, 0.62, s * (hb + 1.15), y + 0.31, 0, 0.06).kasten(1.1, 0.62, 0.62, s * (hb + 1.1), y + 0.93, 0.04, 0.06).farbe(0xb08a3c);
+          for (st = -1; st <= 1; st += 2) K.kasten(0.04, 1.27, 0.65, s * (hb + 1.12) + st * 0.28, y + 0.63, 0.02, 0);
+          FORMEN.blumenkasten(K, 1.0, s * (hb + 1.1), y + 1.2, 0.04, 0x7a4a2a, [0xe5412d, 0xffd23a, 0xffffff], zk);
+        });
+        K.farbe(0x9a6b3f).stab([-hb - 0.5, y + 7.1, 0], [hb + 0.5, y + 7.1, 0], 0.17, 9);
+        K.farbe(0xffffff).kasten(4.4, 1.15, 0.12, 0, y + 6.3, 0, 0.03);
+        [0, Math.PI].forEach(function (d2) { K.an({ y: y + 6.3, dy: d2 }, function () { K.schild(t.art === 'start' ? 'START' : 'ZIEL', 4.2, 1.0, 0, 0, 0.08); }); });
+        klebeWimpel(K, [-hb, y + 5.65, 0], [hb, y + 5.65, 0], 0.25, [0xe5412d, 0xffd23a, 0x1f6fd0, 0xffffff, 0x27ae60]);
       } else if (t.art === 'bruecke') {
-        // Holzbruecke ueber den Fluss
-        var lang = 26, mitteZ = flussZ(BRUECKE_X) - t.z;
-        BAU.kasten(3.4, 0.25, lang, 0x9a6b3f, g, 0, BRUECKE_Y - 0.13, mitteZ);
-        for (var pl = 0; pl < 13; pl++) BAU.kasten(3.4, 0.04, 0.12, 0x7a4a2a, g, 0, BRUECKE_Y + 0.01, mitteZ - lang / 2 + 1 + pl * 2);
-        [-1.6, 1.6].forEach(function (sx) {
-          BAU.kasten(0.12, 0.12, lang, 0x7a4a2a, g, sx, BRUECKE_Y + 1.0, mitteZ);
-          for (var pf = 0; pf < 7; pf++) BAU.kasten(0.16, 1.1 + (pf > 0 && pf < 6 ? 2.2 : 0), 0.16, 0x7a4a2a, g, sx, BRUECKE_Y + 0.5 - (pf > 0 && pf < 6 ? 1.1 : 0), mitteZ - lang / 2 + pf * lang / 6);
+        // Holzbrücke über den Fluss: einzelne Bohlen auf zwei Balken, Pfähle im Wasser, Geländer mit Kreuzstreben
+        var lang = 26, mz = flussZ(BRUECKE_X) - t.z, pf, zz;
+        for (var pl = 0; pl < 65; pl++) K.farbe(0xb08454, 0.84 + zk() * 0.26).kasten(3.5 + zk() * 0.16, 0.12, 0.37, (zk() - 0.5) * 0.06, BRUECKE_Y - 0.05, mz - lang / 2 + 0.2 + pl * 0.4, 0.015);
+        [-1.25, 1.25].forEach(function (sx) { K.farbe(0x6d4a2c).kasten(0.28, 0.34, lang, sx, BRUECKE_Y - 0.28, mz, 0.03); });
+        [-1.68, 1.68].forEach(function (sx) {
+          for (pf = 0; pf <= 8; pf++) {
+            zz = mz - lang / 2 + pf * lang / 8; var tief = pf > 0 && pf < 8;
+            K.farbe(0x7a5230, 0.9 + zk() * 0.2).stab([sx, BRUECKE_Y + (tief ? -2.9 : -0.5), zz], [sx, BRUECKE_Y + 1.18, zz], 0.1, 7).farbe(0x8f6238).dreh([[0.13, BRUECKE_Y + 1.18], [0, BRUECKE_Y + 1.3]], 7, sx, 0, zz);
+            if (pf < 8) K.farbe(0x9a6b3f).stab([sx, BRUECKE_Y + 0.12, zz], [sx, BRUECKE_Y + 0.95, zz + lang / 8], 0.035, 5).stab([sx, BRUECKE_Y + 0.95, zz], [sx, BRUECKE_Y + 0.12, zz + lang / 8], 0.035, 5);
+          }
+          K.farbe(0x9a6b3f).kasten(0.14, 0.1, lang + 0.3, sx, BRUECKE_Y + 1.04, mz, 0.02);
         });
         t.z0 = flussZ(BRUECKE_X) - lang / 2; t.z1 = flussZ(BRUECKE_X) + lang / 2;
+      } else if (t.art === 'bach') {
+        // vor dem Bach liegt ein niedriger Balken, damit das Pferd die Kante gut sieht
+        K.farbe(0x8a5f38).stab([-hb, y + 0.16, -1.9], [hb, y + 0.16, -1.9], 0.15, 9);
+        for (st = 0; st < 12; st++) K.farbe(0x9a9a90, 0.8 + zk() * 0.3).knubbel(0.22 + zk() * 0.16, -hb + st * t.breit / 11, y + 0.02, -1.5 + zk() * 0.3, 0.25, 0, 0.7, st);
       }
+      if (K.dreiecke()) g.add(K.netz());
       tore.push(t);
     });
     // Punkte am Boden zeigen den Weg
-    var n = Math.floor(weg.laenge / 4), punkte = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), n), d = new THREE.Object3D();
-    for (var k = 0; k < n; k++) { weg.posBei(k * 4 + 2, v); var by = Math.abs(v.x - BRUECKE_X) < 2.5 && Math.abs(v.z - flussZ(v.x)) < 13 ? BRUECKE_Y : Math.max(WASSER, boden(v.x, v.z)); d.position.set(v.x, by + 0.12, v.z); d.updateMatrix(); punkte.setMatrixAt(k, d.matrix); }
+    var n = Math.floor(weg.laenge / 4), punkte = new THREE.InstancedMesh(new THREE.CircleGeometry(0.19, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), n), d = new THREE.Object3D();
+    for (var k = 0; k < n; k++) { weg.posBei(k * 4 + 2, v); var by = Math.abs(v.x - BRUECKE_X) < 2.5 && Math.abs(v.z - flussZ(v.x)) < 13 ? BRUECKE_Y : Math.max(WASSER, boden(v.x, v.z)); d.position.set(v.x, by + 0.09, v.z); d.rotation.set(-Math.PI / 2, 0, 0); d.updateMatrix(); punkte.setMatrixAt(k, d.matrix); }
     szene.add(punkte);
     pfeil = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 4), new THREE.MeshBasicMaterial({ color: 0xff3d7f }));
     pfeil.rotation.x = Math.PI;
@@ -144,11 +204,25 @@ WELTEN.gelaende = (function () {
       liste.push([bx, hh - 0.1, bz, gr, art]);
       if (frei < 30) baeume.push([bx, bz, 0.34 * gr]);
     }
-    szene.add(BAU.wald(liste));
-    // Steine und Schilf am Fluss
-    var steine = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0x8f8f88, flatShading: true, roughness: 1 }), 50);
-    for (var sn = 0; sn < 50; sn++) { var sx = -140 + zuf() * 280, sz = flussZ(sx) + (zuf() - 0.5) * 22; d.position.set(sx, boden(sx, sz) + 0.1, sz); d.scale.set(0.6 + zuf(), 0.4 + zuf() * 0.5, 0.6 + zuf()); d.rotation.set(0, zuf() * 6, 0); d.updateMatrix(); steine.setMatrixAt(sn, d.matrix); }
-    steine.castShadow = true; szene.add(steine);
+    var B = NATUR.bewuchs(37), farbeB = [0xffffff, 0xffd23a, 0xf28ab8, 0x7fb2ef, 0xe5412d], fo = {};
+    // Büsche am Waldrand und auf den Wiesen (man reitet durch sie hindurch, deshalb stehen sie nicht am Weg)
+    for (bn = 0; bn < 130; bn++) { bx = -135 + zuf() * 270; bz = -135 + zuf() * 270; hh = boden(bx, bz); if (hh > WASSER + 0.5 && abstandWeg(bx, bz) > 6) liste.push([bx, hh - 0.08, bz, 0.8 + zuf() * 0.9, 4]); }
+    // nah am Weg die schönen Bäume, weiter weg die einfachen
+    var nahe = liste.filter(function (b) { return abstandWeg(b[0], b[2]) < 13; });
+    szene.add(BAEUME.wald(nahe, { stuecke: 6, fern: false })); szene.add(BAEUME.wald(liste.filter(function (b) { return nahe.indexOf(b) < 0; }), { stuecke: 6, fern: true }));
+    // Gras und Blumen: am Weg entlang dichter, Schilf am Fluss
+    for (bn = 0; bn < 2300; bn++) {
+      var amWeg = bn < 1300, q = wegPunkte[Math.floor(zuf() * wegPunkte.length)], aw = zuf() * 6.28, ar = 2.2 + zuf() * 11;
+      bx = amWeg ? q[0] + Math.cos(aw) * ar : -130 + zuf() * 260; bz = amWeg ? q[1] + Math.sin(aw) * ar : -130 + zuf() * 260; hh = boden(bx, bz);
+      if (hh < WASSER + 0.45 || abstandWeg(bx, bz) < 1.8) continue;
+      if (bn % 4) B.halme(bx, bz, 0.7 + zuf() * 0.7, null, hh - 0.03); else B.blume(bx, bz, farbeB[Math.floor((Math.sin(bx * 0.05) + Math.cos(bz * 0.06) + 2) * 1.24)], 1.4, hh - 0.03);
+    }
+    for (bn = 0; bn < 420; bn++) { bx = -138 + zuf() * 276; var seite2 = zuf() < 0.5 ? -1 : 1; for (var ab2 = 4; ab2 < 16; ab2 += 0.4) if (boden(bx, flussZ(bx) + seite2 * ab2) > WASSER - 0.12) break; bz = flussZ(bx) + seite2 * ab2; if (abstandWeg(bx, bz) > 4 && Math.sin(bx * 0.21) > -0.5) B.halme(bx, bz, 1 + zuf() * 0.7, 'schilf', boden(bx, bz) - 0.05); }
+    B.fertig(szene);
+    // rundgewaschene Steine am Fluss, in einer Form, oben etwas bemoost
+    var KS = FORMEN.Kleber();
+    for (var sn = 0; sn < 70; sn++) { var sx = -140 + zuf() * 280, sz = flussZ(sx) + (zuf() - 0.5) * 22, gs = 0.35 + zuf() * 0.7; if (abstandWeg(sx, sz) < 3.4) continue; KS.farbe([0xa8a498, 0x918d84, 0xb9b09c][sn % 3], 0.9 + zuf() * 0.2).knubbel(gs, sx, boden(sx, sz) + gs * 0.15, sz, 0.16, 1, 0.62, sn); if (sn % 3 === 0) KS.farbe(0x748f42).knubbel(gs * 0.62, sx + 0.05, boden(sx, sz) + gs * 0.42, sz, 0.25, 0, 0.5, sn); }
+    szene.add(KS.netz());
 
     R = REITEN.neu(KERN.pferd, { hoehe: hoehe, grenze: grenze, drehung: 1.6 });
     gebaut = true;

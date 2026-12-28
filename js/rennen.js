@@ -11,7 +11,7 @@ WELTEN.rennen = (function () {
   var NAMEN = ['Lotte auf Pfeil', 'Mia auf Komet', 'Emma auf Sturmwind', 'Paula auf Rakete', 'Greta auf Wolke'];
   var FELLE = ['fuchs', 'rappe', 'schimmel', 'dunkel', 'falbe'];
   var gebaut = false, szene, kamera, sonne, opt = {}, feld = [], ich = null;
-  var modus = 'aus', uhr = 0, einlauf = [], stopp = null, fertigZeit = 0, zuschauer = null, zeit = 0;
+  var modus = 'aus', uhr = 0, einlauf = [], stopp = null, fertigZeit = 0, stadion = null, startbox = null, zeit = 0;
 
   // Punkt auf der Bahn: u = Strecke entlang der Bahnmitte, ab = Abstand von der Mitte nach aussen
   function bahn(u, ab, ziel) {
@@ -23,65 +23,111 @@ WELTEN.rennen = (function () {
     else { a = (u - 2 * L - Math.PI * R) / R; ziel.x = -L / 2 - Math.sin(a) * r; ziel.z = -Math.cos(a) * r; ziel.kurs = Math.atan2(-Math.cos(a), Math.sin(a)); ziel.kurve = true; }
     return ziel;
   }
-  function umriss(r, n) {
-    var p = [], i;
-    for (i = 0; i <= n; i++) { var a = Math.PI * i / n; p.push([L / 2 + Math.sin(a) * r, Math.cos(a) * r]); }
-    for (i = 0; i <= n; i++) { var b = Math.PI * i / n; p.push([-L / 2 - Math.sin(b) * r, -Math.cos(b) * r]); }
-    p.push(p[0]);
-    return p;
+  // Die Bahn ist ein Band aus kurzgemähtem Gras: helle und dunkle Streifen vom Mähen, innen am Geländer von vielen Hufen braun getreten
+  function baueBahn() {
+    var ort = [], far = [], ind = [], N = Math.round(RUNDE / 3), Q = 10, p = {}, F = new THREE.Color(), braun = new THREE.Color(0x9a8350), zf = FORMEN.zufall(3);
+    for (var i = 0; i <= N; i++) for (var k = 0; k <= Q; k++) {
+      var u = i / N * RUNDE, ab = -W - 0.3 + k / Q * (2 * W + 0.6); bahn(u === RUNDE ? 0 : u, ab, p); ort.push(p.x, 0.03, p.z);
+      F.set(Math.floor(i / 4) % 2 ? 0xa2dc6c : 0x64a43e); F.lerp(braun, (k < 5 ? 0.42 * (1 - k / 5) : 0) + zf() * 0.07); far.push(F.r, F.g, F.b);
+      if (i < N && k < Q) { var a = i * (Q + 1) + k; ind.push(a, a + 1, a + Q + 1, a + 1, a + Q + 2, a + Q + 1); }
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(far, 3)); g.setIndex(ind);
+    var nor = new Float32Array(ort.length); for (i = 1; i < nor.length; i += 3) nor[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    var m = new THREE.Mesh(g, NATUR.koernig(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.9)); m.receiveShadow = true; szene.add(m);
+  }
+  // Rennbahn-Geländer: ein weißes Rohr auf schrägen Stützen, in vier Stücken
+  function baueGelaender() {
+    var S = [0, 1, 2, 3].map(function () { return FORMEN.Kleber(); }), p = {}, q = {}, f = {}, N = Math.round(RUNDE / 4);
+    [-1, 1].forEach(function (s) {
+      for (var i = 0; i < N; i++) {
+        bahn(i / N * RUNDE, s * (W + 0.35), p); bahn((i + 1) / N * RUNDE, s * (W + 0.35), q); bahn(i / N * RUNDE, s * (W + 0.75), f);
+        var K = S[(p.x > 0 ? 1 : 0) + (p.z > 0 ? 2 : 0)];
+        K.farbe(0xfbfaf5).stab([p.x, 1.12, p.z], [q.x, 1.12, q.z], 0.075, 7).stab([f.x, 0, f.z], [f.x, 0.72, f.z], 0.045, 6).stab([f.x, 0.72, f.z], [p.x, 1.08, p.z], 0.045, 6);
+      }
+    });
+    S.forEach(function (K) { szene.add(K.netz()); });
   }
 
   function baue() {
+    var zuf = FORMEN.zufall(11), i, w, x, z, PI = Math.PI, zx = -L / 2 + START;      // zx = hier ist das Ziel (und der Start)
     szene = new THREE.Scene();
-    sonne = BAU.licht(szene, { schatten: 45, nebelNah: 120, nebelFern: 420 });
+    sonne = BAU.licht(szene, { schatten: 45, nebelNah: 130, nebelFern: 460, bodenLicht: 0xa8b078 });
     kamera = REITEN.neueKamera();
-    var wiese = BAU.netz(new THREE.PlaneGeometry(700, 500), 0x6dbb52, szene); wiese.rotation.x = -Math.PI / 2; wiese.castShadow = false;
-    // Sandbahn: aeusseres Oval mit Loch
-    function oval(form, r) { form.moveTo(-L / 2, -r); form.lineTo(L / 2, -r); form.absarc(L / 2, 0, r, -Math.PI / 2, Math.PI / 2, false); form.lineTo(-L / 2, r); form.absarc(-L / 2, 0, r, Math.PI / 2, Math.PI * 1.5, false); }
-    var form = new THREE.Shape(), loch = new THREE.Path();
-    oval(form, R + W); oval(loch, R - W); form.holes.push(loch);
-    var sand = BAU.netz(new THREE.ShapeGeometry(form, 40), 0xcfb27a, szene, 0, 0.03, 0); sand.rotation.x = -Math.PI / 2; sand.castShadow = false;
-    szene.add(BAU.zaun(umriss(R - W - 0.3, 26), { hoehe: 1.1, abstand: 4, latten: 1 }));
-    szene.add(BAU.zaun(umriss(R + W + 0.3, 30), { hoehe: 1.1, abstand: 4, latten: 1 }));
-    // Ziellinie und Zielpfosten
-    var linie = BAU.netz(new THREE.PlaneGeometry(0.5, 2 * W), new THREE.MeshBasicMaterial({ color: 0xffffff }), szene, -L / 2 + START, 0.05, R); linie.rotation.x = -Math.PI / 2;
-    BAU.walze(0.12, 0.12, 6, 0xe5412d, szene, -L / 2 + START, 3, R - W - 0.8);
-    var scheibe = BAU.walze(0.7, 0.7, 0.1, 0xffffff, szene, -L / 2 + START, 6, R - W - 0.8, 20); scheibe.rotation.x = Math.PI / 2;
-    var ziel = BAU.tafel('ZIEL', 0.9, { grund: '#e5412d', farbe: '#ffffff' }); ziel.position.set(-L / 2 + START, 7.3, R - W - 0.8); szene.add(ziel);
-    // Tribuene mit Zuschauern
-    var tx = -L / 2 + START + 6, tz = R + W + 5;
-    for (var st = 0; st < 6; st++) BAU.kasten(70, 0.7, 1.6, 0xb9b2a4, szene, tx, 0.35 + st * 0.7, tz + st * 1.6);
-    BAU.kasten(70, 0.3, 11, 0xa9432f, szene, tx, 8.4, tz + 4.5);
-    for (var pf = 0; pf < 6; pf++) BAU.walze(0.15, 0.15, 8.4, 0x7a7f86, szene, tx - 35 + pf * 14, 4.2, tz + 9.6, 8);
-    var n = 330, farben = [0xe84393, 0x1f6fd0, 0xf1c40f, 0x27ae60, 0xe5412d, 0xf5f5f5, 0x8e44ad, 0xff8a3c];
-    zuschauer = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.75, 0.4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), n);
-    zuschauer.userData.pos = [];
-    var d = new THREE.Object3D();
-    for (var i = 0; i < n; i++) {
-      var reihe = i % 6, px = tx - 34 + Math.floor(i / 6) * 1.25 + (reihe % 2) * 0.4;
-      zuschauer.userData.pos.push([px, 1.05 + reihe * 0.7, tz + reihe * 1.6, Math.random() * 6]);
-      d.position.set(px, 1.05 + reihe * 0.7, tz + reihe * 1.6); d.updateMatrix(); zuschauer.setMatrixAt(i, d.matrix);
-      zuschauer.setColorAt(i, new THREE.Color(farben[(i * 7 + reihe) % farben.length]));
-    }
-    szene.add(zuschauer);
-    for (var f = 0; f < 8; f++) { var fl = BAU.flagge([0xe5412d, 0xf1c40f, 0x1f6fd0][f % 3], 5); fl.position.set(tx - 35 + f * 10, 0, tz - 2.2); szene.add(fl); }
-    // Entfernungsschilder
-    [400, 300, 200, 100].forEach(function (m) {
-      var p = bahn(START + RUNDE - m, -W - 1.6, {});
-      var t = BAU.tafel(m + ' m', 0.7, { grund: '#ffffff', farbe: '#1f3a93' }); t.position.set(p.x, 1.9, p.z); t.rotation.y = p.kurs + Math.PI; szene.add(t);
-      BAU.walze(0.06, 0.06, 1.6, 0xffffff, szene, p.x, 0.8, p.z, 6);
+    baueHimmel(szene); szene.add(baueWiese(520, 0x7fae4e));
+    baueBahn(); baueGelaender();
+    var K = FORMEN.Kleber(), B = NATUR.bewuchs(17);
+
+    // Ziellinie im Schachbrett, darüber der Zielbogen, innen der runde Zielspiegel und das Zielrichterhaus
+    for (i = 0; i < 2; i++) for (var r = 0; r < 20; r++) K.farbe((i + r) % 2 ? 0x22262e : 0xffffff).flaeche([[zx + i * 0.4 - 0.4, 0.05, R - W + r * 0.8 + 0.8], [zx + i * 0.4, 0.05, R - W + r * 0.8 + 0.8], [zx + i * 0.4, 0.05, R - W + r * 0.8], [zx + i * 0.4 - 0.4, 0.05, R - W + r * 0.8]]);
+    [R - W - 1.3, R + W + 1.3].forEach(function (pz) {
+      K.farbe(0xd9cfb8).kasten(0.9, 0.5, 0.9, zx, 0.25, pz, 0.03).farbe(0xf7f3e8).kasten(0.5, 7.2, 0.5, zx, 3.9, pz, 0.03).farbe(0xb8322a);
+      for (i = 0; i < 4; i++) K.kasten(0.53, 0.55, 0.53, zx, 1.3 + i * 1.5, pz, 0.03);
+      K.farbe(0xe2b23c).kugel(0.3, zx, 7.75, pz, 1, 1, 1, 12, 8);
     });
-    // Innenfeld: Teich und Baeume, aussen Wald
-    var teich = BAU.netz(new THREE.CircleGeometry(14, 28), new THREE.MeshStandardMaterial({ color: 0x4aa3df, roughness: 0.25 }), szene, 10, 0.04, 0); teich.rotation.x = -Math.PI / 2; teich.scale.set(1.8, 1, 1); teich.castShadow = false;
-    var baeume = [], zf = 11;
-    function zuf() { zf = (zf * 16807) % 2147483647; return zf / 2147483647; }
-    for (var b = 0; b < 26; b++) { var bx = -70 + zuf() * 140, bz = -22 + zuf() * 44; if (Math.hypot((bx - 10) / 1.8, bz) > 17) baeume.push([bx, 0, bz, 0.9 + zuf() * 0.8, zuf() < 0.3 ? 1 : 0]); }
-    for (var b2 = 0; b2 < 110; b2++) {
-      var w = zuf() * Math.PI * 2, rr = 1.12 + zuf() * 0.7, ax = Math.cos(w) * (L / 2 + R + W) * rr, az = Math.sin(w) * (R + W + 16) * rr * 1.25;
-      if (az > R + W && Math.abs(ax - tx) < 50) continue;
-      baeume.push([ax, 0, az, 1 + zuf() * 1.2, zuf() < 0.4 ? 1 : 0]);
+    K.farbe(0xf7f3e8).kasten(0.3, 1.5, 2 * W + 2.6, zx, 6.6, R, 0.03).farbe(0xb8322a).kasten(0.36, 0.14, 2 * W + 2.6, zx, 7.4, R).kasten(0.36, 0.14, 2 * W + 2.6, zx, 5.82, R).farbe(0xffffff);
+    [-1, 1].forEach(function (s) { K.an({ x: zx + s * 0.16, y: 6.6, z: R, dy: s * PI / 2 }, function () { K.schild('ZIEL', 5.2, 1.3, 0, 0, 0.02).schild('hof', 5.0, 0.62, -5.4, 0, 0.02).schild('hof', 5.0, 0.62, 5.4, 0, 0.02); }); });
+    K.an({ x: zx, z: R - W - 7.5 }, function () { klebeRichterturm(K); });
+    // Hecke und Blumenbeet innen am Ziel, gegenüber der Tribüne
+    for (i = 0; i < 74; i++) {
+      x = zx - 14 + i * 0.62; if (Math.abs(x - zx) < 1.2) continue;
+      K.farbe(0x3c7a36, 0.85 + zuf() * 0.3).knubbel(0.5, x, 0.4, R - W - 2.6, 0.3, 0, 1.05, i);
+      for (var bl = 0; bl < 4; bl++) FORMEN.bluete(K, x + zuf() * 0.6, 0.2 + zuf() * 0.14, R - W - 1.45 - zuf() * 0.6, 0.12, [[0xe5412d, 0xffffff], [0xffd23a, 0xf58a1f], [0xe667b4, 0xffffff]][Math.floor(i / 6) % 3][zuf() < 0.7 ? 0 : 1]);
     }
-    szene.add(BAU.wald(baeume));
+    // weiße Zelte neben der Tribüne, dazwischen Wimpel
+    var tx = zx + 6, tz = R + W + 5, FA = [0xe5412d, 0xffd23a, 0x1f6fd0, 0xffffff, 0x27ae60];
+    for (i = 0; i < 4; i++) {
+      x = tx + 44 + i * 6.5; klebeZelt(K, x, tz + 3, 0, 4.4, 4.4, 2.6, [0xb8322a, 0x1d6b45, 0x1f3a73, 0xe0a030][i]);
+      K.farbe(0x9a6b3f).kasten(3.4, 0.08, 0.8, x, 0.95, tz + 1.4).farbe(0xfbf7ec).kasten(3.3, 0.8, 0.7, x, 0.5, tz + 1.4);
+      for (var v = 0; v < 7; v++) K.farbe([0xe5412d, 0xffd23a, 0x7fb452, 0xf58a1f][(v + i) % 4]).kugel(0.13, x - 1.35 + v * 0.45, 1.1, tz + 1.35, 1, 0.9, 1, 8, 5);
+      if (i) klebeWimpel(K, [x - 6.5 + 2.2, 2.7, tz + 0.7], [x - 2.2, 2.7, tz + 0.7], 0.35, FA);
+    }
+    szene.add(K.netz(null, true));
+    // Entfernungsschilder: rot-weiße Pfosten mit runder Tafel
+    [400, 300, 200, 100].forEach(function (m) {
+      var p = bahn(START + RUNDE - m, -W - 1.9, {}), S = FORMEN.Kleber(), g = new THREE.Group();
+      for (var s = 0; s < 5; s++) S.farbe(s % 2 ? 0xffffff : 0xc8372d).walze(0.075, 0.075, 0.42, 0, s * 0.42, 0, 9);
+      S.farbe(0xc8372d).an({ y: 2.65, dx: PI / 2 }, function () { S.dreh([[0, -0.05], [0.72, -0.05], [0.72, 0.05], [0, 0.05]], 28, 0, 0, 0, true); }).farbe(0xffffff).scheibe('weiss', 0.62, 0, 2.65, 0.06, 26).an({ dy: PI }, function () { S.scheibe('weiss', 0.62, 0, 2.65, 0.06, 26); });
+      g.add(S.netz());
+      [0, PI].forEach(function (d) { var t = BAU.tafel(m + ' m', 0.42, { grund: null, rand: 4, farbe: '#1f3a93', schrift: 80 }); t.position.set(0, 2.65, d ? -0.075 : 0.075); t.rotation.y = d; g.add(t); });
+      g.position.set(p.x, 0, p.z); g.rotation.y = p.kurs + PI; szene.add(g);
+    });
+    // Startmaschine: sechs Boxen nebeneinander. Wenn alle losgelaufen sind, wird sie weggefahren.
+    var M = FORMEN.Kleber();
+    for (i = 0; i <= 6; i++) {
+      z = -W + 0.5 + i * 2.2;
+      M.farbe(0x1d6b45).kasten(3.3, 0.16, 0.14, -0.9, 2.25, z).farbe(0xf2eee2).kasten(3.1, 0.72, 0.16, -0.9, 1.1, z, 0.06).farbe(0x1d6b45);
+      [0.7, -2.5].forEach(function (q) { M.kasten(0.16, 2.3, 0.16, q, 1.15, z); });
+      M.farbe(0x2a2d33).an({ x: -0.9, y: 0.16, z: z, dx: PI / 2 }, function () { M.walze(0.16, 0.16, 0.12, 0, -0.06, 0, 10); });
+      if (i < 6) M.farbe(0xffffff).kasten(0.1, 0.52, 0.52, 0.72, 2.75, z + 1.1).an({ x: 0.78, y: 2.75, z: z + 1.1, dy: PI / 2 }, function () { M.schild('nr' + (i + 1), 0.48, 0.48, 0, 0, 0); }).an({ x: 0.66, y: 2.75, z: z + 1.1, dy: -PI / 2 }, function () { M.schild('nr' + (i + 1), 0.48, 0.48, 0, 0, 0); });
+    }
+    M.farbe(0x1d6b45).kasten(0.2, 0.22, 13.4, 0.7, 2.4, -W + 7.1).kasten(0.2, 0.22, 13.4, -2.5, 2.4, -W + 7.1);
+    startbox = M.netz(); startbox.position.set(zx, 0, R); szene.add(startbox);
+
+    // Tribüne mit Zuschauern (js/stadion.js)
+    stadion = baueStadion({ ecken: false, titel: 'RENNBAHN SONNENTAL', masse: { reihen: 4 }, tribuenen: [[54, tx, tz, 0]] });
+    szene.add(stadion.gruppe);
+
+    // Innenfeld: Teich mit Schilf und Seerosen
+    var ufer = new THREE.Mesh(new THREE.CircleGeometry(15.2, 36), NATUR.koernig(new THREE.MeshLambertMaterial({ color: 0x9c9258 }), 1.2)); ufer.rotation.x = -PI / 2; ufer.position.set(10, 0.0, -2); ufer.scale.set(1.75, 1, 1); ufer.receiveShadow = true; szene.add(ufer);
+    var teich = new THREE.Mesh(new THREE.CircleGeometry(14.3, 40), NATUR.wasser('kreis')); teich.rotation.x = -PI / 2; teich.position.set(10, 0.05, -2); teich.scale.set(1.75, 1, 1); szene.add(teich);
+    for (i = 0; i < 150; i++) { w = zuf() * 6.28; var br = 13.7 + zuf() * 2; if (Math.sin(w * 2 + 1) > -0.35) B.halme(10 + Math.cos(w) * br * 1.75, -2 + Math.sin(w) * br, 1.2 + zuf() * 0.7, 'schilf'); }
+    // Gras und Blumen am Geländer, Blumeninseln im Innenfeld
+    var p = {};
+    for (i = 0; i < 1300; i++) { bahn(zuf() * RUNDE, (zuf() < 0.5 ? -1 : 1) * (W + 0.95 + zuf() * zuf() * 3), p); if (p.z > 0 && Math.abs(p.x - tx) < 38 && p.z > R) continue; if (i % 4) B.halme(p.x, p.z, 0.55 + zuf() * 0.5); else B.blume(p.x, p.z, [0xffffff, 0xffd23a, 0xf28ab8, 0xe5412d][i % 16 / 4], 1.4); }
+    for (i = 0; i < 9; i++) { x = -78 + zuf() * 156; z = -26 + zuf() * 40; if (Math.hypot((x - 10) / 1.75, z + 2) < 19) continue; var fb = [0xffffff, 0xffd23a, 0xe5412d, 0x9b7be0][i % 4]; for (var k2 = 0; k2 < 46; k2++) { w = zuf() * 6.28; var rb = Math.sqrt(zuf()) * 4; if (k2 % 3) B.blume(x + Math.cos(w) * rb, z + Math.sin(w) * rb, fb, 1.6); else B.halme(x + Math.cos(w) * rb, z + Math.sin(w) * rb, 1); } }
+    // Bäume innen locker, außen ein Wald mit Lücken, davor Büsche
+    var baeume = [];
+    function baum(bx, bz, gr, art) { baeume.push([bx, 0, bz, gr, art]); if (art < 4) B.fleck(bx, bz, 2.4 * gr, 0x4a6b33, 0.5); }
+    for (i = 0; i < 26; i++) { x = -76 + zuf() * 152; z = -24 + zuf() * 40; if (Math.hypot((x - 10) / 1.75, z + 2) > 18 && Math.hypot(x - zx, z - 26) > 9) baum(x, z, 0.8 + zuf() * 0.6, i % 3 === 0 ? 4 : zuf() < 0.25 ? 1 : 0); }
+    for (i = 0; i < 250; i++) {
+      w = zuf() * PI * 2; var rr = 1.12 + zuf() * 0.7; x = Math.cos(w) * (L / 2 + R + W) * rr; z = Math.sin(w) * (R + W + 16) * rr * 1.25;
+      if (z > R + W && x > tx - 44 && x < tx + 72 && z < R + W + 22) continue;
+      baum(x, z, 1 + zuf() * 0.9, i % 3 === 0 ? 4 : i % 11 === 0 ? 3 : zuf() < 0.35 ? 1 : 0);
+    }
+    B.fertig(szene);
+    // nah an der Bahn die schönen Bäume, weiter weg die einfachen
+    function nah(b) { return Math.hypot(Math.max(0, Math.abs(b[0]) - L / 2), b[2]) < R + W + 12; }
+    szene.add(BAEUME.wald(baeume.filter(nah), { stuecke: 6, fern: false })); szene.add(BAEUME.wald(baeume.filter(function (b) { return !nah(b); }), { stuecke: 6, fern: true, schatten: false }));
     // Gegner
     for (var g = 0; g < 5; g++) {
       var tier = HERDE.bauePferd({ fell: FELLE[g], saat: 20 + g });
@@ -119,6 +165,7 @@ WELTEN.rennen = (function () {
     kamera.userData.sprung = true;
     modus = 'start';
     feld.forEach(function (h) { stelle(h, 0, 0.016); });
+    startbox.visible = true;
     if (stopp) stopp();
     stopp = REITEN.countdown(function () { modus = 'rennen'; });
     document.body.className = 'im-welt welt-rennen mit-lenken mit-tempo';
@@ -205,12 +252,10 @@ WELTEN.rennen = (function () {
     k.x = p.x; k.z = p.z; k.kurs = p.kurs;
     REITEN.folge(kamera, k, dt, { hinten: 9.5, hoch: 4.6, vor: 8 });
     sonne.folge(p.x, 0, p.z);
-    // Zuschauer huepfen
-    if (zuschauer && Math.abs(p.x + L / 2 - START) < 90) {
-      var d = dm, pos = zuschauer.userData.pos, wild = modus === 'ziel' || ziel - ich.u < 120 ? 1 : 0.25;
-      for (var i = 0; i < pos.length; i++) { d.position.set(pos[i][0], pos[i][1] + Math.max(0, Math.sin(zeit * 9 + pos[i][3])) * 0.22 * wild, pos[i][2]); d.updateMatrix(); zuschauer.setMatrixAt(i, d.matrix); }
-      zuschauer.instanceMatrix.needsUpdate = true;
-    }
+    // Die Zuschauer freuen sich: beim Vorbeireiten ein bisschen, auf den letzten Metern richtig
+    if (Math.abs(p.x + L / 2 - START) < 90 && p.z > 0) stadion.jubel(modus === 'ziel' || ziel - ich.u < 120 ? 1 : 0.3, 0.6);
+    stadion.bewege(dt, zeit);
+    if (startbox.visible && ich.u > START + 45) startbox.visible = false;
     // Anzeige
     var rang = feld.slice().sort(function (a, b) { return (b.imZiel ? 1e6 - b.zielZeit : b.u) - (a.imZiel ? 1e6 - a.zielZeit : a.u); });
     var platz = rang.indexOf(ich) + 1;
@@ -221,7 +266,6 @@ WELTEN.rennen = (function () {
       if (fertigZeit > 3.2) zeigeErgebnis(rang);
     }
   }
-  var dm = new THREE.Object3D();
 
   function zeigeErgebnis(rang) {
     modus = 'fertig';

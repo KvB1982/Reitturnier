@@ -145,58 +145,21 @@ var BAU = (function () {
     return g;
   }
 
-  // Baeume als InstancedMesh: liste = [[x, y, z, groesse, art], ...]  art: 0 Laubbaum, 1 Tanne
-  // opt: { fern: true (immer die ganz einfachen Baeume), schatten: false }
-  function wald(liste, opt) {
-    opt = opt || {};
-    var g = new THREE.Group();
-    var laub = liste.filter(function (b) { return !b[4]; }), tanne = liste.filter(function (b) { return b[4]; });
-    var d = new THREE.Object3D();
-    function teil(geo, material, daten, fn) {
-      if (!daten.length) return;
-      var im = new THREE.InstancedMesh(geo, material, daten.length);
-      daten.forEach(function (b, i) { fn(b, i); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
-      im.castShadow = true; im.receiveShadow = true;
-      im.computeBoundingSphere(); im.frustumCulled = true;      // die Bäume stehen fest: nur malen, wenn sie im Bild sind
-      g.add(im);
-      return im;
-    }
-    var gruen = [0x3f8f3a, 0x4a9c40, 0x357a33, 0x5aa648];
-    teil(new THREE.CylinderGeometry(0.22, 0.32, 2.4, 7), mat(0x6b4a2a), laub, function (b) { d.position.set(b[0], b[1] + 1.2 * b[3], b[2]); d.scale.setScalar(b[3]); d.rotation.set(0, 0, 0); });
-    var krone = teil(new THREE.IcosahedronGeometry(1.9, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), laub, function (b, i) {
-      d.position.set(b[0], b[1] + 3.6 * b[3], b[2]); d.scale.set(b[3] * (0.9 + (i % 3) * 0.12), b[3] * (0.85 + (i % 4) * 0.08), b[3]); d.rotation.set(0, i * 1.7, 0);
-    });
-    if (krone) laub.forEach(function (b, i) { krone.setColorAt(i, new THREE.Color(gruen[i % 4])); });
-    teil(new THREE.CylinderGeometry(0.16, 0.26, 1.6, 6), mat(0x5a3d22), tanne, function (b) { d.position.set(b[0], b[1] + 0.8 * b[3], b[2]); d.scale.setScalar(b[3]); d.rotation.set(0, 0, 0); });
-    var nadeln = new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: 1, flatShading: true });
-    [[1.7, 3.0, 2.4], [1.3, 2.6, 4.0], [0.9, 2.2, 5.5]].forEach(function (e) {
-      teil(new THREE.ConeGeometry(e[0], e[1], 8), nadeln, tanne, function (b, i) { d.position.set(b[0], b[1] + e[2] * b[3], b[2]); d.scale.setScalar(b[3]); d.rotation.set(0, i, 0); });
-    });
-    // schoenere Baeume als 3D-Modelle; die einfachen bleiben stehen, bis alles geladen ist
-    if (typeof MODELLE3D !== 'undefined' && !MODELLE3D.aus()) {
-      var alt = g.children.slice(), offen = 0, fern = liste.length > 120 || opt.fern ? '_xl' : '_l', sorten = {};   // grosse Waelder bekommen die ganz einfachen Baeume
-      sorten['eiche' + fern] = [[], 5.8]; sorten['birke' + fern] = [[], 6.4]; sorten['tanne' + fern] = [[], 6.8];
-      laub.forEach(function (b, i) { sorten[(i % 4 === 3 ? 'birke' : 'eiche') + fern][0].push(b); });
-      tanne.forEach(function (b) { sorten['tanne' + fern][0].push(b); });
-      Object.keys(sorten).forEach(function (n) {
-        if (!sorten[n][0].length) return;
-        offen++;
-        MODELLE3D.streue(n, g, sorten[n][0], sorten[n][1], function (neu) {
-          if (liste.length > 450 || opt.schatten === false) neu.children.forEach(function (t) { t.castShadow = false; });     // ferne Landschaft: Schatten sparen
-          if (--offen === 0) alt.forEach(function (a) { a.visible = false; });
-        });
-      });
-    }
-    return g;
-  }
+  // Bäume: liste = [[x, y, z, groesse, art], ...], alles Weitere steht in js/baeume.js
+  function wald(liste, opt) { return BAEUME.wald(liste, opt); }
 
-  // rot-weisse oder gruene Flagge an einer Stange
+  // Flagge an einer weißen Stange mit goldenem Knauf; das Tuch ist gewellt, alles zusammen ist eine Form
   function flagge(farbe, hoehe) {
-    var g = new THREE.Group();
+    var g = new THREE.Group(), K = FORMEN.Kleber(), i;
     hoehe = hoehe || 2.4;
-    walze(0.04, 0.04, hoehe, 0xf4f1e8, g, 0, hoehe / 2, 0, 6);
-    var f = netz(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: farbe, side: THREE.DoubleSide, roughness: 0.9 }), g, 0.37, hoehe - 0.26, 0);
-    f.castShadow = false;
+    K.farbe(0x8d877b).dreh([[0.13, 0], [0.1, 0.07], [0, 0.08]], 9);
+    K.farbe(0xf7f5ef).stab([0, 0, 0], [0, hoehe, 0], 0.035, 7, 0.026).farbe(0xe2b23c).kugel(0.06, 0, hoehe + 0.04, 0, 1, 1, 1, 8, 6);
+    function p(u, v) { return [0.03 + u * 0.82, hoehe - 0.06 - v * 0.5 - u * 0.07, Math.sin(u * 6.5 + v * 0.6) * 0.075 * u]; }
+    for (i = 0; i < 7; i++) {
+      var a = i / 7, b = (i + 1) / 7, h0 = 0.88 + 0.12 * Math.cos(a * 6.5), h1 = 0.88 + 0.12 * Math.cos(b * 6.5);
+      K.farbe(farbe).flaeche([p(a, 1), p(b, 1), p(b, 0), p(a, 0)], [h0, h1, h1, h0]).flaeche([p(b, 1), p(a, 1), p(a, 0), p(b, 0)], [h1 * 0.85, h0 * 0.85, h0 * 0.85, h1 * 0.85]);
+    }
+    g.add(K.netz());
     return g;
   }
 
