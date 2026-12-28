@@ -230,11 +230,13 @@ var BAEUME = (function () {
     return formen[k];
   }
 
+  var STAMM = { laub: 0.265, linde: 0.265, birke: 0.17, pappel: 0.2, tanne: 0.18, apfel: 0.18 };
   function wald(liste, opt) {
     opt = opt || {};
     var g = new THREE.Group(), fern = opt.fern === undefined ? liste.length > 260 : opt.fern, haufen = {}, d = new THREE.Object3D(), F = new THREE.Color(), n = opt.stuecke || 1;
     liste.forEach(function (b, i) {
-      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : a === 5 ? 'strauch' : a === 6 ? 'apfel' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
+      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : a === 5 ? 'strauch' : a === 6 ? 'apfel' : a === 7 ? 'laub' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
+      if (opt.stamm && a !== 4 && a !== 5) opt.stamm(b, (STAMM[sorte] + Math.max(0, b[3] - 1.3) * 0.012) * b[3], sorte === 'tanne' ? 2 * b[3] : 0);      // wie dick ist der Stamm in Kopfhöhe, wie weit reichen unten die Zweige (js/anbinden.js)
       var st = n > 1 ? Math.floor((Math.atan2(b[2] - (opt.mz || 0), b[0] - (opt.mx || 0)) / PI2 + 1) * n) % n : 0;
       (haufen[sorte + '/' + st] = haufen[sorte + '/' + st] || []).push([b, i]);
     });

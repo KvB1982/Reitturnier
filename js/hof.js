@@ -436,7 +436,7 @@ WELTEN.hof = (function () {
         if (baeume.length > vorher) baeume[vorher][1] = landY(bx, bz);
       }
     });
-    szene.add(BAU.wald(baeume));
+    szene.add(BAU.wald(baeume, { stamm: function (b, r, krone) { ANBINDEN.melde(b[0], b[2] - LAND.DZ, r, krone); } }));
     // Blumen auf den Wiesen des Hofs (kleine Gruppen; gebaut werden sie unten beim Bewuchs)
     var blumenOrte = [];
     for (var f = 0; f < 160; f++) {
@@ -616,7 +616,7 @@ WELTEN.hof = (function () {
     MODELLE3D.setze('sattelbock', szene, { x: 9.3, z: 4.2, hoehe: 1.25 }); MODELLE3D.setze('putzkiste', szene, { x: 9.2, z: 5.6, dreh: -Math.PI / 2, hoehe: 0.75 });
     waende.push([8.6, 3.4, 9.9, 6.2]);
     var aepfel = [[19.6, -19.5, 4.6], [6.6, -18.6, 4.2], [23.4, -13.6, 3.9]];
-    aepfel.forEach(function (a) { kreise.push([a[0], a[1], 0.45, 0, 0]); });
+    aepfel.forEach(function (a) { kreise.push([a[0], a[1], 0.45, 0, 0]); ANBINDEN.melde(a[0], a[1] - LAND.DZ, 0.175 * a[2] / 4.1); });
     szene.add(BAEUME.wald(aepfel.map(function (a, i) { return [a[0], 0, a[1], a[2] / 4.1, 6, i * 2.1]; }), { fern: false }));
   }
 
@@ -823,6 +823,15 @@ WELTEN.hof = (function () {
         stossHindernis(P, 0.55); stossStamm(P, 0.55);
         P.gang = P.tempo < 0.15 ? 'steh' : P.tempo < 2.7 ? 'schritt' : 'trab';
         t.setzeKopfTief(0);
+      } else if (art === 'baum') {
+        // am Baum angebunden (js/anbinden.js): Es geht die paar Schritte zum Stamm, zupft Gras und wartet
+        var AH = ANBINDEN.hin(P, P.baum, dt);
+        P.tempo += (AH.wunsch - P.tempo) * Math.min(1, dt * 5); if (P.tempo < 0.05 && P.baum.da) P.tempo = 0;
+        P.kurs += AH.lenk * 1.8 * dt;
+        P.x += Math.sin(P.kurs) * P.tempo * dt; P.z += Math.cos(P.kurs) * P.tempo * dt;
+        P.gang = P.tempo < 0.15 ? 'steh' : 'schritt';
+        P.blick += ((P.baum.da ? ANBINDEN.kopfTief(zeit, pferde.indexOf(P)) : 0) - P.blick) * Math.min(1, dt * 3); t.setzeKopfTief(P.blick);
+        P.st.hunger = Math.max(0, P.st.hunger - dt * 0.001);
       } else if (art === 'putzplatz' || art === 'steh') {
         P.gang = 'steh'; t.setzeKopfTief(0);
       } else if (art === 'geritten') {
@@ -887,6 +896,7 @@ WELTEN.hof = (function () {
       t.wurzel.rotation.y = P.kurs;
       if (P.nick !== undefined) t.koerper.rotation.x = P.nick;
       t.bewege(P.gang, P.phase, 1, P.sprungQ >= 0 ? P.sprungQ : -1, dt);
+      if (P.seil) { if (art === 'baum' && t.wurzel.visible) P.seil.zeige(P.baum.baum.x, P.hoch || 0, P.baum.baum.z, P.baum.baum.r, t, P.baum.baum.krone); else P.seil.weg(); }
     });
     if (orte.karussell) orte.karussell.rotation.y += dt * 1.5 / (ORT.maschine.r - 1.6);
   }
@@ -1107,7 +1117,7 @@ WELTEN.hof = (function () {
     if (modus !== 'frei' || S.reitet) return null;
     if (S.fuehrt) return S.fuehrt;
     var best = null, bd = 2.6;
-    pferde.forEach(function (P) { if (P.ort !== 'weide') return; var e = Math.hypot(P.x - S.x, P.z - S.z); if (e < bd) { bd = e; best = P; } });
+    pferde.forEach(function (P) { if (P.ort !== 'weide' && P.ort !== 'baum') return; var e = Math.hypot(P.x - S.x, P.z - S.z); if (e < bd) { bd = e; best = P; } });
     return best;
   }
   function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z) || !!HAEUSER.imHaus(S.x, S.z) || STALLBAU.imFluegel(S.x, S.z); }
@@ -1216,7 +1226,10 @@ WELTEN.hof = (function () {
     if (P && HOFLEBEN.krank(P)) { zurueckSchieben(); KERN.meldung(P.def.name + ' ist krank und bleibt besser auf dem Hof.', 'knapp'); return; }
     if (P && ZUCHT.schont(P)) { zurueckSchieben(); KERN.meldung(P.def.name + ' bleibt auf dem Hof, sie wird geschont.', 'knapp'); return; }
     if (ritt) steigeAb(true);
-    if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt, durch: durch } });
+    var DF = draussenFest(), fest = null;
+    if (DF && !P && !S.rad) { P = DF; fest = DF.fest; P.ort = 'hand'; P.hoch = 0; P.fest = null; S.fuehrt = P; }          // draußen wartet das angebundene Pferd: Man geht zu ihm hinaus
+    else if (DF && P) { inBox(DF); DF.fest = null; zeigeZustand(DF, true); KERN.meldung('🪢 Mia hat ' + DF.def.name + ' vom Baum geholt und in die Box gebracht.', 'gut'); }
+    if (P) losreiten('ausritt', 'ausritt', { extra: { vomHof: true, reitet: ritt, zuFuss: !ritt, durch: durch, fest: fest } });
     else WELTEN.ausritt.start({ ohnePferd: true, vomHof: true, hof: true, durch: durch, zurueck: function (erg) { HOFTAG.vergeht(erg && erg.durch && typeof erg.durch === 'object' ? Math.min(0.5, (erg.dauer || 0) / UHR.sekProStunde) : 0.5); API.start({ zurueckVon: 'ausritt', durch: erg && erg.durch }); } });
   }
   // ---------- Fahrrad (js/fahrrad.js): aufsteigen, fahren, absteigen. Draußen im Land geht es in js/ausritt.js genauso weiter ----------
@@ -1391,6 +1404,7 @@ WELTEN.hof = (function () {
       vor(naechstes.x, naechstes.z, 2.6, naechstes.def.name + ' von der Weide holen', function () { nimm(naechstes); });
       vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, null, null, 'Geh auf die Koppel zu einem Pferd. Dort kannst du es mitnehmen oder gleich ohne Sattel aufsteigen und galoppieren.');
     } else vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, null, null, 'Hier wohnt das Fohlen. Führe ein Pferd auf die Koppel: Dort darfst du ohne Sattel aufsteigen und galoppieren.');
+    if (!P) pferde.forEach(function (Q) { if (Q.ort === 'baum') vor(Q.x, Q.z, 2.6, '🪢 ' + Q.def.name + ' losbinden', function () { nimm(Q); }); });
     HOFLEBEN.aktionen(vor, S, P);
     HOFTAG.aktionen(vor, S, P, function () { return beste; });
     HAEUSER.aktionen(vor, S, P);                       // Abendbrot (js/haeuser.js)
@@ -1408,13 +1422,32 @@ WELTEN.hof = (function () {
     return beste;
   }
 
+  // ---------- an einen Baum binden (js/anbinden.js) ----------
+  // fertig = das Pferd steht schon dort (man kommt zu Fuß von draußen herein): { baum, x, z, kurs, y } in Land-Metern
+  function bindeAn(P, T, fertig) {
+    if (S.fuehrt === P) S.fuehrt = null;
+    if (!P.seil) P.seil = ANBINDEN.strick(szene);
+    var B = { x: T.x, z: T.z + LAND.DZ, r: T.r };              // derselbe Baum in Hof-Metern
+    P.ort = 'baum'; P.tempo = 0; P.nick = 0; P.hoch = 0; P.tier.setzeZaum(true, false);
+    P.baum = ANBINDEN.platz(B, P.x, P.z);
+    if (fertig) { P.x = P.baum.x = fertig.x; P.z = P.baum.z = fertig.z + LAND.DZ; P.kurs = P.baum.kurs = fertig.kurs; P.baum.da = true; P.hoch = fertig.y - VERBUND.HOCH; P.tier.wurzel.visible = true; P.fest = fertig; }
+    else {
+      P.fest = null;
+      KERN.ton(330, 0.07, 'triangle', 0.14); KERN.ton(440, 0.09, 'triangle', 0.14, 0.14);
+      KERN.meldung('🪢 ' + P.def.name + ' ist angebunden und bleibt hier.', 'gut');
+    }
+  }
+  function amBaum() { return S.fuehrt && !imStall() && !aufKoppel(S.x, S.z) ? ANBINDEN.naechster(S.x, S.z - LAND.DZ) : null; }
+  // Steht ein Pferd draußen im Land angebunden?
+  function draussenFest() { return pferde.filter(function (P) { return P.ort === 'baum' && P.fest; })[0] || null; }
+
   // ---------- Pferd nehmen und abstellen ----------
   function nimm(P) {
     if (S.fuehrt) return;
     if (HOFLEBEN.fuehrtFohlen()) { KERN.meldung('Du hast schon das Fohlen am Strick. Bring es erst weg.', 'knapp'); return; }
     HOFTAG.loslassen();
     STURM.loslassen();
-    P.ort = 'hand'; P.tempo = 0;
+    P.ort = 'hand'; P.tempo = 0; P.hoch = 0; P.fest = null;
     P.tier.setzeZaum(true, false);
     P.tier.setzeKopfTief(0); P.blick = 0;
     S.fuehrt = P;
@@ -1487,6 +1520,7 @@ WELTEN.hof = (function () {
       // unterwegs das Pferd gewechselt? Dann kommt das andere mit nach Hause.
       var Q = erg && erg.pferdId ? pferde.filter(function (p) { return p.def.id === erg.pferdId; })[0] : null;
       if (Q && Q !== P) { inBox(P); P = Q; P.ort = 'hand'; P.tempo = 0; P.tier.setzeZaum(true, false); S.fuehrt = P; }
+      var angeb = erg && erg.fest;                 // es steht draußen angebunden: Man kommt ohne Pferd zurück (js/anbinden.js)
       // nach dem Reiten: Pferd ist etwas schmutziger, hungriger und fitter
       // nur kurz über den Hofrand hinaus und wieder herein? Dann zählt nur die Zeit, die man wirklich draußen war (umgerechnet mit der Uhr im Spiel, höchstens eine Stunde)
       var kurz = erg && erg.durch && typeof erg.durch === 'object', f = kurz ? Math.max(0, Math.min(1, (erg.dauer || 0) / UHR.sekProStunde)) : 1;
@@ -1495,8 +1529,9 @@ WELTEN.hof = (function () {
       P.st.fit = Math.min(1, (P.st.fit || 0) + 0.05 * f);
       HOFTAG.vergeht(f); if (richtig) HOFTAG.zaehle('ritt', 1);
       STAND.speichere();
+      if (angeb) bindeAn(P, angeb.baum, angeb);
       API.start({ zurueckVon: ort, durch: erg && erg.durch });
-      if (richtig) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
+      if (richtig && !angeb) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
       zeigeZustand(P, true);
       // im Sattel über den Hofrand hereingeritten: dann sitzt man auch auf dem Hof gleich wieder oben
       var d = erg && erg.durch;
@@ -1837,6 +1872,7 @@ WELTEN.hof = (function () {
       // Steht ein Hofkind in der Nähe? Dann kann man es ansprechen.
       var nahe = !S.reitet && !REDEN.offen() ? PERSONEN.inNaehe(S.x, S.z, REDE_NAH) : null;
       if (nahe) zw.push({ text: '💬 Mit ' + nahe.name + ' reden', tun: (function (id) { return function () { REDEN.starte(id); }; })(nahe.id) });
+      var AT = amBaum(); if (AT) zw.push({ text: '🪢 Anbinden', tun: function () { bindeAn(S.fuehrt, AT); } });
       zw = zw.concat(HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit());
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
       // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.

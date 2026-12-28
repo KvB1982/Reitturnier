@@ -875,7 +875,7 @@ var LAND = (function () {
       if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || rechteckAbstand(GESTUET, x, z) < 10 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
       if (wasserAbstand(x, z, 4) < 3 || strassenAbstand(x, z, 4) < 2.5 || imDorf(x, z, -8) || amHof(x, z, 4) || aufBruecke(x, z)) return false;
       liste.push([x, hoeheOhne(x, z) - 0.1, z, gr, tanne]);
-      baumMelden(x, z, 0.45 * gr);
+      baumMelden(x, z, 0.45 * gr, (tanne ? 0.17 : 0.25) * gr, tanne ? 1.8 * gr : 0);
       return true;
     }
     var versuche = 0;
@@ -909,7 +909,7 @@ var LAND = (function () {
         if (weg(x, z) || wasserAbstand(x, z, 4) < 2.5 || strassenAbstand(x, z, 4) < 2.2 || aufBruecke(x, z)) return;
         var key = Math.floor(x / 100) + ',' + Math.floor(z / 100);
         (tw[key] = tw[key] || []).push([x, hoeheOhne(x, z) - 0.15, z, gr, art]); twZahl++;
-        baumMelden(x, z, gr > 0.8 ? 0.5 : 0.3);
+        baumMelden(x, z, gr > 0.8 ? 0.5 : 0.3, (art === 3 ? 0.35 : 0.42) * gr, 0);
       }, zuf);
       for (k in tw) {
         var twg = baeume(tw[k]), tk = k.split(',').map(Number);
