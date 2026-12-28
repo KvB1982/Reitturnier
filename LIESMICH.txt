@@ -149,9 +149,7 @@ DAS SPIEL ERWEITERN
   im Browser neu laden (F5).
 
   Weitere Dateien:
-    modelle/      die fertigen 3D-Modelle (Pferd, Hindernisse), als Text verpackt.
-                  Loescht man die beiden Zeilen mit "modelle/" in index.html,
-                  erscheinen wieder das selbstgebaute Pferd und die alten Hindernisse.
+    modelle/      die fertigen 3D-Modelle (zum Beispiel das Pferd), als Text verpackt.
     js/pferd.js   Aussehen und Bewegung von Pferd und Reiterin im Springen
     js/stand.js   Spielstand (Muenzen, Zustand der Pferde, gekaufte Sachen)
     js/herde.js   Pferde fuer Hof und Rennen: Fellfarben, Schmutz, Gangarten
@@ -170,7 +168,10 @@ DAS SPIEL ERWEITERN
     js/rennen.js, js/gelaende.js, js/dressur.js, js/voltigieren.js   die Modi
     In js/config.js stehen auch die Hofpferde (HOF_PFERDE), die Artikel im
     Reitladen (LADEN) und die Preisgelder (PREISGELD).
-    js/platz.js   Reitplatz und die Hindernis-Arten
+    js/platz.js   Reitplatz im Springen: Licht, Himmel, Sand, Baeume
+    js/stadion.js Tribuenen, Zuschauer, Richterturm, Anzeigetafel, Flutlicht
+    js/hindernisse.js  die Hindernisse und ihre Themen, Start und Ziel
+    js/formen.js  Baukasten: klebt viele Formen zu einer zusammen
     js/spiel.js   Spielablauf, Punkte, Kamera
     css/style.css Aussehen von Menue und Anzeigen
 
@@ -213,6 +214,7 @@ VERWENDETE 3D-MODELLE (Lizenz CC BY 4.0, https://creativecommons.org/licenses/by
   - "Show jumping | Horse jumping obstacles" von Every 3D
     https://sketchfab.com/3d-models/show-jumping-horse-jumping-obstacles-67ff46cf20504428a1f7cf7c2e73ed3d
     Fuer das Spiel angepasst: Texturen verkleinert, Teile neu zusammengestellt und eingefaerbt.
+    (Wird seit dem 28.12.2026 nicht mehr benutzt.)
   - Gebaeude, Baeume, Moebel, Tiere und Fahrzeuge in modelle/umwelt/ wurden mit
     3D AI Studio (https://www.3daistudio.com) erzeugt und fuer das Spiel verkleinert.
     Im Menue laesst sich die Landschaft auf "Einfach (schneller)" stellen.

@@ -319,7 +319,7 @@ WELTEN.hof = (function () {
     if (typeof baueHindernis === 'function') {
       // Die Hindernisse stehen genau auf dem Reitweg der Hofkinder (hofkinder.js), damit die Pferde wirklich darüber springen.
       HOFKINDER.hindernisse().forEach(function (h, i) {
-        try { var hd = baueHindernis(h.art, h.h, i + 1); hd.gruppe.position.set(h.x, 0, h.z); hd.gruppe.rotation.y = h.k; szene.add(hd.gruppe); } catch (e) { /* ohne Deko */ }
+        try { var hd = baueHindernis(h.art, h.h, i + 1, true); hd.gruppe.position.set(h.x, 0, h.z); hd.gruppe.rotation.y = h.k; szene.add(hd.gruppe); } catch (e) { /* ohne Deko */ }
         // Durch ein Hindernis kann man nicht hindurchlaufen: fünf kleine Kreise entlang der Stange
         for (var q = -2; q <= 2; q++) { var hk = [h.x + Math.cos(h.k) * q * 1.05, h.z - Math.sin(h.k) * q * 1.05, 0.5, 0, 0]; kreise.push(hk); hindKreise.push(hk); }
       });
