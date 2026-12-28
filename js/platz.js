@@ -224,3 +224,35 @@ function baueReitplatz(szene) {
   szene.add(stadion.gruppe);
   return { stadion: stadion, haus: haus };
 }
+
+// ---------- Dächer und Mauern aus einzelnen Stücken ----------
+// Ein schräges Feld aus Schindeln: b breit (x), l lang (z, nach vorn hinunter). Die oberen Reihen liegen auf den unteren.
+function klebeSchindeln(K, b, l, farbe, reihen, saat) {
+  var zf = FORMEN.zufall(saat || 5), n = Math.max(2, Math.round(b / 0.42)), t = l / reihen;
+  K.farbe(0x6a4a2f).kasten(b, 0.05, l, 0, -0.045, 0, 0);
+  for (var i = 0; i < reihen; i++) for (var k = 0, x = -b / 2; k < n; k++) {
+    var w = b / n, z = -l / 2 + (i + 0.5) * t;
+    K.farbe(farbe, 0.84 + zf() * 0.3).an({ x: x + w / 2, y: 0.02, z: z, dx: 0.07 }, function () { K.kasten(w - 0.015, 0.045, t * 1.18 + (zf() - 0.5) * 0.04, 0, 0, 0, 0); });
+    x += w;
+  }
+}
+// Satteldach: First längs in x-Richtung, b lang, t tief, h hoch. y = 0 ist die Traufe.
+function klebeSatteldach(K, b, t, h, farbe, reihen) {
+  var l = Math.hypot(t / 2, h) + 0.12, w = Math.atan2(h, t / 2);
+  [0, Math.PI].forEach(function (dy, i) { K.an({ dy: dy }, function () { K.an({ y: h / 2, z: t / 4, dx: w }, function () { klebeSchindeln(K, b, l, farbe, reihen || 5, 7 + i); }); }); });
+  K.farbe(farbe, 0.8).stab([-b / 2 - 0.02, h + 0.05, 0], [b / 2 + 0.02, h + 0.05, 0], 0.075, 6);
+}
+// Mauer aus Ziegeln oder Feldsteinen: Quader b × h × t, Mitte unten bei (x, 0, z)
+function klebeZiegel(K, b, h, t, x, y, z, farbe, saat) {
+  var zf = FORMEN.zufall(saat || 3), R = Math.max(1, Math.round(h / 0.16)), i, k, s;
+  K.farbe(0xb0a596).kasten(b, h, t, x, y + h / 2, z, 0);
+  for (i = 0; i < R; i++) [[b, 0, t / 2], [t, 1, b / 2], [b, 2, t / 2], [t, 3, b / 2]].forEach(function (q) {
+    var n = Math.max(1, Math.round(q[0] / 0.32)), w = q[0] / n, y0 = y + (i + 0.08) * h / R, y1 = y + (i + 0.92) * h / R;
+    K.an({ x: x, z: z, dy: q[1] * Math.PI / 2 }, function () {
+      for (k = i % 2 ? -0.5 : 0; k < n; k++) {
+        var x0 = Math.max(0, k) * w + 0.012 - q[0] / 2, x1 = Math.min(n, k + 1) * w - 0.012 - q[0] / 2, v = q[2] + 0.012;
+        K.farbe(farbe, 0.82 + zf() * 0.34).flaeche([[x0, y0, v], [x1, y0, v], [x1, y1, v], [x0, y1, v]]);
+      }
+    });
+  });
+}

@@ -393,7 +393,7 @@ WELTEN.ausritt = (function () {
       karte: function (html, knoepfe) { if (modus !== 'karte') dorfVorher = modus; dorfOffen = true; modus = 'karte'; M.eigen = 0; M.wunsch = 0; KERN.zeigeKarte('mitte', html, knoepfe); },
       zu: function () { KERN.schliesseKarte(); dorfOffen = false; if (modus === 'karte') modus = dorfVorher; } });
     NATUR.berge(szene, MITTE[0], MITTE[1], 1900, 4);
-    himmel = NATUR.himmel(szene, { wolken: 18, voegel: 4, hoch: 22 });
+    himmel = NATUR.himmel(szene, { voegel: 4, hoch: 22 });
     // Wasser: See und Bach
     var wm = NATUR.wasser('band');
     var wasser = new THREE.Mesh(new THREE.CircleGeometry(SEE[2] + 12, 40), NATUR.wasser());
@@ -465,8 +465,8 @@ WELTEN.ausritt = (function () {
       if (i % 5 === 0 && felsen.length < 26) { felsen.push([qx, qh - 0.25, qz, 0.7 + qg * 1.5, 0, qg * 6]); baum(qx, qz, 0.5 + qg * 0.9); }
       else if (buesche.length < 120) { buesche.push([qx, qh - 0.1, qz, 0.75 + qg * 0.7, 0, qg * 6]); baum(qx, qz, 0.55); }
     }
-    MODELLE3D.streue('felsen', szene, felsen, 1.5); MODELLE3D.streue('busch', szene, buesche, 1.4);
-    if (MODELLE3D.aus()) buesche.forEach(function (b) { BAU.netz(new THREE.IcosahedronGeometry(0.8 * b[3], 0), 0x3f8f3a, szene, b[0], b[1] + 0.5, b[2]); });
+    szene.add(BAEUME.felsen(felsen));
+    szene.add(BAEUME.wald(buesche.map(function (b) { return [b[0], b[1], b[2], b[3] * 1.15, 4, b[5]]; }), { fern: true }));
 
     // ----- Schilder und Sterne über den Orten -----
     ORTE.forEach(function (o) {
@@ -626,7 +626,9 @@ WELTEN.ausritt = (function () {
       schilf.push([sx, WASSER - 0.15, sz, 0.8 + zuf() * 0.6, 0, zuf() * 6]);
     }
     fluss.p.forEach(function (q, j) { if (j % 3 === 1 && wegAbstand(q[0], q[1], 14) > 12 && strasse.abstand(q[0], q[1], 14) > 12) schilf.push([q[0] + (j % 2 ? 4.4 : -4.4), WASSER - 0.15, q[1] + 1.5, 0.8 + zuf() * 0.6, 0, zuf() * 6]); });
-    MODELLE3D.streue('schilf', szene, schilf, 1.9);
+    var SB = NATUR.bewuchs(51);
+    schilf.forEach(function (b, n) { for (var h = 0; h < 6; h++) { var w = n * 1.3 + h * 2.4, e = h ? 0.35 + (h % 3) * 0.28 : 0; SB.halme(b[0] + Math.cos(w) * e, b[2] + Math.sin(w) * e, b[3] * (1.5 + (h % 2) * 0.4), 'schilf', b[1]); } });
+    SB.fertig(szene);
     // Windmühle
     // Sie steht jetzt ein Stück neben dem Weg (vorher stand sie fast darauf), mit einem kleinen Mühlenhof davor: baueMuehlenhof
     var mu = new THREE.Group(); mu.position.set(MUEHLE.x, boden(MUEHLE.x, MUEHLE.z), MUEHLE.z); szene.add(mu);

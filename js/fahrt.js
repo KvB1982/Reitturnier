@@ -211,8 +211,7 @@ var FAHRT = (function () {
     MODELLE3D.setze('heurund', szene, { x: 212, z: 746, hoehe: 1.45 });
     MODELLE3D.setze('heurund', szene, { x: 214.2, z: 744.4, hoehe: 1.45 });
     MODELLE3D.setze('wassertrog', szene, { x: 250, z: 744, dreh: Math.PI / 2, masse: [1.0, 0.75, 2.3] });
-    MODELLE3D.setze('busch', szene, { x: 252, z: 701.5, hoehe: 1.4 });
-    MODELLE3D.setze('busch', szene, { x: 208, z: 701.5, hoehe: 1.4 });
+    szene.add(BAEUME.wald([[252, 0, 701.5, 1.2, 4], [208, 0, 701.5, 1.2, 4]], { fern: true }));
     // drei Hengst-Koppeln im Westen, die Gästekoppel im Osten
     HENGSTE.forEach(function (h, i) {
       var z0 = 702 + i * 15, r = [190, z0, 204, z0 + 12];

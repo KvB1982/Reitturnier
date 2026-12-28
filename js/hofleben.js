@@ -67,7 +67,7 @@ var HOFLEBEN = (function () {
   function baue(ctx) {
     H = ctx;
     var s = H.szene, d = STAND.daten;
-    var platz = BAU.netz(new THREE.PlaneGeometry(15, 20), 0xd9c9a3, s, 25.5, 0.02, 0); platz.rotation.x = -Math.PI / 2; platz.castShadow = false;
+    NATUR.saum(s, 18.4, -9.6, 32.6, 9.6, 0xd9c9a3, 0.0202);          // Kies vor Tierärztin und Schmiede
 
     // Tieraerztin mit Praxiswagen
     var wagen = new THREE.Group(); wagen.position.set(ARZT[0] + 3.2, 0, ARZT[1] - 1.2); s.add(wagen);
@@ -87,10 +87,28 @@ var HOFLEBEN = (function () {
 
     // Schmiede: offener Unterstand mit Esse und Amboss
     var sm = new THREE.Group(); sm.position.set(SCHMIED[0] + 2.6, 0, SCHMIED[1] - 1.5); s.add(sm);
-    [[-1.8, -1.4], [1.8, -1.4], [-1.8, 1.4], [1.8, 1.4]].forEach(function (p) { BAU.kasten(0.2, 2.6, 0.2, 0x7a4a2a, sm, p[0], 1.3, p[1]); });
-    var dach = BAU.kasten(4.4, 0.14, 3.6, 0x5a5f66, sm, 0, 2.75, 0); dach.rotation.x = 0.12;
-    BAU.kasten(1.2, 0.9, 0.9, 0x6b6f76, sm, 1.0, 0.45, -0.9);
-    glut = BAU.netz(new THREE.BoxGeometry(0.9, 0.12, 0.6), new THREE.MeshBasicMaterial({ color: 0xff7a1a }), sm, 1.0, 0.94, -0.9); glut.castShadow = false;
+    var K = FORMEN.Kleber(), BALKEN = 0x7a4a2a, EISEN = 0x4a4e55, i;
+    K.farbe(0xa79f91).kasten(4.5, 0.1, 3.6, 0, 0.03, 0, 0.03);                                                                    // Steinboden
+    [[-1.9, -1.45], [1.9, -1.45], [-1.9, 1.45], [1.9, 1.45]].forEach(function (p) {
+      var sx = p[0] > 0 ? 1 : -1, sz = p[1] > 0 ? 1 : -1;
+      K.farbe(0x9d968a).kasten(0.36, 0.3, 0.36, p[0], 0.2, p[1], 0.04).farbe(BALKEN).kasten(0.2, 2.4, 0.2, p[0], 1.45, p[1], 0.025);
+      K.stab([p[0], 1.95, p[1]], [p[0] - sx * 0.62, 2.55, p[1]], 0.06, 5).stab([p[0], 1.95, p[1]], [p[0], 2.55, p[1] - sz * 0.62], 0.06, 5);      // schräge Streben
+    });
+    [-1.45, 1.45].forEach(function (z) { K.farbe(BALKEN, 1.1).kasten(4.5, 0.2, 0.2, 0, 2.66, z, 0.025); });
+    [-1.9, 1.9].forEach(function (x) { K.farbe(BALKEN, 1.1).kasten(0.18, 0.18, 3.3, x, 2.68, 0, 0.02).stab([x, 2.7, 0], [x, 3.7, 0], 0.07, 5); K.farbe(0xe9dcc3).flaeche([[x, 2.78, -1.6], [x, 2.78, 1.6], [x, 3.74, 0]]).flaeche([[x, 2.78, 1.6], [x, 2.78, -1.6], [x, 3.74, 0]]); });
+    K.an({ y: 2.78 }, function () { klebeSatteldach(K, 4.9, 4.1, 1.05, 0x8b5a4a, 6); });
+    klebeZiegel(K, 3.6, 1.0, 0.18, 0, 0.08, -1.45, 0xb9a48c, 4);                                                                    // niedrige Rückwand
+    klebeZiegel(K, 1.3, 0.84, 0.95, 1.0, 0.08, -0.85, 0xa8583f, 8);                                                                // Esse aus Ziegeln
+    K.farbe(0x3a332e).kasten(1.34, 0.06, 0.99, 1.0, 0.93, -0.85, 0.02);
+    K.farbe(EISEN).dreh([[0.74, 1.75], [0.7, 1.82], [0.24, 2.45], [0.2, 3.1]], 4, 1.0, 0, -0.95, true);                              // Rauchfang
+    klebeZiegel(K, 0.5, 1.5, 0.5, 1.0, 2.95, -0.95, 0xa8583f, 9); K.farbe(0x8a847a).kasten(0.62, 0.1, 0.62, 1.0, 4.48, -0.95, 0.02);   // Schornstein
+    // Werkzeug an der Rückwand, Hufeisen, Wasserfass, Kohlen
+    K.farbe(BALKEN, 1.2).kasten(1.7, 0.12, 0.06, -0.85, 1.75, -1.4, 0.01).stab([-1.65, 1.1, -1.42], [-1.65, 1.8, -1.42], 0.03, 5).stab([-0.05, 1.1, -1.42], [-0.05, 1.8, -1.42], 0.03, 5);
+    for (i = 0; i < 4; i++) { var x0 = -1.5 + i * 0.4; if (i % 2) K.farbe(0xa9793f).stab([x0, 1.72, -1.35], [x0, 1.25, -1.35], 0.02, 5).farbe(EISEN).kasten(0.18, 0.09, 0.09, x0, 1.24, -1.35, 0.01); else for (var q = 0; q < 7; q++) { var a0 = -0.6 + q * 0.63, a1 = a0 + 0.63; K.farbe(0x9aa0a8).stab([x0 + Math.cos(a0) * 0.13, 1.5 + Math.sin(a0) * 0.15, -1.35], [x0 + Math.cos(a1) * 0.13, 1.5 + Math.sin(a1) * 0.15, -1.35], 0.022, 4); } }
+    K.farbe(0x9a6b3f).dreh([[0.24, 0.08], [0.31, 0.4], [0.25, 0.78]], 12, 0.0, 0, -1.05).farbe(0x4f86a8).dreh([[0, 0.72], [0.25, 0.72]], 12, 0.0, 0, -1.05).farbe(EISEN).dreh([[0.29, 0.24], [0.31, 0.3]], 12, 0, 0, -1.05).dreh([[0.31, 0.54], [0.29, 0.6]], 12, 0, 0, -1.05);
+    for (i = 0; i < 9; i++) K.farbe(0x2b2826, 0.8 + (i % 3) * 0.3).knubbel(0.13, 1.35 + (i % 3) * 0.17, 0.14 + (i > 5 ? 0.13 : 0), 0.05 + (i % 4) * 0.14, 0.2, 0, 0.8, i);
+    sm.add(K.netz());
+    glut = BAU.netz(new THREE.BoxGeometry(0.9, 0.08, 0.6), new THREE.MeshBasicMaterial({ color: 0xff7a1a }), sm, 1.0, 0.97, -0.85); glut.castShadow = false;
     var amboss = [BAU.kasten(0.5, 0.45, 0.4, 0x4a3320, sm, -0.8, 0.22, 0.6), BAU.kasten(0.75, 0.2, 0.3, 0x3a3d42, sm, -0.8, 0.55, 0.6)];
     MODELLE3D.setze('schmiede', sm, { x: -0.7, z: 0.2, dreh: Math.PI / 2, laenge: 2.0, statt: amboss });
     H.waende.push([SCHMIED[0] + 0.6, SCHMIED[1] - 3.1, SCHMIED[0] + 4.6, SCHMIED[1] + 0.1]);
@@ -290,18 +308,26 @@ var HOFLEBEN = (function () {
   // ---------- Die Fohlenbox ----------
   function baueFohlenbox() {
     var s = H.szene, HOLZ = 0x9a6b3f, HOLZ_D = 0x7a4a2a, x0 = FB.x0, x1 = FB.x1, z0 = FB.z0, z1 = FB.z1, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    var W = FORMEN.Kleber();
     function w(ax, az, bx, bz) {
-      BAU.kasten(Math.max(0.14, Math.abs(bx - ax)), 1.35, Math.max(0.14, Math.abs(bz - az)), HOLZ, s, (ax + bx) / 2, 0.675, (az + bz) / 2);
+      // vier Bretter übereinander, oben ein Handlauf
+      for (var i = 0; i < 4; i++) W.farbe(HOLZ, 0.88 + (i * 5 % 4) * 0.08).kasten(Math.max(0.09, Math.abs(bx - ax)), 0.3, Math.max(0.09, Math.abs(bz - az)), (ax + bx) / 2, 0.2 + i * 0.325, (az + bz) / 2, 0.015);
+      W.farbe(HOLZ_D).kasten(Math.max(0.16, Math.abs(bx - ax)), 0.08, Math.max(0.16, Math.abs(bz - az)), (ax + bx) / 2, 1.38, (az + bz) / 2, 0.02);
       H.waende.push([Math.min(ax, bx) - 0.09, Math.min(az, bz) - 0.09, Math.max(ax, bx) + 0.09, Math.max(az, bz) + 0.09]);
     }
     w(x0, z0, x1, z0); w(x0, z1, x1, z1); w(x0, z0, x0, FB.tuer - 0.75); w(x0, FB.tuer + 0.75, x0, z1);
-    var stroh = BAU.netz(new THREE.PlaneGeometry(x1 - x0, z1 - z0), 0xe8cf6e, s, mx, 0.05, mz); stroh.rotation.x = -Math.PI / 2; stroh.castShadow = false;
-    // Pfosten, Türrahmen und ein schräges Dach (es verschwindet, wenn man davorsteht, damit man hineinsehen kann)
-    [[x0, z0], [x0, z1], [x0, FB.tuer - 0.75], [x0, FB.tuer + 0.75]].forEach(function (p) { BAU.kasten(0.16, 2.3, 0.16, HOLZ_D, s, p[0], 1.15, p[1]); });
+    var stroh = BAU.netz(new THREE.PlaneGeometry(x1 - x0, z1 - z0), 0xe8cf6e, s, mx, 0.05, mz); stroh.rotation.x = -Math.PI / 2; stroh.castShadow = false; NATUR.koernig(stroh.material, 1.8);
+    for (var h = 0; h < 7; h++) W.farbe(0xe2c662, 0.85 + (h % 3) * 0.12).knubbel(0.3 + (h % 3) * 0.08, x0 + 0.5 + (h * 0.53) % (x1 - x0 - 1), 0.05, z0 + 0.4 + (h * 1.37) % (z1 - z0 - 0.8), 0.3, 0, 0.35, h);
+    // Pfosten, Türrahmen und ein schräges Schindeldach (es verschwindet, wenn man davorsteht, damit man hineinsehen kann)
+    [[x0, z0], [x0, z1], [x0, FB.tuer - 0.75], [x0, FB.tuer + 0.75]].forEach(function (p) { W.farbe(0x9d968a).kasten(0.28, 0.16, 0.28, p[0], 0.08, p[1], 0.03).farbe(HOLZ_D).kasten(0.17, 2.3, 0.17, p[0], 1.15, p[1], 0.025); });
+    s.add(W.netz());
     fohlenDach = new THREE.Group(); s.add(fohlenDach);
-    var dach = BAU.kasten(x1 - x0 + 0.9, 0.12, z1 - z0 + 0.7, 0xa9432f, fohlenDach, mx - 0.25, 2.62, mz); dach.rotation.z = 0.13;
-    BAU.kasten(0.12, 0.3, z1 - z0, HOLZ_D, fohlenDach, x0, 2.2, mz);
-    var schild = BAU.tafel('🐴 Fohlenbox', 0.36, { farbe: '#7a3b12' }); schild.position.set(x0 - 0.1, 1.95, FB.tuer); schild.rotation.y = -Math.PI / 2; s.add(schild);
+    var D = FORMEN.Kleber();
+    D.an({ x: mx - 0.25, y: 2.64, z: mz, dz: 0.13 }, function () { D.an({ dy: -Math.PI / 2 }, function () { klebeSchindeln(D, z1 - z0 + 0.7, x1 - x0 + 0.9, 0xb0452f, 7, 12); }); });
+    D.farbe(HOLZ_D).kasten(0.14, 0.2, z1 - z0 + 0.4, x0, 2.28, mz, 0.02);
+    [[z0, 1], [z1, -1], [FB.tuer - 0.75, -1], [FB.tuer + 0.75, 1]].forEach(function (p) { D.stab([x0, 1.75, p[0]], [x0, 2.22, p[0] + p[1] * 0.42], 0.045, 5); });
+    fohlenDach.add(D.netz());
+    var schild = BAU.tafel('🐴 Fohlenbox', 0.36, { farbe: '#7a3b12' }); schild.position.set(x0 - 0.14, 1.95, FB.tuer); schild.rotation.y = -Math.PI / 2; s.add(schild);
     // Wassereimer und ein Häufchen Heu
     BAU.walze(0.2, 0.16, 0.34, 0x2f6fb5, s, x1 - 0.5, 0.17, z0 + 0.5, 10);
     var heu = BAU.netz(new THREE.DodecahedronGeometry(0.4, 0), 0xcdb65a, s, x1 - 0.6, 0.2, z1 - 0.6); heu.scale.y = 0.5;

@@ -96,13 +96,22 @@ var BAU = (function () {
     opt = opt || {};
     var g = new THREE.Group(), h = opt.hoehe || 1.0;
     var t = tafel(text, h, { grund: opt.grund || '#fffaf0', farbe: opt.farbe || '#7a3b12', schrift: 56 });
-    var b = t.userData.breite, y = (opt.fuss || 2.2) + h / 2;
-    t.position.y = y; g.add(t);
-    var hinten = t.clone(); hinten.rotation.y = Math.PI; hinten.position.z = -0.02; g.add(hinten);
-    kasten(b + 0.3, h + 0.24, 0.08, opt.rahmen || 0x7a4a2a, g, 0, y, -0.01);
-    t.position.z = 0.04; hinten.position.z = -0.06;
-    walze(0.09, 0.09, y + h / 2, opt.rahmen || 0x7a4a2a, g, -b / 2 - 0.05, (y + h / 2) / 2, 0, 8);
-    walze(0.09, 0.09, y + h / 2, opt.rahmen || 0x7a4a2a, g, b / 2 + 0.05, (y + h / 2) / 2, 0, 8);
+    var b = t.userData.breite, y = (opt.fuss || 2.2) + h / 2, holz = opt.rahmen || 0x7a4a2a;
+    // Vorder- und Rückseite in einer Form, damit das Schild nur zwei Zeichenaufrufe kostet
+    var a = new THREE.PlaneGeometry(b, h), vo = a.attributes.position.array, tu = a.attributes.uv.array, ort = [], uv = [], i;
+    for (i = 0; i < 4; i++) { ort.push(vo[i * 3], vo[i * 3 + 1], 0.055); uv.push(tu[i * 2], tu[i * 2 + 1]); }
+    for (i = 0; i < 4; i++) { ort.push(-vo[i * 3], vo[i * 3 + 1], -0.055); uv.push(tu[i * 2], tu[i * 2 + 1]); }
+    var f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); f.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); f.setIndex([0, 2, 1, 2, 3, 1, 4, 6, 5, 6, 7, 5]);
+    t.geometry.dispose(); t.geometry = f; t.material.side = THREE.FrontSide; t.position.y = y; g.add(t);
+    // Rahmen, runde Pfosten mit Knauf und Stein am Fuß, darüber ein kleines Dach
+    var K = FORMEN.Kleber();
+    K.farbe(holz).kasten(b + 0.24, h + 0.2, 0.07, 0, y, 0, 0.02).farbe(holz, 1.25).kasten(b + 0.3, 0.09, 0.13, 0, y - h / 2 - 0.08, 0, 0.02);
+    [-1, 1].forEach(function (s) {
+      var x = s * (b / 2 + 0.14);
+      K.farbe(holz, 0.92).walze(0.085, 0.07, y + h / 2 + 0.16, x, 0, 0, 8).farbe(0x9d968a).knubbel(0.17, x, 0.02, 0, 0.12, 0, 0.6, s + 3);
+      K.farbe(0xb0553b).an({ y: y + h / 2 + 0.23, z: s * 0.115, dx: s * 0.55 }, function () { K.kasten(b + 0.56, 0.05, 0.29, 0, 0, 0, 0.015); });
+    });
+    g.add(K.netz());
     return g;
   }
 

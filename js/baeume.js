@@ -100,6 +100,11 @@ var BAEUME = (function () {
         ecke(X, Y, Z, X - mit[0], Y - mit[1], Z - mit[2], (birke ? 0.75 : 0.25) + [0, 0.1, -0.1][i / 3 % 3], 0.25 + [0.11, -0.07, -0.07][i / 3 % 3], 0.66 + 0.18 * IKO[i + 1]); ind.push(ort.length / 3 - 1);
       }
     };
+    // Apfel: kleine Kugel aus 20 Dreiecken (die Mitte vom Rindenfeld im Bild ist überall deckend)
+    T.apfel = function (x, y, z, r, farbe) {
+      F.set(farbe);
+      for (var i = 0; i < IKO.length; i += 3) { ecke(x + IKO[i] * r, y + IKO[i + 1] * r, z + IKO[i + 2] * r, IKO[i], IKO[i + 1], IKO[i + 2], 0.75, 0.75, 1 + 0.25 * IKO[i + 1]); ind.push(ort.length / 3 - 1); }
+    };
     // Kärtchen mit Zweigen. feld 0 Laub, 1 Birke, 2 Tanne. rx, ox = halbe Seiten als Vektoren (rechts, oben)
     T.karte = function (x, y, z, re, ob, feld, farbe, hell, n) {
       F.set(farbe); var u0 = feld === 1 ? 0.5 : 0, v0 = feld === 2 ? 0.5 : 0, e = [];
@@ -128,6 +133,17 @@ var BAEUME = (function () {
       g.setIndex(ind); return g;
     };
     return T;
+  }
+
+  // einfache Tanne: Stamm, dunkler Kern, ein paar Kränze aus großen hängenden Zweigen
+  function nadelbaum(T, unten, spitze, breit, kraenze, je, dick, stamm) {
+    var g = [0x3f7d4a, 0x4a8b54, 0x356e41], zf = T.zf, h = spitze - unten;
+    T.ast([0, -0.3, 0], [0, stamm, 0], dick, dick * 0.7, 5, 0x5d4530); T.ast([0, unten + h * 0.02, 0], [0, spitze - h * 0.06, 0], breit * 0.42, 0.03, 5, 0x2c5f38);
+    for (var i = 0; i < kraenze; i++) for (var k = 0; k < je; k++) {
+      var t = i / (kraenze - 1), w = (k + (i % 2) * 0.5 + zf() * 0.25) / je * PI2, c = Math.cos(w), s = Math.sin(w), l = breit * (1 - t * 0.66) * (0.92 + zf() * 0.2), y = unten + h * (0.2 + t * 0.6), fall = 0.95 + zf() * 0.2, br = l * 0.8;
+      T.karte(c * l * 0.46, y - fall * l * 0.34, s * l * 0.46, [-s * br, (zf() - 0.5) * br * 0.5, c * br], [c * l * 0.56, -fall * l * 0.6, s * l * 0.56], 2, g[Math.floor(zf() * 3)], 0.74 + t * 0.34 + zf() * 0.1, [c, 0.8, s]);
+    }
+    for (k = 0; k < 2; k++) { w = k * 1.57; T.karte(0, spitze - h * 0.07, 0, [Math.cos(w) * breit * 0.3, 0, Math.sin(w) * breit * 0.3], [0, h * 0.11, 0], 2, g[1], 1.1, [0, 1, 0]); }
   }
 
   // ---------- Die Sorten ----------
@@ -175,11 +191,42 @@ var BAEUME = (function () {
     busch: function (T, fern) {
       var g = [0x6ca948, 0x7bb552, 0x589040], mit = [0, 0.2, 0];
       [[0, 0.62, 0, 0.62], [0.52, 0.42, 0.14, 0.45], [-0.42, 0.45, 0.3, 0.47], [-0.1, 0.4, -0.48, 0.45]].forEach(function (b) { T.knubbel(b[0], b[1], b[2], b[3] * 0.74, 0.9, g[2], mit); T.laub(b[0], b[1], b[2], b[3], 0.95, fern ? 6 : 14, fern ? 0.42 : 0.3, 0, g, mit, -0.1, 1.2); });
+    },
+    // Die vier Waldbäume für den großen Wald (LAND.baeume): sehr billig (etwa 70 Dreiecke), weil dort über tausend stehen.
+    // Wenige große Kärtchen um einen dunklen Kern; aus der Ferne sieht das aus wie eine dichte Krone.
+    waldLaub: function (T) {
+      var g = [0x5fa044, 0x6fb04c, 0x4d8a3a], mit = [0, 3.2, 0];
+      T.ast([0, -0.3, 0], [0.05, 2.6, 0], 0.3, 0.18, 5, 0x6b4f38);
+      T.knubbel(0, 3.8, 0, 1.45, 0.95, g[2], mit); T.laub(0, 3.9, 0, 1.6, 0.95, 17, 1.12, 0, g, mit, 2.0, 5.8);
+    },
+    waldTanne: function (T) { nadelbaum(T, 1.0, 6.6, 1.9, 4, 5, 0.22, 1.4); },
+    waldHochLaub: function (T) {
+      var g = [0x55963e, 0x64a546, 0x457f36], mit = [0, 10.8, 0];
+      T.ast([0, -0.4, 0], [0.12, 5, 0.05], 0.46, 0.34, 6, 0x6b5039); T.ast([0.12, 5, 0.05], [0, 10.6, 0], 0.34, 0.2, 5, 0x745a42);
+      T.knubbel(0.2, 11.9, 0, 2.5, 0.95, g[2], mit); T.laub(0, 12.0, 0, 2.95, 0.98, 21, 1.95, 0, g, mit, 8.8, 15.4);
+    },
+    waldHochTanne: function (T) { nadelbaum(T, 4.2, 16.2, 2.9, 5, 5, 0.36, 5.4); },
+    // Apfelbaum: niedriger, knorriger Stamm, runde Krone, rote Äpfel außen im Laub
+    apfel: function (T) {
+      var g = [0x74b04a, 0x84bd56, 0x5f9a42], mit = [0, 2.5, 0], i, w, zf = T.zf;
+      T.ast([0, -0.3, 0], [0.08, 0.7, 0.03], 0.32, 0.2, 7, 0x7a5f45); T.ast([0.08, 0.7, 0.03], [-0.02, 1.7, 0], 0.2, 0.15, 7, 0x826649);
+      for (i = 0; i < 4; i++) { w = i * 1.6 + zf(); T.ast([0, 1.2 + i * 0.1, 0], [Math.cos(w) * 1.05, 2.1 + i * 0.1, Math.sin(w) * 1.05], 0.09, 0.04, 4, 0x7a5f45); }
+      var B = [[0, 3.05, 0, 1.05]]; for (i = 0; i < 5; i++) { w = i * PI2 / 5 + zf() * 0.4; B.push([Math.cos(w) * 1.05, 2.2 + (i % 2) * 0.35, Math.sin(w) * 1.05, 0.88 + zf() * 0.2]); }
+      B.forEach(function (b) { T.knubbel(b[0], b[1], b[2], b[3] * 0.78, 0.85, g[2], mit); });
+      B.forEach(function (b, k) {
+        T.laub(b[0], b[1], b[2], b[3] * 0.98, 0.85, 22, 0.52, 0, g, mit, 1.3, 4.1);
+        for (i = 0; i < 6; i++) { w = Math.atan2(b[2], b[0]) + (k ? (zf() - 0.5) * 2.4 : i * 1.05); var h = zf() * 1.2 - 0.55, c = Math.sqrt(1 - h * h) * b[3] * 1.12; T.apfel(b[0] + Math.cos(w) * c, b[1] + h * b[3] * 0.95, b[2] + Math.sin(w) * c, 0.12, i % 3 ? 0xd8362a : 0xe8703a); }
+      });
+    },
+    // Strauch: klein und billig (56 Dreiecke), für Hecken und Gebüsch in großer Zahl (NATUR.bewuchs)
+    strauch: function (T) {
+      var g = [0x6ca948, 0x7bb552, 0x589040], mit = [0, 0.1, 0];
+      T.knubbel(0, 0.4, 0, 0.6, 0.72, g[2], mit); T.laub(0, 0.42, 0, 0.66, 0.82, 18, 0.46, 0, g, mit, -0.1, 1.05);
     }
   };
   function form(name, fern) {
     var k = name + (fern ? '_f' : '');
-    if (!formen[k]) { var T = Bau({ laub: 5, linde: 17, birke: 29, tanne: 41, pappel: 53, busch: 67 }[name]); SORTE[name === 'linde' ? 'laub' : name](T, fern, name === 'linde'); formen[k] = T.form(); }
+    if (!formen[k]) { var T = Bau({ laub: 5, linde: 17, birke: 29, tanne: 41, pappel: 53, busch: 67, strauch: 71, apfel: 83, waldLaub: 97, waldTanne: 101, waldHochLaub: 107, waldHochTanne: 109 }[name]); SORTE[name === 'linde' ? 'laub' : name](T, fern, name === 'linde'); formen[k] = T.form(); }
     return formen[k];
   }
 
@@ -187,7 +234,7 @@ var BAEUME = (function () {
     opt = opt || {};
     var g = new THREE.Group(), fern = opt.fern === undefined ? liste.length > 260 : opt.fern, haufen = {}, d = new THREE.Object3D(), F = new THREE.Color(), n = opt.stuecke || 1;
     liste.forEach(function (b, i) {
-      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
+      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : a === 5 ? 'strauch' : a === 6 ? 'apfel' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
       var st = n > 1 ? Math.floor((Math.atan2(b[2] - (opt.mz || 0), b[0] - (opt.mx || 0)) / PI2 + 1) * n) % n : 0;
       (haufen[sorte + '/' + st] = haufen[sorte + '/' + st] || []).push([b, i]);
     });
@@ -205,5 +252,23 @@ var BAEUME = (function () {
     return g;
   }
 
-  return { wald: wald, form: form, material: material, zweige: zweige };
+  // ---------- Felsen mit Moos: Haufen aus zwei, drei kantigen Brocken ----------
+  // liste wie bei den Bäumen: [x, y, z, groesse, frei, dreh]; alle zusammen sind zwei Zeichenaufrufe
+  function felsen(liste) {
+    var g = new THREE.Group(), d = new THREE.Object3D(), F = new THREE.Color();
+    [0, 1].forEach(function (art) {
+      var l = liste.filter(function (b, i) { return i % 2 === art; }); if (!l.length) return;
+      var K = FORMEN.Kleber(), grau = art ? 0x9a978e : 0x8b8a86, moos = 0x7a9a4a;
+      (art ? [[0.95, 0, 0.45, 0, 0.72, 3], [0.6, 1.05, 0.2, 0.35, 0.8, 8], [0.36, -0.85, 0.12, 0.62, 0.8, 5]] : [[0.8, 0, 0.62, 0, 1.12, 6], [0.7, -0.72, 0.3, 0.3, 0.75, 2], [0.4, 0.75, 0.14, 0.5, 0.8, 9]]).forEach(function (q, i) {
+        K.farbe(grau, 0.92 + i * 0.1).knubbel(q[0], q[1], q[2], q[3], 0.34, i ? 0 : 1, q[4], q[5]);
+        if (i < 2) K.farbe(moos).knubbel(q[0] * 0.78, q[1] - q[0] * 0.08, q[2] + q[0] * q[4] * 0.42, q[3], 0.3, i ? 0 : 1, 0.62, q[5] + 2);
+      });
+      var im = new THREE.InstancedMesh(K.form(), FORMEN.material(), l.length);
+      l.forEach(function (b, i) { d.position.set(b[0], b[1], b[2]); d.rotation.set(0, b[5] || i, 0); d.scale.setScalar(b[3]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, F.setScalar(0.92 + (i * 7 % 5) * 0.04)); });
+      im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im);
+    });
+    return g;
+  }
+
+  return { felsen: felsen, wald: wald, form: form, material: material, zweige: zweige };
 })();
