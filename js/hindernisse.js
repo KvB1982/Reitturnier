@@ -27,6 +27,7 @@ var THEMEN = (function () {
     var i, w;
     [-1, 1].forEach(function (s) {
       for (i = 0; i < 26; i++) {
+        if (K.schlank && i % 2) continue;        // von weitem reicht jedes zweite Blütenblatt
         w = i / 13 * PI + (i > 12 ? PI / 13 : 0); var l = i > 12 ? r * 0.86 : r;
         K.farbe(i > 12 ? 0xffd23a : 0xf7a81b).an({ x: x, y: y, z: s * (i > 12 ? 0.045 : 0.028), dz: w }, function () {
           K.flaeche(s > 0 ? [[r * 0.3, -r * 0.1, 0], [l * 0.75, -r * 0.13, 0.03], [l, 0, 0.0], [r * 0.3, r * 0.1, 0]] : [[r * 0.3, r * 0.1, 0], [l, 0, 0.0], [l * 0.75, -r * 0.13, -0.03], [r * 0.3, -r * 0.1, 0]]);
@@ -85,8 +86,8 @@ var THEMEN = (function () {
     } },
     regenbogen: { stange: [0xe5412d, 0xffffff], zwei: 0x7b4fc9, kasten: 0xffffff, blumen: [0xe5412d, 0xffd23a, 0x4aa3e8, 0xe667b4], fang: function (K) {
       [0xe5412d, 0xf58a1f, 0xffd23a, 0x43b049, 0x2f86d6, 0x7b4fc9].forEach(function (f, i) {
-        var r = 0.92 - i * 0.1, ry = 1.62 - i * 0.155;
-        K.farbe(f).platte(bogen(0.06, 0.12, r, ry, 0, PI / 2, 14).concat(bogen(0.06, 0.12, r - 0.101, ry - 0.157, PI / 2, 0, 14)), 0.07 + (i % 2) * 0.012);
+        var r = 0.92 - i * 0.1, ry = 1.62 - i * 0.155, n = K.schlank ? 7 : 14;
+        K.farbe(f).platte(bogen(0.06, 0.12, r, ry, 0, PI / 2, n).concat(bogen(0.06, 0.12, r - 0.101, ry - 0.157, PI / 2, 0, n)), 0.07 + (i % 2) * 0.012);
       });
       K.farbe(0xffffff);
       [[0.75, 0.2, 0.2], [0.94, 0.17, 0.16], [0.56, 0.16, 0.15], [0.84, 0.32, 0.16], [0.68, 0.33, 0.13]].forEach(function (b) { K.kugel(b[2], b[0], b[1], 0, 1, 0.9, 0.8, 10, 7); });
@@ -114,7 +115,11 @@ var THEMEN = (function () {
       var zf = FORMEN.zufall(31), r = 0.36, x = 0.47, R = 10, i, k;
       for (i = 0; i < R; i++) for (k = 0; k < 12; k++) {       // Stein für Stein, jeder ein wenig anders grau
         var h = 1.3 / R, a = (k + (i % 2) / 2) / 12 * PI * 2, w = 0.245, f = 0.8 + zf() * 0.3;
-        K.farbe(0xb9b2a4, f).an({ x: x, y: 0.02 + (i + 0.5) * h, dy: a }, function () { K.kasten(2 * r * Math.sin(w) * 1.0, h - 0.012, 0.05, 0, 0, r * Math.cos(w), 0.011); });
+        K.farbe(0xb9b2a4, f).an({ x: x, y: 0.02 + (i + 0.5) * h, dy: a }, function () {
+          var b = r * Math.sin(w), t = h / 2 - 0.006, v = r * Math.cos(w) + 0.025;
+          if (K.schlank) K.flaeche([[-b, -t, v], [b, -t, v], [b, t, v], [-b, t, v]]);      // nur die Vorderseite, mehr sieht man von weitem nicht
+          else K.kasten(2 * b, h - 0.012, 0.05, 0, 0, r * Math.cos(w), 0.011);
+        });
       }
       K.farbe(0x8a847a).walze(r - 0.03, r - 0.03, 1.32, x, 0, 0, 12);
       K.farbe(0xa39c8f).dreh([[r - 0.02, 1.3], [r + 0.07, 1.4], [r + 0.07, 1.47], [r - 0.08, 1.47]], 16, x, 0, 0);

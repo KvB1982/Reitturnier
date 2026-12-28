@@ -74,7 +74,7 @@ var FORMEN = (function () {
     var ort = [], nor = [], far = [], uv = [], ind = [], n = 0;
     var M = new THREE.Matrix4(), NM = new THREE.Matrix3(), spiegel = false, F = new THREE.Color(1, 1, 1);
     var v = new THREE.Vector3(), q = new THREE.Vector3(), eul = new THREE.Euler(), quat = new THREE.Quaternion(), A = new THREE.Matrix4();
-    var WU = 64 / BILD, WV = 1 - 64 / BILD, K = { ton: null };      // K.ton(x, y, z) = wie hell ist es dort? (0 dunkel … 1 hell), zum Beispiel unter einem Dach
+    var WU = 64 / BILD, WV = 1 - 64 / BILD, K = { ton: null, schlank: !!schlank };      // K.ton(x, y, z) = wie hell ist es dort? (0 dunkel … 1 hell), zum Beispiel unter einem Dach
 
     function ecke(x, y, z, nx, ny, nz, a, b, hell) {
       v.set(x, y, z).applyMatrix4(M); q.set(nx, ny, nz).applyMatrix3(NM).normalize();
@@ -132,7 +132,7 @@ var FORMEN = (function () {
     // Gedrehte Form (wie auf der Töpferscheibe): profil = [[Halbmesser, Höhe], …] von unten nach oben.
     K.dreh = function (profil, seg, x, y, z, eckig) {
       x = x || 0; y = y || 0; z = z || 0; seg = seg || 10;
-      if (schlank) seg = Math.min(seg, Math.max(6, Math.round(seg * 0.7)));
+      if (schlank) seg = Math.min(seg, Math.max(5, Math.round(seg * 0.55)));
       var i, k, reihe = [], P = profil, m = P.length;
       function norm(i0, i1) { var dr = P[i1][0] - P[i0][0], dy = P[i1][1] - P[i0][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; }
       if (eckig) {
@@ -155,7 +155,7 @@ var FORMEN = (function () {
     // stehende Walze, unten r1, oben r2, mit Deckel
     K.walze = function (r1, r2, h, x, y, z, seg) { return K.dreh([[0, 0], [r1, 0], [r1, 0], [r2, h], [r2, h], [0, h]], seg || 10, x, y, z, true); };
     K.kugel = function (r, x, y, z, sx, sy, sz, seg, ringe) {
-      var P = [], m = ringe || 6, i; for (i = 0; i <= m; i++) { var w = (i / m - 0.5) * Math.PI; P.push([Math.max(0, Math.cos(w) * r), Math.sin(w) * r]); }
+      var P = [], m = ringe || 6, i; if (schlank) m = Math.min(m, Math.max(3, Math.round(m * 0.55))); for (i = 0; i <= m; i++) { var w = (i / m - 0.5) * Math.PI; P.push([Math.max(0, Math.cos(w) * r), Math.sin(w) * r]); }
       P[0][0] = P[m][0] = 0;
       return K.an({ x: x, y: y, z: z, sx: sx || 1, sy: sy || 1, sz: sz || 1 }, function () { K.dreh(P, seg || 9); });
     };
@@ -163,7 +163,10 @@ var FORMEN = (function () {
     K.stab = function (a, b, r, seg, r2) {
       var dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1e-4;
       quat.setFromUnitVectors(q.set(0, 1, 0), v.set(dx / l, dy / l, dz / l)); eul.setFromQuaternion(quat, 'YXZ');
-      return K.an({ x: a[0], y: a[1], z: a[2], dx: eul.x, dy: eul.y, dz: eul.z }, function () { K.walze(r, r2 || r, l, 0, 0, 0, seg || 6); });
+      return K.an({ x: a[0], y: a[1], z: a[2], dx: eul.x, dy: eul.y, dz: eul.z }, function () {
+        if (schlank) K.dreh([[r, 0], [r2 || r, l]], seg || 6);      // ohne Deckel: Die Enden stecken fast immer in etwas drin
+        else K.walze(r, r2 || r, l, 0, 0, 0, seg || 6);
+      });
     };
     // knubbelige Kugel: Laub, Hecke, Wolke. unruhe = wie zerzaust, fein 0 = 20 Dreiecke, 1 = 80
     K.knubbel = function (r, x, y, z, unruhe, fein, flach, saat) {
@@ -233,7 +236,7 @@ var FORMEN = (function () {
     for (i = 0, m = Math.round(breit / 0.075); i < m; i++) bluete(K, x + (zf() - 0.5) * breit * 0.96, y + h + 0.13 + zf() * 0.07, z + (zf() - 0.5) * tief * 0.95, 0.042 + zf() * 0.016, farben[Math.floor(zf() * farben.length)]);
   }
   // eine kleine Blüte: ein flacher Stern aus vier Dreiecken mit hellem Tupfen in der Mitte
-  function bluete(K, x, y, z, r, farbe) { K.farbe(farbe).dreh([[0, -r * 0.5], [r, 0], [0, r * 0.55]], 5, x, y, z); }
+  function bluete(K, x, y, z, r, farbe) { K.farbe(farbe).dreh([[0, -r * 0.5], [r, 0], [0, r * 0.55]], K.schlank ? 3 : 5, x, y, z); }
 
   return { Kleber: Kleber, material: material, schilder: schilder, zufall: zufall, blumenkasten: blumenkasten, bluete: bluete };
 })();
