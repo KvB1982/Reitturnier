@@ -216,7 +216,7 @@ var NATUR = (function () {
       BAU.netz(new THREE.ConeGeometry(0.025, 0.3, 5), 0xe5412d, T.kopf, 0, 0.42, 0.28).rotation.x = Math.PI / 2 + 0.2;
       for (i = -1; i <= 1; i += 2) T.beine.push(BAU.walze(0.014, 0.014, 0.72, 0xe5412d, g, i * 0.07, 0.36, 0, 5));
       T.schritt = function (dt, zeit) { T.kopf.rotation.x = Math.max(0, Math.sin(zeit * 0.6 + T.phase)) * 0.9; };
-      return T;
+      return TIERE.verschoenere(T);
     }
     var rumpf = new THREE.Group(); rumpf.position.y = A.hoch; g.add(rumpf); T.rumpf = rumpf;
     var koerper = BAU.netz(new THREE.SphereGeometry(1, 10, 8), A.farbe, rumpf); koerper.scale.set(A.dick, A.dick * (A.wolle ? 1.05 : 0.95), A.lang / 2);
@@ -271,7 +271,7 @@ var NATUR = (function () {
       T.schwanz.rotation.x = Math.sin(zeit * 3 + T.phase) * 0.25;
     };
     T.schritt(0, 0, 0, false);
-    return T;
+    return TIERE.verschoenere(T);      // das schöne Modell mit Gelenken, sobald es geladen ist (js/tiere.js)
   }
 
 

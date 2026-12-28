@@ -1,0 +1,9 @@
+{
+  "hirsch": { "dreiecke": 3000, "bild": 512, "satt": 0.72, "hell": 0.8, "farbe": [1, 0.97, 0.95], "bewegungen": { "deer_idle": "steh", "deer_walk": "geh", "deer_run": "renn", "fawn_idle01": "friss" } },
+  "reh": { "dreiecke": 2400, "bild": 512, "satt": 0.8, "hell": 0.85, "farbe": [1, 1, 1], "bewegungen": { "deer_idle01": "steh", "deer_walk": "geh", "deer_run": "renn", "fawn_idle01": "friss" } },
+  "fuchs": { "dreiecke": 2600, "bild": 512, "satt": 0.85, "hell": 0.9, "farbe": [1, 1, 1], "bewegungen": { "fox_idle": "steh", "fox_walk": "geh", "fox_run": "renn", "fox_sniff_with_head_down": "friss", "fox_sit": "sitz" } },
+  "hase": { "fetzen": 14, "dreiecke": 2000, "bild": 512, "satt": 0.65, "hell": 1.1, "farbe": [1, 1, 1], "bewegungen": { "rabbit_Idle": "steh", "rabbit_ANIM_Rabbit_1Hop": "geh", "rabbit_ANIM_Rabbit_Gallop": "renn", "rabbit_ANIM_Rabbit_IdleSniffleAround": "friss" } },
+  "kuh": { "dreiecke": 3000, "bild": 512, "satt": 0.9, "hell": 0.92, "farbe": [1, 1, 1], "bewegungen": { "cattle_idle": "steh", "cattle_Fwalk": "geh", "cattle_Frun": "renn", "cattle_idle02": "schau" }, "grasen": { "head": [44, 0.27, 0.06], "head_01": [4, 0, 0] } },
+  "schaf": { "dreiecke": 2200, "bild": 512, "satt": 0.9, "hell": 0.93, "farbe": [1, 0.99, 0.95], "bewegungen": { "cattle_idle": "steh", "cattle_Fwalk": "geh", "cattle_Frun": "renn", "cattle_idle02": "schau" }, "grasen": { "neck1": [30, 0.22, 0.05], "head": [22, 0.08, 0] } },
+  "bello": { "dreiecke": 3400, "bild": 512, "satt": 0.9, "hell": 1, "farbe": [1, 1, 1], "bewegungen": { "dog_idle": "steh", "dog_walk": "geh", "dog_run": "renn", "dog_wag_tail": "wedel", "dog_dog_petting": "schmus", "dog_petted_while_sitting": "sitz" } }
+}

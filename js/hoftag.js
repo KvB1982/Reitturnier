@@ -664,11 +664,14 @@ var HOFTAG = (function () {
   // Hofhund Bello, Hühner, Traktor
   var bello, huehner = [];
   function baueTiere() {
-    bello = { x: 11.1, z: -12.3 };
-    var g = MODELLE3D.setze('hund', szene, { x: bello.x, z: bello.z, dreh: -Math.PI / 2 + 0.5, breite: 1.15 });
-    var sch = BAU.schwebeText('Bello', 0.24, { schrift: 40 }); sch.position.y = 0.95; sch.visible = false; g.add(sch);
+    // Bello mit Gelenken (js/tiere.js). Bis er geladen ist (oder wenn er fehlt), liegt dort der alte Hund.
+    bello = { x: BELLO_HEIM[0], z: BELLO_HEIM[1], kurs: BELLO_HEIM[2], v: 0, art: 'heim', zeit: 0, streichel: 0, ruhe: 0, spur: [], g: new THREE.Group() };
+    bello.g.position.set(bello.x, 0, bello.z); bello.g.rotation.y = bello.kurs; szene.add(bello.g);
+    var liegt = MODELLE3D.setze('hund', bello.g, { dreh: -Math.PI / 2, breite: 1.15 });
+    var sch = BAU.schwebeText('Bello', 0.24, { schrift: 40 }); sch.position.y = 1.2; sch.visible = false; bello.g.add(sch); bello.schild = sch;
     MODELLE3D.lade('hund', function () { sch.visible = true; bello.da = true; });
-    C.kreise.push([bello.x, bello.z, 0.45, 0, 0]);
+    bello.echt = TIERE.neu('bello', bello.g, { fertig: function () { bello.g.remove(liegt); sch.visible = true; bello.da = true; } });
+    bello.kreis = [bello.x, bello.z, 0.45, 0, 0]; C.kreise.push(bello.kreis);
     for (var i = 0; i < 4; i++) {
       var h = { g: new THREE.Group(), x: -12 + i * 1.6, z: -12.5 - (i % 2) * 1.4, kurs: i * 1.9, warte: 1 + i, zx: 0, zz: 0, phase: i };
       h.modell = MODELLE3D.setze('huhn', h.g, { vordreh: -Math.PI / 2, hoehe: 0.5 + (i % 2) * 0.06 });
@@ -691,11 +694,68 @@ var HOFTAG = (function () {
       h.g.rotation.y = h.kurs; h.modell.rotation.x = pickt;
     });
   }
+  // Bello: Zu Hause sitzt er vor dem Wohnhaus. Wer ihn streichelt, den begleitet er eine Weile über den Hof.
+  // Dabei läuft er genau auf der Spur, die man selbst gegangen ist (B.spur) - so kommt er nie durch eine Wand.
+  // Heim geht er auf derselben Spur zurück.
+  var BELLO_HEIM = [11.1, -12.3, -Math.PI / 2 + 0.5];
+  var BELLO_ZEIT = 90;         // so viele Sekunden begleitet er einen nach dem Streicheln
+  var BELLO_NAH = 1.7;         // so nah kommt er heran
   function streichleBello() {
     if (!SOUND.spiel('hund', 0.7)) { KERN.ton(190, 0.09, 'square', 0.12); KERN.ton(240, 0.12, 'square', 0.12, 0.16); } else SOUND.spiel('hund', 0.6, 1.08, 0.45);
-    KERN.meldung('🐶 Bello wedelt mit dem Schwanz', 'perfekt');
+    var B = bello, neu = B.art !== 'mit';
+    if (B.echt.da) { B.streichel = 3; B.v = 0; B.kurs = Math.atan2(S.x - B.x, S.z - B.z); if (neu) { if (B.art === 'heim') { B.spur = [[B.x, B.z]]; B.bei = 0; } else B.spur.length = B.bei + 1; B.art = 'mit'; } B.zeit = BELLO_ZEIT; }
+    KERN.meldung(B.echt.da && neu ? '🐶 Bello wedelt und kommt ein Stück mit!' : '🐶 Bello wedelt mit dem Schwanz', 'perfekt');
   }
-  // Minka mit Gelenken (js/katze.js): Sie geht kurze Stücke, rennt lange, schnuppert, döst und schmust beim Streicheln.
+  // Einen Punkt an die Spur hängen. Kommt man an einer alten Stelle wieder vorbei, fällt die Schleife dazwischen weg.
+  function belloSpur(B, x, z) {
+    var l = B.spur[B.spur.length - 1];
+    if (l && Math.hypot(x - l[0], z - l[1]) < 0.5) return;
+    for (var i = 0; i < B.spur.length - 4; i++) if (i > B.bei && Math.hypot(x - B.spur[i][0], z - B.spur[i][1]) < 0.5) { B.spur.length = i + 1; return; }
+    B.spur.push([x, z]);
+  }
+  function bewegeBello(dt) {
+    var B = bello, K = B.echt;
+    if (!K.da) return;
+    var name = 'steh', mal = 1, soll = 0, ziel = null, weit = Math.hypot(S.x - B.x, S.z - B.z);
+    B.streichel = Math.max(0, B.streichel - dt);
+    if (B.art === 'mit') {
+      B.zeit -= dt;
+      var drinnen = HAEUSER.imHaus(S.x, S.z);
+      if (!drinnen) belloSpur(B, S.x, S.z);
+      if (B.zeit <= 0 || weit > 45) { B.art = 'zurueck'; if (weit < 12) KERN.meldung('🐶 Bello trottet nach Hause'); }
+      else if (!B.streichel && weit > BELLO_NAH) {
+        while (B.bei < B.spur.length - 1 && Math.hypot(B.spur[B.bei][0] - B.x, B.spur[B.bei][1] - B.z) < 0.4) B.bei++;
+        ziel = B.spur[Math.min(B.bei, B.spur.length - 1)];
+        if (B.bei === B.spur.length - 1 && Math.hypot(ziel[0] - B.x, ziel[1] - B.z) < BELLO_NAH) ziel = null;
+        soll = weit > 7 ? 5.5 : weit > 3.5 ? 3.4 : 1.5;
+      }
+    }
+    if (B.art === 'zurueck' && !B.streichel) {
+      B.bei = Math.min(B.bei, B.spur.length - 1);
+      while (B.bei > 0 && Math.hypot(B.spur[B.bei][0] - B.x, B.spur[B.bei][1] - B.z) < 0.4) B.bei--;
+      ziel = B.spur[B.bei]; soll = 1.5;
+      if (B.bei === 0 && Math.hypot(ziel[0] - B.x, ziel[1] - B.z) < 0.3) { B.art = 'heim'; B.spur = []; ziel = null; }
+    }
+    B.v += ((ziel ? soll : 0) - B.v) * Math.min(1, dt * 5);
+    if (ziel) {
+      var dx = ziel[0] - B.x, dz = ziel[1] - B.z, e = Math.hypot(dx, dz) || 1, w = Math.atan2(dx, dz) - B.kurs, weg = Math.min(e, B.v * dt);
+      B.kurs += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 7);
+      B.x += dx / e * weg; B.z += dz / e * weg;
+    } else {
+      var blick = B.art === 'heim' && !B.streichel ? BELLO_HEIM[2] : weit < 6 && (B.streichel || B.art === 'mit') ? Math.atan2(S.x - B.x, S.z - B.z) : B.kurs, wb = blick - B.kurs;
+      B.kurs += Math.atan2(Math.sin(wb), Math.cos(wb)) * Math.min(1, dt * 3);
+    }
+    if (B.v > 0.25) { var geh = K.tempoVon('geh'), renn = K.tempoVon('renn'); name = B.v > (K.jetzt === 'renn' ? 2 : 2.4) ? 'renn' : 'geh'; mal = Math.max(0.6, Math.min(2.4, B.v / (name === 'geh' ? geh : renn))); }
+    else if (B.streichel) name = 'schmus';
+    else {                                                 // Pause: hecheln, wedeln, mal hinsetzen
+      B.ruhe -= dt; if (B.ruhe <= 0) { B.ruhe = 6 + Math.random() * 8; B.pause = B.art === 'mit' ? 'wedel' : ['sitz', 'sitz', 'steh', 'wedel'][Math.floor(Math.random() * 4)]; }
+      name = K.akt[B.pause] ? B.pause : 'steh';
+    }
+    K.spiel(name, mal); K.schritt(dt);
+    B.g.position.set(B.x, 0, B.z); B.g.rotation.y = B.kurs;
+    B.kreis[0] = B.art === 'heim' ? B.x : 9999; B.kreis[1] = B.z;        // läuft er mit, steht er nicht im Weg
+  }
+  // Minka mit Gelenken (js/tiere.js): Sie geht kurze Stücke, rennt lange, schnuppert, döst und schmust beim Streicheln.
   var KATZE_GEH = 1.6;         // so viel schneller als die Aufnahme tappt sie beim Gehen
   var KATZE_RENN_AB = 6;       // ab so vielen Metern bis zum Ziel rennt sie
   function bewegeKatze(dt) {
@@ -833,7 +893,7 @@ var HOFTAG = (function () {
   function schritt(dt, z) {
     zeit = z;
     schaufelZeit = Math.max(0, schaufelZeit - dt);
-    bewegeKatze(dt); bewegeHuehner(dt);
+    bewegeKatze(dt); bewegeHuehner(dt); bewegeBello(dt);
     var K = schiebt();
     if (K) {
       K.kurs = S.kurs; K.x = S.x + Math.sin(S.kurs) * 0.28; K.z = S.z + Math.cos(S.kurs) * 0.28;
@@ -893,6 +953,6 @@ var HOFTAG = (function () {
     tipp: function () { return nacht() ? 'Gute Nacht! Ab ins Bett mit dir.' : d.stunde >= 20 ? 'Es wird dunkel. Sind alle Pferde im Stall?' : null; },
     kachel: function () { return REITEN.kachel('Tag ' + d.tag, '📋 ' + geschafft() + ' / ' + d.aufgaben.liste.length); },
     vergeht: function (stunden) { d.stunde = Math.min(23.5, d.stunde + stunden); },
-    zustand: function () { return { karre: karren.mist, karren: karren, gabel: gabel, katze: katze, aufgaben: d.aufgaben, schlaeft: schlaeft }; }
+    zustand: function () { return { karre: karren.mist, karren: karren, gabel: gabel, katze: katze, bello: bello, aufgaben: d.aufgaben, schlaeft: schlaeft }; }
   };
 })();
