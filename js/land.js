@@ -25,7 +25,8 @@ var LAND = (function () {
   // Seit 11.12.2026 steht rund um den Hof ein Zaun (Kristian: „im Moment ist der Hof teilweise komplett offen, was wenig Sinn ergibt“).
   // Offene Tore: das Südtor (x = 0), die Tore zu Rennbahn und Geländestrecke im Süden, die Zufahrt im Norden (x = 20,7)
   // und je ein Wiesentor im Westen und Osten. z in Land-Metern, halb = halbe Breite der Lücke. Den Zaun selbst baut js/hof.js.
-  var HOFTORE = { west: { z: 28.5 - DZ, halb: 2.6 }, ost: { z: 20.5 - DZ, halb: 2.6 } };
+  var HOFTORE = { west: { z: 28.5 - DZ, halb: 2.6 }, ost: { z: 20.5 - DZ, halb: 2.6 },
+    zufahrt: { x0: 18.3, x1: 31.6 } };                            // im Norden zur Landstraße: so breit, dass auch Geländewagen und Anhänger durchpassen
   var B = { x0: -1000, x1: 1000, z0: -1000, z1: 1100 };            // so weit reicht das Land
   // das Gestüt Sonnenwiese (dort hin fährt man mit dem Pferdeanhänger, js/fahrt.js): Rechteck und Torbogen
   var GESTUET = { name: 'Gestüt Sonnenwiese', x0: 708, x1: 818, z0: 224, z1: 316, tor: [760, 236] };

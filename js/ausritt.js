@@ -1321,7 +1321,7 @@ WELTEN.ausritt = (function () {
     // im Westen, Osten und Norden hält er hier draußen auf – außer in den Toren.
     if (r.x > HS.x0 - rad0 && r.x < HS.x1 + rad0 && r.z > HS.z0 - rad0 && r.z < HS.z1 - 1.6) {
       var HT = LAND.HOFTORE;
-      var inZufahrt = r.x > TORE_HOF.zufahrt[0] - 1.9 && r.x < TORE_HOF.zufahrt[0] + 1.9 && r.z < HS.z0 + 8;
+      var inZufahrt = r.x > HT.zufahrt.x0 + 0.5 && r.x < HT.zufahrt.x1 - 0.5 && r.z < HS.z0 + 8;
       var imWest = r.x < HS.x0 + 8 && Math.abs(r.z - HT.west.z) < HT.west.halb - 0.3, imOst = r.x > HS.x1 - 8 && Math.abs(r.z - HT.ost.z) < HT.ost.halb - 0.3;
       if (!inZufahrt && !imWest && !imOst && (!opt || !opt.hof || nacht || dauer > 2.5)) {
         var li0 = r.x - (HS.x0 - rad0), re0 = HS.x1 + rad0 - r.x, ob0 = r.z - (HS.z0 - rad0), m0 = Math.min(li0, re0, ob0);
