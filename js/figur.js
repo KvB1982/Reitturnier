@@ -89,6 +89,96 @@ var FIGUR_POSEN = {
   longe: { armR: [-1.2, 0, -0.9], ellR: [-0.2, 0, 0], armL: [-0.5, 0, 0.9], ellL: [-0.3, 0, 0] }
 };
 
+// ---------- Der Reithelm ----------
+// Früher war er eine halbe Kugel, viel breiter als der Kopf: Er saß wie eine umgedrehte Schüssel oben drauf.
+// Jetzt ist er nach dem Kopf der echten Menschen (js/mensch.js) gemessen: länglich wie ein Kopf, vorn über den Augenbrauen,
+// an den Ohren kurz und hinten bis zum Nacken heruntergezogen. Alle Zahlen in Metern, gemessen vom Kopf-Gelenk aus
+// (y = 0 am Kinn, 0,2 am Scheitel; z = vorn). Alle Figuren teilen sich dieselben zwei Formen.
+var REITHELM = (function () {
+  'use strict';
+  var F = { breit: 0.102, vorn: 0.126, z: 0.03, mitte: 0.125, oben: 0.236,      // halbe Breite, halbe Länge, Mitte vorn/hinten, breiteste Stelle, Scheitel
+    randVorn: 0.146, randSeite: 0.113, randHinten: 0.062 };                       // wie tief der Rand vorn, an den Ohren und im Nacken sitzt
+  // Höhe des Rands ringsherum; w = 0 vorn, Pi hinten
+  function rand(w) {
+    var c = Math.cos(w);
+    return c > 0 ? F.randSeite + (F.randVorn - F.randSeite) * Math.pow(c, 1.5) : F.randSeite + (F.randHinten - F.randSeite) * Math.pow(-c, 1.3);
+  }
+  // ein Punkt auf der Schale: w = Richtung, s = 0 (Scheitel) bis 1 (Rand), dick = so weit außerhalb
+  function punkt(w, s, dick) {
+    var r = rand(w), h = F.oben - F.mitte, bogen = r >= F.mitte ? Math.acos((r - F.mitte) / h) : Math.PI / 2, anteil = r >= F.mitte ? 1 : 0.76, y, k;
+    if (s <= anteil) { var a = bogen * s / anteil; y = F.mitte + h * Math.cos(a); k = Math.pow(Math.sin(a), 0.93); }
+    else { var u = (s - anteil) / (1 - anteil); y = F.mitte + (r - F.mitte) * u; k = 1 - 0.1 * Math.pow((F.mitte - y) / 0.06, 2); }      // unten zieht er sich zum Kopf hin zusammen
+    return [Math.sin(w) * k * (F.breit + dick), y + dick * (1 - k), F.z + Math.cos(w) * k * (F.vorn + dick)];
+  }
+  function Netz() { this.p = []; this.i = []; }
+  // ein Gitter aus Punkten: f(a, b) mit a und b von 0 bis 1
+  Netz.prototype.gitter = function (na, nb, f) {
+    var start = this.p.length / 3, a, b;
+    for (a = 0; a <= na; a++) for (b = 0; b <= nb; b++) { var q = f(a / na, b / nb); this.p.push(q[0], q[1], q[2]); }
+    for (a = 0; a < na; a++) for (b = 0; b < nb; b++) { var e = start + a * (nb + 1) + b; this.i.push(e, e + 1, e + nb + 1, e + 1, e + nb + 2, e + nb + 1); }
+  };
+  // eine runde Schnur durch Punkte
+  Netz.prototype.schnur = function (punkte, zu, r, teile) {
+    var g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }), zu), teile, r, 5, zu), start = this.p.length / 3, i;
+    for (i = 0; i < g.attributes.position.array.length; i++) this.p.push(g.attributes.position.array[i]);
+    for (i = 0; i < g.index.array.length; i++) this.i.push(g.index.array[i] + start);
+  };
+  Netz.prototype.form = function () {
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setIndex(this.i); g.computeVertexNormals(); return g;
+  };
+  var fertig = null;
+  function formen() {
+    if (fertig) return fertig;
+    var schale = new Netz(), dunkel = new Netz(), i, ring = [];
+    schale.gitter(28, 11, function (a, b) { return punkt(a * Math.PI * 2, b, 0); });
+    // der Schirm: ein kurzer, gebogener Streifen vorn, oben und unten eine Fläche
+    function schirm(a, b, unten) {
+      var w = (a - 0.5) * 2.1, q = punkt(w, 1, -0.002), weit = b * 0.046 * Math.pow(Math.cos((a - 0.5) * Math.PI), 0.55);
+      return [q[0] + Math.sin(w) * weit * 0.45, q[1] + 0.007 - weit * 0.3 - (unten ? 0.006 * (1 - b * 0.7) : 0), q[2] + weit];
+    }
+    schale.gitter(14, 3, function (a, b) { return schirm(a, 1 - b, false); });
+    schale.gitter(14, 3, function (a, b) { return schirm(a, b, true); });
+    // Keder rund um den Rand
+    for (i = 0; i < 24; i++) ring.push(punkt(i / 24 * Math.PI * 2, 1, 0));
+    dunkel.schnur(ring, true, 0.0042, 48);
+    // der Mittelstreifen mit den Luftlöchern, von der Stirn über den Scheitel bis in den Nacken
+    dunkel.gitter(20, 4, function (a, b) {
+      var s = a * 2 - 1, w = s < 0 ? 0 : Math.PI, q = punkt(w, Math.abs(s) * 0.97, 0.0035), quer = (b - 0.5) * 2;
+      return [-quer * 0.017 * (1 - 0.35 * Math.abs(s)), q[1] - Math.pow(Math.abs(quer), 4) * 0.005 * (1 - Math.abs(s) * 0.6), q[2] - Math.pow(Math.abs(quer), 4) * 0.005 * s * (s < 0 ? -1 : 1) * (s < 0 ? 1 : -1)];
+    });
+    // Kinnriemen: von beiden Seiten vor den Ohren unter das Kinn
+    dunkel.schnur([[0.093, 0.122, 0.055], [0.092, 0.075, 0.058], [0.08, 0.025, 0.068], [0.047, -0.008, 0.09], [0, -0.017, 0.1], [-0.047, -0.008, 0.09], [-0.08, 0.025, 0.068], [-0.092, 0.075, 0.058], [-0.093, 0.122, 0.055]], false, 0.0035, 26);
+    fertig = { schale: schale.form(), dunkel: dunkel.form() };
+    // Vorn treffen sich Anfang und Ende der Schale: gleiche Richtung für das Licht, sonst sieht man dort einen Strich. Am Scheitel zeigt alles nach oben.
+    var N = fertig.schale.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3(), e = 28 * 12;
+    for (i = 0; i < 12; i++) {
+      n.fromBufferAttribute(N, i).add(m.fromBufferAttribute(N, e + i)).normalize();
+      N.setXYZ(i, n.x, n.y, n.z); N.setXYZ(e + i, n.x, n.y, n.z);
+    }
+    for (i = 0; i <= 28; i++) N.setXYZ(i * 12, 0, 1, 0);
+    return fertig;
+  }
+  // Haare unter dem Helm: Was höher liegt als der Rand, wird bis unter die Schale an den Kopf gedrückt. Was tiefer hängt
+  // (Pferdeschwanz, Zöpfe, lange Haare), bleibt, wie es ist. lage = wie die Haare in ihrer Datei liegen, mal = so viel größer ist der Helm als die Maße der Haare.
+  function haareDrunter(form, lage, mal, kopf) {
+    var g = form.clone(), P = g.attributes.position, i, v = new THREE.Vector3(), zurueck = lage.clone().invert();
+    for (i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(lage);
+      var x = (v.x - kopf.x) / mal, y = (v.y - kopf.y) / mal, z = (v.z - kopf.z) / mal - F.z, w = Math.atan2(x / F.breit, z / F.vorn), r = rand(w);
+      if (y < r - 0.004) continue;
+      var hoch = Math.min(1, Math.max(0, (y - F.mitte) / (F.oben - F.mitte))), k = Math.pow(1 - hoch * hoch, 0.47) * (y < F.mitte ? 1 - 0.1 * Math.pow((F.mitte - y) / 0.06, 2) : 1);
+      var ist = Math.hypot(x / F.breit, z / F.vorn), soll = Math.min(ist, Math.max(0, k - 0.05));
+      if (y > F.oben - 0.008) { y = F.oben - 0.008; soll = Math.min(ist, 0.2); }
+      if (ist > 1e-4) { x *= soll / ist; z *= soll / ist; }
+      v.set(x * mal + kopf.x, y * mal + kopf.y, (z + F.z) * mal + kopf.z).applyMatrix4(zurueck);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeBoundingSphere();
+    return g;
+  }
+  return { formen: formen, haareDrunter: haareDrunter, MITTE: [0.124, 0.106, F.z] };      // MITTE: Höhe, Halbmesser und Tiefe für den Schmuck auf dem Helm (MODE.kappe)
+})();
+
 // Wie klein sind kleine Kinder (baueFigur(outfit, { kind: true }))? Die Hofkinder und du sind schon größer.
 var KIND = { groesse: 0.8, kopf: 1.15 };
 function baueFigur(outfit, opt) {
@@ -129,12 +219,13 @@ function baueFigur(outfit, opt) {
   G.kopf.add(frisur);
   var helm = new THREE.Group();
   G.kopf.add(helm);
-  netz(new THREE.SphereGeometry(0.115, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), M.helm, helm, 0, 0.115, -0.002).scale.set(0.96, 1.05, 1.06);
-  var schirm = netz(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14, 1, false, -Math.PI / 2, Math.PI), M.helm, helm, 0, 0.125, 0.09);
-  schirm.rotation.x = 0.12;
+  M.helm.side = THREE.DoubleSide;                         // von unten sieht man in den Helm hinein
+  M.polster = mat(0x33363d, 0.9);                          // Keder, Mittelstreifen und Kinnriemen
+  netz(REITHELM.formen().schale, M.helm, helm); netz(REITHELM.formen().dunkel, M.polster, helm).castShadow = false;
+  helm.scale.setScalar(1.12); helm.position.set(0, -0.012, -0.02);      // so passt er auf den runden Klötzchen-Kopf (echter Mensch: siehe passe)
   helm.visible = opt.helm !== false;
   var kappeDeko = new THREE.Group(), kopfDeko = new THREE.Group(), rumpfDeko = new THREE.Group();
-  helm.add(kappeDeko); G.kopf.add(kopfDeko); G.rumpf.add(rumpfDeko);
+  kappeDeko.position.z = REITHELM.MITTE[2]; helm.add(kappeDeko); G.kopf.add(kopfDeko); G.rumpf.add(rumpfDeko);
 
   function baueFrisur(art) {
     while (frisur.children.length) frisur.remove(frisur.children[0]);
@@ -172,14 +263,15 @@ function baueFigur(outfit, opt) {
     netz(kapsel(0.048, 0.2), M.stiefel, knie, 0, -0.375, 0.05).rotation.x = Math.PI / 2;
   });
 
+  function helmAuf(an) { helm.visible = !!an; if (mensch && mensch.helm) mensch.helm(helm.visible); }      // die Haare müssen wissen, ob ein Helm darauf sitzt
   function setzeOutfit(o) {
     M.jacke.color.set(o.jacke); M.hose.color.set(o.hose); M.stiefel.color.set(o.stiefel);
     M.haare.color.set(o.haare); M.helm.color.set(o.helm || '#111111');
     if (frisur.userData.art !== o.frisur) { baueFrisur(o.frisur); frisur.userData.art = o.frisur; }
-    MODE.kappe(kappeDeko, o, 0.115, 0.118);
+    MODE.kappe(kappeDeko, o, REITHELM.MITTE[0], REITHELM.MITTE[1]);
     MODE.kopf(kopfDeko, o, 0.09);
     MODE.koerper(rumpfDeko, o, { y: 0.27, b: 0.144, t: 0.098, hals: 0.5 });
-    if (opt.helm === false) helm.visible = !!o.kappeAuf;
+    if (opt.helm === false) helmAuf(!!o.kappeAuf);
     aktOutfit = o;
     // Maedchen oder Junge gewechselt: den anderen Koerper holen
     if (mensch && o.art && o.art !== menschArt) { menschArt = o.art; mensch.weg(); mensch = menschHolen(o); }
@@ -196,10 +288,13 @@ function baueFigur(outfit, opt) {
   function menschHolen(o) { return MENSCH.haenge({
     wurzel: wurzel, huefte: huefte, G: G, teile: teile, opt: opt, frisur: frisur,
     outfit: function () { return aktOutfit; },
+    helmAn: function () { return helm.visible; },
     // Helm, Frisur und Schmuck sitzen am Kopf-Gelenk: auf die Groesse des echten Kopfes bringen
     passe: function (V) {
       var k = V.kopfHoehe / 0.215;
-      [helm, kopfDeko].forEach(function (g) { g.scale.setScalar(k * MENSCH.KOPF.mal); g.position.set(0, MENSCH.KOPF.hoch * k, MENSCH.KOPF.vor * k); });
+      kopfDeko.scale.setScalar(k * MENSCH.KOPF.mal); kopfDeko.position.set(0, MENSCH.KOPF.hoch * k, MENSCH.KOPF.vor * k);
+      if (mensch && mensch.helm) mensch.helm(helm.visible);
+      helm.scale.setScalar(k); helm.position.set(0, 0, 0);            // der Reithelm ist schon nach diesem Kopf gemessen
       rumpfDeko.position.y = G.armL.position.y - 0.43;
     }
   }, o); }
@@ -324,7 +419,7 @@ function baueFigur(outfit, opt) {
     wurzel: wurzel, huefte: huefte, gelenke: G, material: M,
     setzeOutfit: setzeOutfit, setzePose: setzePose, gehe: gehe, bewege: bewege, spiele: spiele, mensch: function () { return mensch; },
     spielt: function () { return !!mcClip; },
-    setzeHelm: function (an) { helm.visible = !!an; },
+    setzeHelm: helmAuf,
     setzeHoehe: function (y, sofort) { hoeheZiel = y; if (sofort) { hoeheIst = y; huefte.position.y = y; } }
   };
 }

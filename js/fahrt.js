@@ -64,8 +64,8 @@ var FAHRT = (function () {
   function hier(lx, lz) { return { x: lx + O.x, z: lz + O.z }; }
   function land(x, z) { return [x - O.x, z - O.z]; }
   var GH = { x: 230, z: 724 };                     // hier hält das Gespann im Gestüt
-  var HOF_START = hier(29, -199);                  // hier steht das Gespann auf dem Hof (Nase nach Norden zur Landstraße)
-  var HOF_HALT = hier(27, -197);                   // und hier hält es nach der Heimfahrt
+  var HOF_START = hier(29, -203.4);                // hier steht das Gespann auf dem Hof (genau wie HOF_GESPANN, Nase nach Norden zur Landstraße)
+  var HOF_HALT = hier(25.5, -199);                 // und hier hält es nach der Heimfahrt
   var HOF_EIN = hier(27, -210);                    // so nah an der Hofeinfahrt rollt es von selbst hinein
   var ZIEL = { hin: LAND.GESTUET.tor, heim: [21, -212] };     // wohin das Navi führt (Land-Orte)
   var HOF_GESPANN = { x: 29, z: -26.4, kurs: Math.PI };       // auf dem richtigen Hof: östlich der Zufahrt, Nase zur Landstraße
@@ -74,6 +74,7 @@ var FAHRT = (function () {
   var gebaut = false, szene, kamera, sonne, opt = {}, zeit = 0;
   var modus = 'aus', ort = 'hof', richtung = 'hin';      // ort: hof | gestuet
   var baeume = [], baumGitter = {};                 // Hindernisse für das Auto: [x, z, r] (Orte hier)
+  var hofGespann = [];                              // Wagen und Anhänger, die auf dem Hof parken (unsichtbar, solange man damit fährt)
   var landG = null, strassen = [], navi = null, route = null, routeZeit = 0, ans = null;
   var kamArt = 'hinten', cockpit, huelle, lenkrad, tacho;
   var wagen, anhaenger, rampe, pferd, ich, leiterin, hengste = [], schildHollmann;
@@ -143,7 +144,7 @@ var FAHRT = (function () {
     sonne = BAU.licht(szene, { schatten: 40, nebelNah: 140, nebelFern: 620, himmel: 0xa9d8f2 });
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
     // das ganze Land, verschoben (das Gestüt baut diese Welt selbst mit allen Einzelheiten)
-    landG = LAND.baue(szene, { dx: O.x, dy: -0.5, dz: O.z, ohne: [LAND.Q], gestuet: false,
+    landG = LAND.baue(szene, { dx: O.x, dy: -0.5, dz: O.z, ohne: [LAND.Q, LAND.HOFR], hof: true, gestuet: false,
       sperre: function (x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); },
       baum: function (x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); } });
     WELTEN.ausritt.fernbild(szene, { dx: O.x, dy: -0.5, dz: O.z });
@@ -164,20 +165,16 @@ var FAHRT = (function () {
     gebaut = true;
   }
 
-  // Der eigene Pferdehof: Stall, Wohnhaus, Zaun mit Hofeinfahrt (wie im Ausritt)
+  // Der eigene Pferdehof: Hier steht der echte Hof (js/hof.js), ausgeliehen über VERBUND.leihe.
+  // Früher stand hier nur eine Attrappe aus Stall, Wohnhaus und Zaun: Vom Auto aus sah der Hof ganz anders aus als sonst.
+  // Diese Welt baut nur noch, woran das Auto anstößt, und den Wegweiser zum Gestüt.
   function baueHofEnde() {
-    var g = new THREE.Group(); g.position.set(O.x, -0.5, O.z); szene.add(g);
-    function boden(x, z) { return hoeheBei(x + O.x, z + O.z) + 0.5; }
-    var HS = LAND.HOFSPERRE;
-    g.add(BAU.zaun([[-3, HS.z1], [HS.x0, HS.z1], [HS.x0, HS.z0], [14, HS.z0]], { farbe: 0x8a5a33, boden: boden }));
-    g.add(BAU.zaun([[42, HS.z0], [HS.x1, HS.z0], [HS.x1, HS.z1], [3, HS.z1]], { farbe: 0x8a5a33, boden: boden }));
-    var zt = BAU.tafel('🏡 Unser Pferdehof', 0.6, { grund: '#2f7d3a', farbe: '#ffffff', schrift: 60 }); zt.position.set(45, boden(45, HS.z0 - 1) + 1.8, HS.z0 - 1); zt.rotation.y = Math.PI; g.add(zt);
-    var stallAlt = [BAU.kasten(21, 3, 14, 0xe9dcc3, g, -8, 2, -152), BAU.kasten(22, 2.4, 15, 0xa9432f, g, -8, 4.6, -152)];
-    MODELLE3D.setze('stall', g, { x: -8, y: boden(-8, -152) - 0.1, z: -152, masse: [21.8, 6.8, 16.4], statt: stallAlt });
-    MODELLE3D.setze('wohnhaus', g, { x: 24, y: boden(24, -166) - 0.1, z: -166, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2] });
-    NATUR.saum(g, 9, -204, 43, -178, 0xd9c9a3, 0.53, { weit: 1.6 });
-    [[-8, -152, 11], [24, -166, 6.5]].forEach(function (h) { var q = hier(h[0], h[1]); hindernis(q.x, q.z, h[2]); });
-    var s2 = BAU.wegweiser('🐴 ' + GESTUET + ' →', { hoehe: 0.7, fuss: 1.5 }); s2.position.set(48, boden(48, -216), -216); s2.rotation.y = -Math.PI / 2; g.add(s2);
+    var HS = LAND.HOFSPERRE, i;
+    function sperre(x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); }
+    for (i = -16; i <= HS.x1; i += 1.6) if (i < LAND.HOFTORE.zufahrt.x0 - 0.5 || i > LAND.HOFTORE.zufahrt.x1 + 0.5) sperre(i, HS.z0, 0.3);      // der Zaun an der Landstraße, offen ist nur die Zufahrt
+    [[-2, -177, 9], [13, -194.5, 4.6], [40.5, -199, 5], [47.5, -199, 5], [44, -176, 5]].forEach(function (h) { sperre(h[0], h[1], h[2]); });      // Stall, Wohnhaus, Bauernhaus (zwei Kreise), Gästehaus
+    var s2 = BAU.wegweiser('🐴 ' + GESTUET + ' →', { hoehe: 0.7, fuss: 1.5 }), q2 = hier(48, -216);
+    s2.position.set(q2.x, hoeheBei(q2.x, q2.z), q2.z); s2.rotation.y = -Math.PI / 2; szene.add(s2);
   }
 
   function koppel(r, torSeite, torBei) {
@@ -430,7 +427,7 @@ var FAHRT = (function () {
     modus = 'verladen';
     stelleRampe(1);
     var angst = woher === 'hof' ? (g.verladen >= 3 ? 0.4 : 0.55) : 0.42;
-    V = { schritt: 0, angst: angst, laeuft: 0, von: SCHRITTE[0], nach: SCHRITTE[0], gelobt: true, seit: 9, streichelZeit: 0, drueck: 0, zurueck: false, fertig: 0, schnauben: 2 };
+    V = { woher: woher, schritt: 0, angst: angst, laeuft: 0, von: SCHRITTE[0], nach: SCHRITTE[0], gelobt: true, seit: 9, streichelZeit: 0, drueck: 0, zurueck: false, fertig: 0, schnauben: 2 };
     pferd.wurzel.visible = true; ich.wurzel.visible = true;
     stellePferdHinten(SCHRITTE[0]);
     document.body.className = 'im-welt welt-fahrt';
@@ -522,7 +519,8 @@ var FAHRT = (function () {
     }
     // Kamera schräg von hinten neben die Rampe
     var mitte = hinter(2.6), sk = { x: Math.cos(T.kurs), z: -Math.sin(T.kurs) };
-    kamZiel.set(mitte.x - f.x * 5 - sk.x * 9, 4.2, mitte.z - f.z * 5 - sk.z * 9);
+    var hinten = V && V.woher === 'hof' ? 7.5 : 5, seite = V && V.woher === 'hof' ? 4.5 : 9;      // auf dem Hof stehen Bäume und Häuser daneben: die Kamera bleibt dichter hinter dem Pferd
+    kamZiel.set(mitte.x - f.x * hinten - sk.x * seite, 4.2, mitte.z - f.z * hinten - sk.z * seite);
     hv.set(mitte.x + f.x * 0.6, 1.1, mitte.z + f.z * 0.6);
     kamStellen(dt);
   }
@@ -559,7 +557,7 @@ var FAHRT = (function () {
   function fahrtSchritt(dt) {
     var gas = AUTO.gas(), lenk = AUTO.lenk();
     // einmal in der Einfahrt, rollt der Wagen von selbst weiter, bis er steht
-    if (!C.einfahrt) C.einfahrt = richtung === 'hin' ? C.z > 700 && C.z < 760 && Math.abs(C.x - GH.x) < 26 : Math.hypot(C.x - HOF_EIN.x, C.z - HOF_EIN.z) < 9;
+    if (!C.einfahrt) C.einfahrt = richtung === 'hin' ? C.z > 700 && C.z < 760 && Math.abs(C.x - GH.x) < 26 : Math.hypot(C.x - HOF_EIN.x, C.z - HOF_EIN.z) < 7;
     var imZiel = C.einfahrt;
     var S = strasseBei(C.x, C.z); C.neben = Math.max(0, S.d); C.art = S.art; C.name = S.name;
     var aufWiese = S.d > NEBEN;
@@ -614,7 +612,10 @@ var FAHRT = (function () {
     C.wiege += (Math.max(-0.05, Math.min(0.05, dreh * C.v * FAHR.wiegen)) - C.wiege) * Math.min(1, dt * 6);
     C.nick += (Math.max(-0.04, Math.min(0.04, (imZiel ? 0 : C.a) * FAHR.nicken)) - C.nick) * Math.min(1, dt * 5);
     // Bäume, Häuser und der Rand der Welt: Wer nur streift, rutscht daran entlang. Wer frontal dagegen fährt, bleibt fast stehen.
-    var H = hindernisseBei(C.x, C.z);
+    var H = hindernisseBei(C.x, C.z), BU = FERIEN.bus();
+    { var hw = land(C.x, C.z); FERIEN.wagenBei(hw[0], hw[1] + LAND.DZ); }                  // damit der Bus hinter einem anhält
+    if (BU && BU.zustand !== 'weg' && !BU.durch) { var bq = hier(BU.x, BU.z - LAND.DZ), bf = vorne(BU.kurs); H.push([bq.x + bf.x * 1.7, bq.z + bf.z * 1.7, 1.3], [bq.x - bf.x * 1.7, bq.z - bf.z * 1.7, 1.3]); }      // der Bus der Ferienkinder
+    if (imZiel && richtung !== 'hin') H = [];          // in die Hofeinfahrt rollt der Wagen von selbst: da bleibt er an keinem Zaunpfosten hängen
     for (var b = 0; b < H.length; b++) {
       var B = H[b], dx = C.x - B[0], dz = C.z - B[1], dd = Math.hypot(dx, dz), r = B[2] + 1.3;
       if (dd < r && dd > 0.01) {
@@ -860,6 +861,9 @@ var FAHRT = (function () {
     if (modus === 'karte' || modus === 'ankunft') { kamStellen(dt); }
     LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
     himmel.schritt(dt, zeit, kamera);
+    // der echte Hof: Sein Leben geht weiter, solange man ihn vom Auto aus sehen kann (wie beim Ausritt)
+    var hl = land(kamera.position.x, kamera.position.z);
+    WELTEN.hof.gastSchritt(dt, zeit, LAND.rechteckAbstand(LAND.HOFR, hl[0], hl[1]) < 260, kamera);
   }
 
   // ---------- Hof: Wagen und Anhänger stehen östlich der Zufahrt ----------
@@ -874,6 +878,7 @@ var FAHRT = (function () {
     var a = new THREE.Group(); a.position.set(ax, 0, az); a.rotation.y = G.kurs; s.add(a);
     var aAlt = [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, a, 0, 1.45, -0.5)];
     MODELLE3D.setze('anhaenger', a, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: aAlt });
+    hofGespann = [w, a];
     var r = BAU.kasten(1.56, RAMPE_LANG, 0.07, 0x8a8f96, a, 0, RAMPE_HOCH + RAMPE_LANG / 2, -2.33);
     r.castShadow = true;
     var hx = ax - f.x * 2.3, hz = az - f.z * 2.3;            // Heck
@@ -904,6 +909,8 @@ var FAHRT = (function () {
       if (!gebaut) baue();
       API.szene = szene; API.kamera = kamera;
       KERN.betrete(API);
+      VERBUND.leihe(szene, O.x, VERBUND.SPALT, O.z - LAND.DZ);      // der echte Hof mit Häusern, Pferden und Kindern
+      hofGespann.forEach(function (g) { g.visible = false; });
       ich.setzeOutfit && ich.setzeOutfit(KERN.spieler().outfit);
       if (opt.pferd && opt.pferd.fell) pferd.setzeFell(opt.pferd.fell);
       pferd.setzeZaum(true, false);
@@ -918,7 +925,7 @@ var FAHRT = (function () {
         '🥕 <b>Locken</b> (Leertaste oder tippen), wenn ' + esc(name()) + ' sich traut. 👍 <b>Loben</b> nach jedem Schritt. 🤚 <b>Streicheln</b> und Zeit lassen beruhigt.<br><b>Drängeln macht es schlimmer!</b></div>',
         [{ text: 'Los geht\'s', aktion: function () { KERN.schliesseKarte(); beginneVerladen('hof'); } },
          { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o2 = opt; modus = 'aus'; REITEN.heim(o2, null); } }]);
-      kamZiel.set(HOF_START.x - 7, 3.6, HOF_START.z + 14); hv.set(HOF_START.x, 1.2, HOF_START.z + 6); kamera.userData.sprung = true;
+      kamZiel.set(HOF_START.x + 4.5, 4.2, HOF_START.z + 16.9); hv.set(HOF_START.x, 1.1, HOF_START.z + 9); kamera.userData.sprung = true;
       try { kamArt = localStorage.getItem('reitturnier_autokam') === 'cockpit' ? 'cockpit' : 'hinten'; } catch (e) {}
     },
     schritt: schritt,
@@ -928,7 +935,7 @@ var FAHRT = (function () {
     },
     tipp: function () { API.aktion(); },
     zurueck: function () { var o = opt; modus = 'aus'; fahrtAus(); REITEN.heim(o, null); },
-    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); },
+    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); FERIEN.wagenBei(); VERBUND.gibZurueck(); hofGespann.forEach(function (g) { g.visible = true; }); },
     zustand: function () { return { modus: modus, richtung: richtung, ruhe: ruhe, C: C, T: T, V: V, I: I, route: route, ansage: ans, kamArt: kamArt, land: land(C.x, C.z) }; },
     tasteGedrueckt: function (code) { if (modus !== 'fahrt') return; if (code === 'KeyC') kameraWechseln(); else if (code === 'KeyK') zeigeKarte(); }
   };

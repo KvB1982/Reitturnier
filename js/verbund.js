@@ -61,5 +61,29 @@ var VERBUND = (function () {
     var t = Math.max(0, Math.min(1, (d - 12) / 78));
     return 1 - t * t * (3 - 2 * t);
   }
-  return { pruefe: pruefe, ort: ort, hofNah: hofNah, wirt: function () { return wirt; }, HOCH: HOCH, SPALT: SPALT };
+  // Die Autofahrt (js/fahrt.js) ist eine dritte Welt mit eigenem Land. Auch sie zeigt den echten Hof:
+  // Sie leiht sich seine Szene aus, solange man fährt, und gibt sie danach zurück. x, y, z = wo der Hof dort steht.
+  var geliehen = false;
+  function leihe(nach, x, y, z) {
+    var H = hof(), A = land(), hs, as;
+    if (!H) return false;
+    H.vorbauen();
+    hs = H.gebauteSzene(); as = A && A.gebauteSzene();
+    if (!hs) return false;
+    if (as && as.parent === hs) { hs.remove(as); as.position.set(0, 0, 0); as.updateMatrix(); A.alsGast(false); }
+    if (hs.parent) hs.parent.remove(hs);
+    hs.position.set(x, y, z); hs.updateMatrix(); nach.add(hs);
+    H.alsGast(true);
+    wirt = null; geliehen = true;                // danach sucht pruefe() neu aus, wer der Wirt ist
+    return true;
+  }
+  function gibZurueck() {
+    if (!geliehen) return;
+    var hs = hof().gebauteSzene();
+    if (hs.parent) hs.parent.remove(hs);
+    hs.position.set(0, 0, 0); hs.updateMatrix();
+    hof().alsGast(false);
+    geliehen = false;
+  }
+  return { pruefe: pruefe, leihe: leihe, gibZurueck: gibZurueck, ort: ort, hofNah: hofNah, wirt: function () { return wirt; }, HOCH: HOCH, SPALT: SPALT };
 })();

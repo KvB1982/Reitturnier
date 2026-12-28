@@ -547,7 +547,9 @@ var HOFTAG = (function () {
     tk(0.2, 0.1, 0.2, 0xff8fc0, 0, 0.05, 0, su); var tz = BAU.netz(new THREE.ConeGeometry(0.05, 0.14, 6), 0xffffff, su, 0, 0.17, 0); tz.castShadow = false; gemuetlich.taenzer = tz;
     C.waende.push([9.15, -19.07, 9.7, -18.13]);
     // Bilder und Siegerschleifen an den Wänden
-    [['🐴', '#fde7c7', -19.0], ['🌅', '#cfe9ff', -18.2]].forEach(function (e, k) { var b = BAU.tafel(e[0], 0.5, { grund: e[1], schrift: 110 }); b.position.set(H.x0 + 0.13, 1.9 - k * 0.25, e[2]); b.rotation.y = Math.PI / 2; szene.add(b); });
+    var bildchen = [];
+    [['🐴', '#fde7c7', -19.0], ['🌅', '#cfe9ff', -18.2]].forEach(function (e, k) { var b = BAU.tafel(e[0], 0.5, { grund: e[1], schrift: 110 }); b.position.set(H.x0 + 0.13, 1.9 - k * 0.25, e[2]); b.rotation.y = Math.PI / 2; szene.add(b); bildchen.push(b); });
+    MALBILD.baue(C, bildchen);                       // hat Nele ein Bild gemalt, hängt es dort statt der beiden Bildchen
     [0xe8413c, 0x3f8fd6, 0xf2c230].forEach(function (f, k) {
       var x = 14.75 + k * 0.0, y = 2.3 - k * 0.0; x = 12.15 + k * 0.28; y = 2.25;
       var r = BAU.netz(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12), f, szene, x, y, H.z0 + 0.14); r.rotation.x = Math.PI / 2; r.castShadow = false;
