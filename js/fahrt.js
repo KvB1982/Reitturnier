@@ -137,6 +137,7 @@ var FAHRT = (function () {
   }
 
   // ---------- Bauen ----------
+  var himmel;
   function baue() {
     szene = new THREE.Scene();
     sonne = BAU.licht(szene, { schatten: 40, nebelNah: 140, nebelFern: 620, himmel: 0xa9d8f2 });
@@ -147,6 +148,7 @@ var FAHRT = (function () {
       baum: function (x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); } });
     WELTEN.ausritt.fernbild(szene, { dx: O.x, dy: -0.5, dz: O.z });
     NATUR.berge(szene, O.x, O.z + 50, 1900, 4);
+    himmel = NATUR.himmel(szene, { voegel: 2, hoch: 26 });
     // Straßen fürs Fahren und fürs Navi: alle Straßen und Wege im Land und die Straße durchs Ausrittquadrat
     strassen = LAND.strassen().filter(function (S) { return S.art !== 'forst' && S.art !== 'pfad'; });
     var aus = WELTEN.ausritt.strasse(); aus.breit = 8.4; aus.art = 'strasse'; aus.name = 'Wiesenstraße';
@@ -173,7 +175,7 @@ var FAHRT = (function () {
     var stallAlt = [BAU.kasten(21, 3, 14, 0xe9dcc3, g, -8, 2, -152), BAU.kasten(22, 2.4, 15, 0xa9432f, g, -8, 4.6, -152)];
     MODELLE3D.setze('stall', g, { x: -8, y: boden(-8, -152) - 0.1, z: -152, masse: [21.8, 6.8, 16.4], statt: stallAlt });
     MODELLE3D.setze('wohnhaus', g, { x: 24, y: boden(24, -166) - 0.1, z: -166, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2] });
-    var sand = BAU.netz(new THREE.PlaneGeometry(34, 26), 0xd9c9a3, g, 26, 0.53, -191); sand.rotation.x = -Math.PI / 2; sand.castShadow = false;
+    NATUR.saum(g, 9, -204, 43, -178, 0xd9c9a3, 0.53, { weit: 1.6 });
     [[-8, -152, 11], [24, -166, 6.5]].forEach(function (h) { var q = hier(h[0], h[1]); hindernis(q.x, q.z, h[2]); });
     var s2 = BAU.wegweiser('🐴 ' + GESTUET + ' →', { hoehe: 0.7, fuss: 1.5 }); s2.position.set(48, boden(48, -216), -216); s2.rotation.y = -Math.PI / 2; g.add(s2);
   }
@@ -189,11 +191,25 @@ var FAHRT = (function () {
       } else teile.push([a, b]);
     });
     teile.forEach(function (t) { szene.add(BAU.zaun(t, { hoehe: 1.35, farbe: 0xf4f1e8 })); });
-    var gras = BAU.netz(new THREE.PlaneGeometry(x1 - x0, z1 - z0), 0x62ae49, szene, (x0 + x1) / 2, 0.018, (z0 + z1) / 2); gras.rotation.x = -Math.PI / 2; gras.castShadow = false;
+    NATUR.saum(szene, x0, z0, x1, z1, 0x8fbe55, 0.03, { weit: 0.8 });
   }
 
   function baueGestuet() {
-    var sand = BAU.netz(new THREE.PlaneGeometry(48, 50), 0xd9c9a3, szene, GH.x, 0.02, 724); sand.rotation.x = -Math.PI / 2; sand.castShadow = false;
+    NATUR.saum(szene, GH.x - 24, 699, GH.x + 24, 749, 0xd9c9a3, 0.02, { weit: 1.8 });
+    // Gras, Blumen und Büsche an Zäunen, Stall und Wohnhaus
+    var B = NATUR.bewuchs(47), bf = [0xffffff, 0xffd93b, 0xf28ab8, 0x7fb2ef], n = 0;
+    function reihe(x0, z0, x1, z1, abstand, busch) {
+      var l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / abstand);
+      for (var i = 0; i <= k; i++) {
+        var u = i / k, x = x0 + (x1 - x0) * u + Math.sin(i * 7.3) * 0.25, z = z0 + (z1 - z0) * u + Math.cos(i * 5.1) * 0.25; n++;
+        if (busch && i % 4 === 1) B.busch(x, z, 0.9 + (i % 3) * 0.2); else { B.halme(x, z, 1.1 + (i % 3) * 0.25); B.halme(x + 0.3, z + 0.2, 0.9); }
+        if (i % 3 === 0) B.blume(x + 0.2, z - 0.2, bf[n % 4], 1.4);
+      }
+    }
+    reihe(206, 697.8, GH.x - 5, 697.8, 0.9, true); reihe(GH.x + 5, 697.8, 254, 697.8, 0.9, true);
+    HENGSTE.forEach(function (h, i) { var z0 = 702 + i * 15; reihe(189.5, z0, 189.5, z0 + 12, 1.0, true); reihe(190, z0 + 12.6, 204, z0 + 12.6, 1.1); });
+    reihe(270.6, 704, 270.6, 718, 1.0, true); reihe(256, 718.6, 270, 718.6, 1.1); reihe(262.6, 735.5, 262.6, 738, 0.7, true); reihe(219, 767, 241, 767, 1.0, true);
+    B.fertig(szene);
     // Torbogen mit Schild
     var bogenAlt = [BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, szene, GH.x - 3.4, 2.2, 698), BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, szene, GH.x + 3.4, 2.2, 698), BAU.kasten(7.2, 0.5, 0.4, 0x7a4a2a, szene, GH.x, 4.3, 698)];
     MODELLE3D.setze('torbogen', szene, { x: GH.x, z: 698, vordreh: Math.PI / 2, masse: [7.6, 4.8, 0.7], statt: bogenAlt });
@@ -843,6 +859,7 @@ var FAHRT = (function () {
     else if (modus === 'karte' && V) { zeigeGespann(); }
     if (modus === 'karte' || modus === 'ankunft') { kamStellen(dt); }
     LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
+    himmel.schritt(dt, zeit, kamera);
   }
 
   // ---------- Hof: Wagen und Anhänger stehen östlich der Zufahrt ----------
