@@ -79,11 +79,19 @@ var STAND = (function () {
   }
   // bestes Ergebnis merken (fuer die Reitabzeichen). kleiner = true: kleinere Werte sind besser (Platz)
   function merke(art, wert, kleiner) {
+    tagebuch(art);
     var alt = d.leistung[art];
     if (alt === undefined || (kleiner ? wert < alt : wert > alt)) { d.leistung[art] = wert; speichere(); }
   }
+  // Das Tagebuch: Was ist heute passiert? Daraus malt Lotte nach dem Essen ihre Bilder (js/bilderbuch.js).
+  // Ohne Namen gerufen, blättert es nur um, wenn ein neuer Tag angefangen hat.
+  function tagebuch(was) {
+    var T = d.tagebuch, tag = Math.max(1, Math.floor(d.tag || 1));
+    if (!T || T.tag !== tag) T = d.tagebuch = { tag: tag, heute: [], gestern: T && T.tag === tag - 1 ? T.heute : [], gezeigt: T ? T.gezeigt : 0 };
+    if (was && T.heute.indexOf(was) < 0) T.heute.push(was);
+  }
   return {
-    benenne: benenne, merke: merke, versorge: versorge, betreuer: betreuer,
+    benenne: benenne, merke: merke, tagebuch: tagebuch, versorge: versorge, betreuer: betreuer,
     meins: function () { return d.meins; }, istMeins: function (id) { return id === d.meins; },
     daten: d, speichere: speichere, pferd: pferd, laune: laune, belohne: belohne,
     zahle: function (preis) { if (d.muenzen < preis) return false; d.muenzen -= preis; speichere(); return true; }

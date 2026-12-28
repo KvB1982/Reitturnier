@@ -37,6 +37,7 @@ var HOFTAG = (function () {
   function geschafft() { return d.aufgaben.liste.filter(function (a) { return a.ist >= a.ziel; }).length; }
   function zaehle(id, n) {
     var A = d.aufgaben, neu = false;
+    STAND.tagebuch(id);                                      // für Lottes Malbuch (js/bilderbuch.js)
     A.liste.forEach(function (a) {
       if (a.id !== id || a.ist >= a.ziel) return;
       a.ist = Math.min(a.ziel, a.ist + (n || 1));
