@@ -68,14 +68,26 @@ async function starte(p, w) {
   await p.evaluate(name => { const k = [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes(name)); if (!k) throw new Error('Knopf fehlt: ' + name); k.click(); }, KNOPF[w]);
   await p.click(w === 'springen' ? '#training' : '#modusStart');
 }
-// Spult eine Minute vor (in der Welt mit Wetter) und liest dann die Zahlen des letzten gemalten Bildes
-async function messe(p) {
-  await p.evaluate(() => {
+// Spult eine Minute vor (mal = wie oft 10 Sekunden, in der Welt mit Wetter) und liest dann die Zahlen des letzten gemalten Bildes
+async function messe(p, mal = 6) {
+  await p.evaluate(mal => {
     const w = KERN.welt();
-    for (let i = 0; i < 6; i++) { SPIEL.vor(10); if (w && KERN.welt() === w) for (let j = 0; j < 250; j++) WETTER.schritt(0.04, w); }
-  });
+    for (let i = 0; i < mal; i++) { SPIEL.vor(10); if (w && KERN.welt() === w) for (let j = 0; j < 250; j++) WETTER.schritt(0.04, w); }
+  }, mal);
   await warte(p, 1200);
   return p.evaluate(() => { const i = SPIEL.info(); return { welt: SPIEL.weltName(), aufrufe: i.render.calls, dreiecke: i.render.triangles, formen: i.memory.geometries, bilder: i.memory.textures, protokoll: TECHNIK.protokoll() }; });
+}
+// Auf dem Hof laufen Kinder und Pferde umher. Je nachdem, wer gerade im Bild ist, liegt dieselbe Fassung des Spiels
+// einmal bei 0,75 und einmal bei 1,12 Millionen Dreiecken (ein Kind allein zählt mit Schatten über 40.000).
+// Ein einzelner Blick ist deshalb Glückssache: Wir schauen fünfmal hin und nehmen die mittlere Zahl (Median).
+const UMTRIEB = { hof: 5 };
+async function messeOft(p, w) {
+  const r = await messe(p), alle = [r];
+  while (alle.length < (UMTRIEB[w] || 1)) alle.push(await messe(p, 2));
+  if (alle.length === 1) return r;
+  const mitte = was => alle.map(a => a[was]).sort((a, b) => a - b)[alle.length >> 1];
+  console.log('   ' + w + ' schwankt: ' + alle.map(a => zahl(a.dreiecke)).join(' · ') + ' Dreiecke, ' + alle.map(a => a.aufrufe).join(' · ') + ' Aufrufe');
+  return { ...alle[alle.length - 1], aufrufe: mitte('aufrufe'), dreiecke: mitte('dreiecke') };
 }
 async function insMenue(p) {
   await p.evaluate(() => { KERN.schliesseKarte(); KERN.insMenue(); });
@@ -103,7 +115,7 @@ for (const w of welten) {
   try {
     await starte(p, w);
     await warte(p, 15000);                        // die Menschen-Modelle brauchen im Test-Browser lange
-    const r = await messe(p);
+    const r = await messeOft(p, w);
     zeile(w, r); pruefe(w, r, p);
     if (mitBildern) await p.screenshot({ path: join(ordner, 'tools', 'rauch', w + '.png') });
     const m = await insMenue(p);
