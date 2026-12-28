@@ -13,23 +13,9 @@
   document.getElementById('buehne').appendChild(renderer.domElement);
 
   var szene = new THREE.Scene();
-  szene.background = new THREE.Color(0x9fd4f5);
-  szene.fog = new THREE.Fog(0x9fd4f5, 90, 330);
-
   var kamera = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
 
-  szene.add(new THREE.HemisphereLight(0xffffff, 0x8aa86a, 1.5));
-  var sonne = new THREE.DirectionalLight(0xfff3d6, 2.2);
-  sonne.position.set(30, 55, 25);
-  sonne.castShadow = true;
-  sonne.shadow.mapSize.set(2048, 2048);
-  sonne.shadow.camera.left = -50; sonne.shadow.camera.right = 50;
-  sonne.shadow.camera.top = 40; sonne.shadow.camera.bottom = -40;
-  sonne.shadow.camera.far = 150;
-  sonne.shadow.bias = -0.0005;
-  szene.add(sonne);
-
-  var platz = baueReitplatz(szene);
+  var platz = baueReitplatz(szene);          // Himmel, Licht, Sand, Bäume und Stadion: js/platz.js, js/stadion.js
 
   var pferd = bauePferdMitReiterin();
   szene.add(pferd.wurzel);
@@ -73,8 +59,8 @@
   zeigeStadion();
   var taste = { links: false, rechts: false, schneller: false, langsamer: false };
   var wisch = { lenk: 0, hoch: 0 };   // Lenken durch Wischen (iPad / iPhone): -1 rechts ... +1 links
-  // halbe Breite, in der man ein Hindernis anreiten muss (Modell-Hindernisse sind schmaler)
-  function halbeBreite() { return HINDERNIS_TEILE ? 1.5 : 2.2; }
+  // halbe Breite, in der man ein Hindernis anreiten muss
+  function halbeBreite() { return STANGEN_LAENGE / 2; }
 
   // ---------- Timing-Zonen ----------
   var FARBE = { perfekt: 0x1faa3c, gut: 0x9be05a, knapp: 0xffd23c, rot: 0xe5412d, neutral: 0xffffff };
@@ -135,11 +121,25 @@
     var p = PARCOURS[nr];
     weg = baueWeg(p.weg);
 
-    var zonenGeo = new THREE.BoxGeometry(HINDERNIS_TEILE ? 2.3 : 2.6, 0.02, 0.27);
-    var zonenMat = {};
-    function matFuer(farbe) {
-      if (!zonenMat[farbe]) zonenMat[farbe] = new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.8, depthWrite: false });
-      return zonenMat[farbe];
+    parcoursGruppe.add(baueSpur(weg));
+    // Farbzone vor dem Hindernis: ein Band aus kurzen Streifen, alle in einer Form (ein Zeichenaufruf je Hindernis)
+    var zonenMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), zonenFarbe = new THREE.Color();
+    function baueZone(s) {
+      var ort = [], far = [], ind = [], n = 0;
+      for (var d = TIMING.verweigern + 0.15; d <= TIMING.anzeige; d += 0.3) {
+        zonenFarbe.set(zone(d).farbe);
+        weg.posBei(s - d, pos); weg.richtungBei(s - d, dir);
+        // quer: außen durchsichtig, innen kräftig – so sieht es aus wie Farbe im Sand
+        [[-1.2, 0], [-1.05, 0.82], [1.05, 0.82], [1.2, 0]].forEach(function (q) {
+          [-0.135, 0.135].forEach(function (l) { ort.push(pos.x + dir.z * q[0] + dir.x * l, 0.024, pos.z - dir.x * q[0] + dir.z * l); far.push(zonenFarbe.r, zonenFarbe.g, zonenFarbe.b, q[1]); });
+        });
+        for (var k = 0; k < 3; k++) { var a = n + k * 2; ind.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+        n += 8;
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(far, 4)); g.setIndex(ind);
+      var m = new THREE.Mesh(g, zonenMat); m.renderOrder = -4;
+      return m;
     }
     var pos = new THREE.Vector3(), dir = new THREE.Vector3();
     var nummer = 0;
@@ -156,25 +156,17 @@
       h.nr = nummer;
       h.pos = pos.clone();
       h.fx = dir.x; h.fz = dir.z;
-      // Farbzone auf dem Boden vor dem Hindernis
-      h.zonen = [];
-      for (var d = TIMING.verweigern + 0.15; d <= TIMING.anzeige; d += 0.3) {
-        var z = new THREE.Mesh(zonenGeo, matFuer(zone(d).farbe));
-        weg.posBei(s - d, pos); weg.richtungBei(s - d, dir);
-        z.position.set(pos.x, 0.02, pos.z);
-        z.rotation.y = Math.atan2(dir.x, dir.z);
-        parcoursGruppe.add(z);
-        h.zonen.push(z);
-      }
+      h.zone = baueZone(s);
+      parcoursGruppe.add(h.zone);
       hindernisse.push(h);
     });
 
     // Flaggen an Start und Ziel
-    var start = baueFlaggen(0xe5412d);
+    var start = baueFlaggen('START');
     weg.posBei(5, pos); weg.richtungBei(5, dir);
     start.position.copy(pos); start.rotation.y = Math.atan2(dir.x, dir.z);
     parcoursGruppe.add(start);
-    var ziel = baueFlaggen(0x1faa3c);
+    var ziel = baueFlaggen('ZIEL');
     weg.posBei(weg.laenge - 3, pos); weg.richtungBei(weg.laenge - 3, dir);
     ziel.position.copy(pos); ziel.rotation.y = Math.atan2(dir.x, dir.z);
     parcoursGruppe.add(ziel);
@@ -323,6 +315,7 @@
     el('punkte').textContent = Z.punkte;
     el('hindernisNr').textContent = Math.min(Z.naechstes + 1, hindernisse.length) + ' / ' + hindernisse.length;
     el('uhr').textContent = Z.uhr.toFixed(1) + ' s';
+    platz.stadion.tafel(Z.reiter && Z.modus !== 'menue' ? { name: Z.reiter.name, punkte: Z.punkte, hindernis: el('hindernisNr').textContent } : null);
   }
 
   function setzeModus(modus, klasse) {
@@ -493,8 +486,8 @@
     meldung(text, 'rot');
     klang('verweigert');
     klang('oh');
-    h.mats.forEach(function (m) { m.opacity = 0.25; });
-    h.zonen.forEach(function (m) { m.visible = false; });
+    h.blass();
+    h.zone.visible = false;
   }
 
   // ---------- Ein Bild weiterrechnen ----------
@@ -590,8 +583,8 @@
             Z.abweichung += 4;
             meldung('Vorbeigeritten!', 'rot');
             klang('verweigert');
-            h.mats.forEach(function (m) { m.opacity = 0.25; });
-            h.zonen.forEach(function (m) { m.visible = false; });
+            h.blass();
+            h.zone.visible = false;
             Z.naechstes++;
           }
           h.altD = d;
@@ -616,7 +609,7 @@
           } else {
             if (zuSchnell) z = { punkte: 0 };
             h.ergebnis = z.punkte;
-            h.zonen.forEach(function (m) { m.visible = false; });
+            h.zone.visible = false;
             if (z.punkte > 0) {
               Z.sprung = { s0: Z.s, L: Math.max(4.5, Math.min(8, 2 * d)), H: h.hoehe + 0.75 };
               Z.punkte += z.punkte;
@@ -1448,7 +1441,6 @@
       } catch (e) { console.warn(e); weiter(); }
     }
     eins(window.MODELL_PFERD, function (g) { HERDE.vorbereiten(g); pferd.nutzeModell(g); });
-    eins(window.MODELL_HINDERNISSE, bereiteHindernisTeile);
     if (--offen === 0) fertig();
   }
   // erst einmal ohne Modelle anzeigen, damit sofort etwas zu sehen ist

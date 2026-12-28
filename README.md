@@ -75,7 +75,10 @@ Neu: `js/hoftag.js` (Wohnhaus, Tag und Nacht, Aufgaben, Schubkarre, Landschaft) 
 | `js/hofleben.js` | Tierärztin, Hufschmied, Fohlen, Reitabzeichen (Listen `ABZEICHEN` und `THEORIE` zum Erweitern) |
 | `js/wetter.js` | Tageszeiten und Wetter |
 | `js/rennen.js`, `js/gelaende.js`, `js/ausritt.js`, `js/dressur.js`, `js/voltigieren.js` | Galopprennen, Military, Ausritt, Dressur mit Kür, Voltigieren |
-| `js/platz.js` | Reitplatz, Stadion, Hindernisse |
+| `js/platz.js` | Reitplatz im Springen: Licht, Himmel, Sand, Bäume |
+| `js/stadion.js` | Tribünen, Zuschauer, Richterturm, Anzeigetafel, Flutlicht |
+| `js/hindernisse.js` | Hindernisse mit ihren Themen, Start- und Zielflaggen |
+| `js/formen.js` | Baukasten: klebt viele Formen zu einer zusammen |
 | `js/spiel.js` | Spielablauf, Punkte, Turnier, Kamera, Ton |
 | `js/sound.js` | Echte Geräusche (Hufe, Wiehern, Vögel, Regen …), Lautstärke-Knopf |
 | `sounds/` | Geräusche als Text (`sounds.js`) und Quellenliste (`CREDITS.md`, alle CC0) |
@@ -89,7 +92,7 @@ Neue Parcours, Farben, Schwierigkeiten, Hofpferde (`HOF_PFERDE`), Ladenartikel (
 Beide stehen unter der Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) und wurden für das Spiel angepasst.
 
 - [Animated Rigged Horse With Saddle](https://sketchfab.com/3d-models/animated-rigged-horse-with-saddle-b08743c2c4734fb98a4e0a2f5767c318) von Ayan: umgefärbt, Satteltasche ausgeblendet, Animation als Schleife
-- [Show jumping, Horse jumping obstacles](https://sketchfab.com/3d-models/show-jumping-horse-jumping-obstacles-67ff46cf20504428a1f7cf7c2e73ed3d) von Every 3D: Texturen verkleinert, Teile neu zusammengestellt und eingefärbt
+- [Show jumping, Horse jumping obstacles](https://sketchfab.com/3d-models/show-jumping-horse-jumping-obstacles-67ff46cf20504428a1f7cf7c2e73ed3d) von Every 3D: Texturen verkleinert, Teile neu zusammengestellt und eingefärbt (liegt noch in `modelle/hindernisse.js`, wird seit dem 28.12.2026 nicht mehr benutzt)
 
 Die Gebäude, Bäume, Möbel, Tiere und Fahrzeuge in `modelle/umwelt/` (Stall, Wohnhaus, Tribüne, Windmühle, Dorf, Kirche, Traktor, Hofhund Bello, Hühner und mehr) wurden mit [3D AI Studio](https://www.3daistudio.com) erzeugt und für das Spiel verkleinert. Geladen werden sie von `js/modelle3d.js`; fehlt eine Datei, bleibt die einfache Form aus Klötzen stehen. Im Menü lässt sich die Landschaft auf „Einfach (schneller)" stellen.
 
