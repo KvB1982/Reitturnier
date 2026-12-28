@@ -155,7 +155,8 @@ var KRANKENWAGEN = (function () {
     nahKamera(4.5, 2.3, 0.45);
   }
   var KNIET = { beinL: [-1.45, 0, 0], knieL: [1.45, 0, 0], beinR: [0.1, 0, 0], knieR: [1.55, 0, 0], armR: [-0.95, 0, 0.1], ellR: [-0.35, 0, 0], armL: [-0.6, 0, 0], ellL: [-0.7, 0, 0], rumpf: [0.28, 0, 0], hoch: 0.5 };
-  var SITZT = { beinL: [-1.35, 0, 0.2], beinR: [-1.1, 0, -0.16], knieL: [0.5, 0, 0], knieR: [1.0, 0, 0], armL: [-0.5, 0, 0.1], armR: [-0.75, 0, 0.25], ellL: [-0.7, 0, 0], ellR: [-1.0, 0, 0], rumpf: [0.12, 0, 0], kopf: [0.18, 0, 0], hoch: 0.2 };
+  // Sie sitzt AUF dem Sand: ein Bein liegt ausgestreckt, das andere ist angewinkelt, der Fuß steht auf dem Boden
+  var SITZT = { beinL: [-1.64, 0, 0.2], beinR: [-2.38, 0, -0.14], knieL: [0.06, 0, 0], knieR: [1.5, 0, 0], armL: [-0.5, 0, 0.1], armR: [-0.75, 0, 0.25], ellL: [-0.7, 0, 0], ellR: [-1.0, 0, 0], rumpf: [0.12, 0, 0], kopf: [0.18, 0, 0], hoch: 0.075 };
   function troesten() {
     T.teil = 'wo'; C.zeigeWerkzeug(null);
     FERIEN.sag(T.G, 'Danke, dass du da bist.', 4); PERSONEN.freund(T.G.wer.id, 1); KERN.klang('gut');

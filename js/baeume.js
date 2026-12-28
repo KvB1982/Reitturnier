@@ -20,8 +20,8 @@ var BAEUME = (function () {
   // ---------- Das Zweige-Bild: vier Felder (Laub, Birkenlaub, Tannenzweig, einfach nur weiß für Stamm und Kroneninneres) ----------
   function zweige() {
     if (bild) return bild;
-    var N = 512, H = 256, c = document.createElement('canvas'), zf = FORMEN.zufall(31), i, k; c.width = c.height = N;
-    var g = c.getContext('2d', { willReadFrequently: true });
+    var N = 1024, H = 256, c = document.createElement('canvas'), zf = FORMEN.zufall(31), i, k; c.width = c.height = N;
+    var g = c.getContext('2d', { willReadFrequently: true }); g.scale(2, 2);          // gerechnet wird in 512er Maßen, gemalt doppelt so fein
     function blatt(x, y, w, l, b, ton) {
       g.save(); g.translate(x, y); g.rotate(w); g.fillStyle = 'rgb(' + ton + ',' + ton + ',' + Math.round(ton * 0.9) + ')';
       g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -b, l, 0); g.quadraticCurveTo(l * 0.45, b, 0, 0); g.fill();
@@ -35,19 +35,40 @@ var BAEUME = (function () {
       }
     }
     bueschel(128, 128, 150, 34, 13); bueschel(384, 128, 170, 22, 9);
-    // Tannenzweig: wächst von unten in der Mitte nach oben, links und rechts Seitenzweige voller Nadeln
+    // Fichtenzweig: wächst von unten in der Mitte nach oben. Links und rechts sitzen gebogene Seitenzweige, an jedem viele feine
+    // Nadeln. Erst dunkle Nadeln für die Tiefe, dann helle obendrauf; die jungen Spitzen sind am hellsten.
     g.lineCap = 'round';
-    function nadeln(x0, y0, x1, y1, lang) {
-      var l = Math.hypot(x1 - x0, y1 - y0), n = Math.round(l / 2.2), w = Math.atan2(y1 - y0, x1 - x0);
-      for (k = 0; k < n; k++) for (var s = -1; s <= 1; s += 2) {
-        var t = k / n, ton = Math.round(130 + zf() * 110), a = w + s * (0.75 + zf() * 0.35), q = lang * (1.1 - t * 0.6), px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
-        g.strokeStyle = 'rgb(' + ton + ',' + ton + ',' + ton + ')'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); g.stroke();
+    function trieb(x0, y0, w, lang, nadel, biegung, hell) {
+      var n = Math.round(lang / 1.5), x = x0, y = y0;
+      for (k = 0; k <= n; k++) {
+        var t = k / n, a = w + biegung * t, q = nadel * (1.05 - t * 0.5) * (0.8 + zf() * 0.4), ton = hell * (0.72 + t * 0.5) + zf() * 26;
+        for (var s = -1; s <= 1; s += 2) {
+          var an = a + s * (0.62 + zf() * 0.4);
+          g.strokeStyle = 'rgb(' + Math.round(ton) + ',' + Math.round(ton * 1.02) + ',' + Math.round(ton * 0.92) + ')'; g.lineWidth = hell < 110 ? 2.1 : 1.15;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * q, y + Math.sin(an) * q); g.stroke();
+        }
+        x += Math.cos(a) * lang / n; y += Math.sin(a) * lang / n;
       }
     }
-    for (i = 0; i < 9; i++) for (var s2 = -1; s2 <= 1; s2 += 2) { var y = H + 238 - i * 23, q2 = 92 * (1 - i / 11); nadeln(128, y, 128 + s2 * q2, y - q2 * 0.55, 17); }
-    nadeln(128, H + 246, 128, H + 24, 20);
-    // weißes Feld
-    g.fillStyle = '#ffffff'; g.fillRect(H, H, H, H);
+    [88, 165].forEach(function (hell) {
+      for (i = 0; i < 10; i++) for (var s2 = -1; s2 <= 1; s2 += 2) {
+        var t = i / 9, y = H + 234 - i * 19.5 + (s2 > 0 ? 9 : 0), l = 112 * Math.pow(1 - t * 0.86, 0.8) * (0.72 + zf() * 0.34) + 6, w = -Math.PI / 2 + s2 * (0.98 - t * 0.3);
+        trieb(128, y, w, l, 8, -s2 * 0.3, hell);
+        // kleine Nebentriebe am Seitenzweig
+        for (var m = 1; m < 3; m++) { var f = m / 3.4, px = 128 + Math.cos(w - s2 * 0.15 * f) * l * f, py = y + Math.sin(w - s2 * 0.15 * f) * l * f; trieb(px, py, w + s2 * 0.62, l * 0.26 * (1 - f * 0.4), 6.5, -s2 * 0.2, hell); trieb(px, py, w - s2 * 0.62, l * 0.24 * (1 - f * 0.4), 6.5, s2 * 0.2, hell); }
+      }
+      trieb(128, H + 248, -Math.PI / 2, 222, 10, 0, hell);
+    });
+    g.strokeStyle = 'rgb(104,84,62)'; g.lineWidth = 3; g.beginPath(); g.moveTo(128, H + 254); g.lineTo(128, H + 120); g.stroke();
+    // letztes Feld: links ein weißer Streifen für einfarbige Teile, rechts Rinde mit Furchen für Stämme und Äste
+    g.fillStyle = '#ffffff'; g.fillRect(H + 20, H + 20, H, H); g.fillStyle = 'rgb(214,208,200)'; g.fillRect(320, H, 192, H);
+    g.save(); g.beginPath(); g.rect(320, H, 192, H); g.clip();
+    for (i = 0; i < 520; i++) {
+      var rx = 320 + zf() * 192, ry = H + zf() * H - 10, rl = 12 + zf() * 34, dunkel = zf() < 0.6, rv = (zf() - 0.5) * 9;
+      g.strokeStyle = dunkel ? 'rgba(92,80,70,' + (0.35 + zf() * 0.4) + ')' : 'rgba(255,250,240,' + (0.3 + zf() * 0.4) + ')'; g.lineWidth = dunkel ? 1.4 + zf() * 2.6 : 1 + zf() * 2;
+      [-192, 0, 192].forEach(function (v) { g.beginPath(); g.moveTo(rx + v, ry); g.quadraticCurveTo(rx + v + rv, ry + rl * 0.5, rx + v + rv * 0.3, ry + rl); g.stroke(); });      // dreimal versetzt: so passen linker und rechter Rand aneinander
+    }
+    g.restore();
     // Durchsichtige Bildpunkte bekommen auch eine Farbe, sonst hätte jedes Blatt einen schwarzen Rand
     var d = g.getImageData(0, 0, N, N), p = d.data;
     for (i = 0; i < p.length; i += 4) if (p[i + 3] < 250) { var al = p[i + 3] / 255; p[i] = p[i] * al + 165 * (1 - al); p[i + 1] = p[i + 1] * al + 165 * (1 - al); p[i + 2] = p[i + 2] * al + 150 * (1 - al); }
@@ -82,12 +103,12 @@ var BAEUME = (function () {
     var ort = [], nor = [], far = [], uv = [], ind = [], F = new THREE.Color(), zf = FORMEN.zufall(saat), T = { zf: zf };
     function ecke(x, y, z, nx, ny, nz, u, v, hell) { var l = Math.hypot(nx, ny, nz) || 1; ort.push(x, y, z); nor.push(nx / l, ny / l, nz / l); uv.push(u, v); far.push(F.r * hell, F.g * hell, F.b * hell); return ort.length / 3 - 1; }
     // Stück Stamm oder Ast von a nach b
-    T.ast = function (a, b, r1, r2, seg, farbe) {
-      F.set(farbe);
+    T.ast = function (a, b, r1, r2, seg, farbe, glattF) {        // glattF = einfarbig, ohne Rinde
+      F.set(farbe); var hochV = glattF ? 0 : Math.min(0.46, 0.12 + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 0.09);
       var d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(0.3, 0, 1).cross(d).normalize(), w = new THREE.Vector3().crossVectors(d, u), alt;
       for (var k = 0; k <= seg; k++) {
-        var q = k / seg * PI2, X = u.x * Math.cos(q) + w.x * Math.sin(q), Y = u.y * Math.cos(q) + w.y * Math.sin(q), Z = u.z * Math.cos(q) + w.z * Math.sin(q), h = 0.85 + (k % 2) * 0.2;
-        var p = ecke(a[0] + X * r1, a[1] + Y * r1, a[2] + Z * r1, X, Y, Z, 0.75, 0.75, h * 0.85), o = ecke(b[0] + X * r2, b[1] + Y * r2, b[2] + Z * r2, X, Y, Z, 0.75, 0.75, h);
+        var q = k / seg * PI2, X = u.x * Math.cos(q) + w.x * Math.sin(q), Y = u.y * Math.cos(q) + w.y * Math.sin(q), Z = u.z * Math.cos(q) + w.z * Math.sin(q), h = glattF ? 0.9 : 0.94 + (k % 2) * 0.08, U = glattF ? 0.56 : 0.633 + k / seg * 0.36;
+        var p = ecke(a[0] + X * r1, a[1] + Y * r1, a[2] + Z * r1, X, Y, Z, U, glattF ? 0.75 : 0.52, h * 0.85), o = ecke(b[0] + X * r2, b[1] + Y * r2, b[2] + Z * r2, X, Y, Z, U, glattF ? 0.75 : 0.52 + hochV, h);
         if (k) ind.push(alt[0], p, o, alt[0], o, alt[1]); alt = [p, o];
       }
     };
@@ -103,7 +124,7 @@ var BAEUME = (function () {
     // Apfel: kleine Kugel aus 20 Dreiecken (die Mitte vom Rindenfeld im Bild ist überall deckend)
     T.apfel = function (x, y, z, r, farbe) {
       F.set(farbe);
-      for (var i = 0; i < IKO.length; i += 3) { ecke(x + IKO[i] * r, y + IKO[i + 1] * r, z + IKO[i + 2] * r, IKO[i], IKO[i + 1], IKO[i + 2], 0.75, 0.75, 1 + 0.25 * IKO[i + 1]); ind.push(ort.length / 3 - 1); }
+      for (var i = 0; i < IKO.length; i += 3) { ecke(x + IKO[i] * r, y + IKO[i + 1] * r, z + IKO[i + 2] * r, IKO[i], IKO[i + 1], IKO[i + 2], 0.56, 0.75, 1 + 0.25 * IKO[i + 1]); ind.push(ort.length / 3 - 1); }
     };
     // Kärtchen mit Zweigen. feld 0 Laub, 1 Birke, 2 Tanne. rx, ox = halbe Seiten als Vektoren (rechts, oben)
     T.karte = function (x, y, z, re, ob, feld, farbe, hell, n) {
@@ -113,6 +134,18 @@ var BAEUME = (function () {
         e.push(ecke(X, Y, Z, n ? n[0] : 0, n ? n[1] : 1, n ? n[2] : 0, u0 + 0.004 + q[2] * 0.492, v0 + 0.004 + q[3] * 0.492, hell));
       });
       ind.push(e[0], e[1], e[2], e[0], e[2], e[3]);
+    };
+    // Fichtenzweig: zwei Kärtchen wie ein flaches Dach, die Mittelrippe oben. a = Ansatz am Stamm, e = Spitze, br = halbe Breite, haeng = so weit hängen die Seiten herunter
+    T.zweig = function (a, e, br, haeng, farbe, innen, aussen) {
+      F.set(farbe); var dx = e[0] - a[0], dz = e[2] - a[2], l = Math.hypot(dx, dz) || 1, qx = -dz / l * br, qz = dx / l * br, nx = dx / l, nz = dz / l, m = [];
+      function p(o, s, u, v, hell) { return ecke(o[0] + qx * s, o[1] - Math.abs(s) * haeng, o[2] + qz * s, nx + qx / br * s * 0.7, 0.9, nz + qz / br * s * 0.7, u, v, hell); }
+      m = [p(a, -1, 0.02, 0.98, innen), p(a, 0, 0.25, 0.98, innen), p(a, 1, 0.48, 0.98, innen), p(e, -1, 0.02, 0.52, aussen), p(e, 0, 0.25, 0.52, aussen), p(e, 1, 0.48, 0.52, aussen)];
+      ind.push(m[0], m[1], m[4], m[0], m[4], m[3], m[1], m[2], m[5], m[1], m[5], m[4]);
+    };
+    // aufrechtes Dreieck vom Stamm nach außen, unten breit, oben spitz, mit Tannennadeln bemalt (das dunkle Innere einer Fichte)
+    T.keil = function (w, br, y0, y1, farbe, hell) {
+      F.set(farbe); var c = Math.cos(w), s = Math.sin(w);
+      ind.push(ecke(0, y0, 0, c, 0.6, s, 0.25, 0.9, hell), ecke(c * br, y0, s * br, c, 0.6, s, 0.42, 0.9, hell), ecke(0, y1, 0, c, 0.6, s, 0.25, 0.56, hell));
     };
     // Kärtchen rund um eine Kugel der Krone, es schaut schräg nach außen
     T.laub = function (mx, my, mz, r, hoch, n, gross, feld, farben, mit, unten, oben) {
@@ -135,15 +168,24 @@ var BAEUME = (function () {
     return T;
   }
 
-  // einfache Tanne: Stamm, dunkler Kern, ein paar Kränze aus großen hängenden Zweigen
-  function nadelbaum(T, unten, spitze, breit, kraenze, je, dick, stamm) {
-    var g = [0x3f7d4a, 0x4a8b54, 0x356e41], zf = T.zf, h = spitze - unten;
-    T.ast([0, -0.3, 0], [0, stamm, 0], dick, dick * 0.7, 5, 0x5d4530); T.ast([0, unten + h * 0.02, 0], [0, spitze - h * 0.06, 0], breit * 0.42, 0.03, 5, 0x2c5f38);
-    for (var i = 0; i < kraenze; i++) for (var k = 0; k < je; k++) {
-      var t = i / (kraenze - 1), w = (k + (i % 2) * 0.5 + zf() * 0.25) / je * PI2, c = Math.cos(w), s = Math.sin(w), l = breit * (1 - t * 0.66) * (0.92 + zf() * 0.2), y = unten + h * (0.2 + t * 0.6), fall = 0.95 + zf() * 0.2, br = l * 0.8;
-      T.karte(c * l * 0.46, y - fall * l * 0.34, s * l * 0.46, [-s * br, (zf() - 0.5) * br * 0.5, c * br], [c * l * 0.56, -fall * l * 0.6, s * l * 0.56], 2, g[Math.floor(zf() * 3)], 0.74 + t * 0.34 + zf() * 0.1, [c, 0.8, s]);
+  // Fichte (im Spiel „Tanne“): schlanker Kegel aus Stockwerken von Zweigen. Unten hängen sie, oben stehen sie schräg hinauf.
+  // Kein Zweig ist genauso lang wie der nächste, deshalb ist der Umriss ausgefranst wie bei einem echten Baum.
+  // unten, spitze = Höhe der ersten Zweige und der Spitze, breit = Länge der untersten Zweige, stock = Stockwerke, je = Zweige im untersten Stockwerk
+  var FICHTE = [0x64905a, 0x598251, 0x6f9a5e, 0x52794c];
+  function nadelbaum(T, unten, spitze, breit, stock, je, dick) {
+    var zf = T.zf, h = spitze - unten, i, k;
+    T.ast([0, -0.4, 0], [0, unten + h * 0.45, 0], dick, dick * 0.55, 6, 0x6a5242);
+    // dunkles Inneres: ein paar aufrechte dunkle Zweige über Kreuz. So sieht man zwischen den Zweigen Schatten und Nadeln statt Himmel.
+    T.ast([0, unten + h * 0.2, 0], [0, spitze - h * 0.04, 0], dick * 0.7, 0.015, 5, 0x3a4a34);
+    for (k = 0; k < 6; k++) T.keil(k * 1.047, breit * 0.52, unten + h * 0.02, spitze - h * 0.04, 0x3c5a3c, 0.55);
+    for (i = 0; i < stock; i++) {
+      var t = i / stock, y = unten + h * (0.05 + t * 0.87), l0 = breit * (Math.pow(1 - t, 0.9) * 0.94 + 0.09), n = Math.max(4, Math.round(je * (1 - t * 0.5))), dreh = i * 2.4;
+      for (k = 0; k < n; k++) {
+        var w = dreh + (k + zf() * 0.45) / n * PI2, l = l0 * (0.8 + zf() * 0.36), c = Math.cos(w), s = Math.sin(w), ab = l * (0.66 - t * 0.3 + (zf() - 0.5) * 0.24), y1 = y + (zf() - 0.5) * h * 0.04;
+        T.zweig([c * l * 0.06, y1 + l * 0.1, s * l * 0.06], [c * l, y1 - ab, s * l], Math.min(l * 0.62, l0 * 3.4 / n + 0.1), l * (0.42 - t * 0.1), FICHTE[Math.floor(zf() * 4)], 0.5 + t * 0.3, 0.98 + t * 0.2 + zf() * 0.14);
+      }
     }
-    for (k = 0; k < 2; k++) { w = k * 1.57; T.karte(0, spitze - h * 0.07, 0, [Math.cos(w) * breit * 0.3, 0, Math.sin(w) * breit * 0.3], [0, h * 0.11, 0], 2, g[1], 1.1, [0, 1, 0]); }
+    for (k = 0; k < 2; k++) { w = k * 1.57 + 0.4; T.karte(0, spitze - h * 0.045, 0, [Math.cos(w) * breit * 0.07, 0, Math.sin(w) * breit * 0.07], [0, h * 0.075, 0], 2, FICHTE[2], 1.15, [0, 1, 0]); }
   }
 
   // ---------- Die Sorten ----------
@@ -160,26 +202,13 @@ var BAEUME = (function () {
     // Birke: weißer Stamm mit schwarzen Strichen, schmale helle Krone, unten hängen Zweige
     birke: function (T, fern) {
       var g = [0xa9cf5e, 0xb8db6a, 0x90b954], mit = [0, 4.1, 0], i, w, zf = T.zf;
-      T.ast([0, -0.4, 0], [0.05, 1.6, 0], 0.2, 0.15, 7, 0xe9e6dc); T.ast([0.05, 1.6, 0], [-0.03, 4.6, 0.04], 0.15, 0.07, 6, 0xf2f0e8);
-      if (!fern) for (i = 0; i < 9; i++) { w = zf() * PI2; var y = 0.15 + i * 0.29, r = 0.196 - y * 0.024; T.ast([Math.cos(w) * r, y, Math.sin(w) * r], [Math.cos(w + 0.9) * r, y + 0.03, Math.sin(w + 0.9) * r], 0.03, 0.02, 3, 0x2b2a28); }
+      T.ast([0, -0.4, 0], [0.05, 1.6, 0], 0.2, 0.15, 7, 0xe9e6dc, true); T.ast([0.05, 1.6, 0], [-0.03, 4.6, 0.04], 0.15, 0.07, 6, 0xf2f0e8, true);
+      if (!fern) for (i = 0; i < 9; i++) { w = zf() * PI2; var y = 0.15 + i * 0.29, r = 0.196 - y * 0.024; T.ast([Math.cos(w) * r, y, Math.sin(w) * r], [Math.cos(w + 0.9) * r, y + 0.03, Math.sin(w + 0.9) * r], 0.03, 0.02, 3, 0x2b2a28, true); }
       var B = [[0, 5.45, 0, 0.75], [0.1, 4.5, 0.1, 1.05], [-0.55, 3.6, 0.35, 0.85], [0.6, 3.5, 0.2, 0.85], [0, 3.35, -0.65, 0.85]];
       B.forEach(function (b) { T.knubbel(b[0], b[1], b[2], b[3] * 0.66, 1.05, g[2], mit, true); });
       B.forEach(function (b) { T.laub(b[0], b[1], b[2], b[3], 1.1, fern ? 9 : 22, fern ? 0.68 : 0.48, 1, g, mit, 2.2, 6.2); });
     },
-    // Tanne: Stamm, dunkler Kegel innen, darum Kränze aus Zweigen, die nach unten hängen
-    tanne: function (T, fern) {
-      var g = [0x4c8f56, 0x589e61, 0x43804c], n = fern ? 7 : 13, i, k, zf = T.zf;
-      T.ast([0, -0.4, 0], [0, 1.4, 0], 0.24, 0.17, 7, 0x5d4530);
-      T.ast([0, 0.95, 0], [0, 6.1, 0], 0.72, 0.03, 7, 0x2c5f38);
-      for (i = 0; i < n; i++) {
-        var t = i / (n - 1), y = 1.0 + t * 5.0, r = 1.95 * Math.pow(1 - t, 0.85) + 0.28, m = Math.max(5, Math.round((fern ? 7 : 11) - t * (fern ? 2 : 5)));
-        for (k = 0; k < m; k++) {
-          var w = (k + (i % 2) * 0.5 + zf() * 0.3) / m * PI2, c = Math.cos(w), s = Math.sin(w), l = r * (0.88 + zf() * 0.24), fall = 0.72 - t * 0.2 + zf() * 0.22, br = l * (fern ? 0.62 : 0.5);
-          T.karte(c * l * 0.5, y - fall * l * 0.5 + 0.42, s * l * 0.5, [-s * br, (zf() - 0.5) * br * 0.9, c * br], [c * l * 0.55, -fall * l * 0.55, s * l * 0.55], 2, g[Math.floor(zf() * 3)], 0.72 + t * 0.36 + zf() * 0.12, [c, 0.75, s]);
-        }
-      }
-      for (k = 0; k < 2; k++) { w = k * 1.57; T.karte(0, 6.35, 0, [Math.cos(w) * 0.36, 0, Math.sin(w) * 0.36], [0, 0.5, 0], 2, g[1], 1.12, [0, 1, 0]); }
-    },
+    tanne: function (T, fern) { nadelbaum(T, 0.75, 6.9, 1.95, fern ? 11 : 17, fern ? 7 : 10, 0.2); },
     pappel: function (T, fern) {
       var g = [0x7fb452, 0x8cc05b, 0x699c47], mit = [0, 5, 0], i, zf = T.zf, n = fern ? 5 : 7;
       T.ast([0, -0.4, 0], [0, 2.4, 0], 0.26, 0.15, 7, 0x776049);
@@ -199,13 +228,13 @@ var BAEUME = (function () {
       T.ast([0, -0.3, 0], [0.05, 2.6, 0], 0.3, 0.18, 5, 0x6b4f38);
       T.knubbel(0, 3.8, 0, 1.45, 0.95, g[2], mit); T.laub(0, 3.9, 0, 1.6, 0.95, 17, 1.12, 0, g, mit, 2.0, 5.8);
     },
-    waldTanne: function (T) { nadelbaum(T, 1.0, 6.6, 1.9, 4, 5, 0.22, 1.4); },
+    waldTanne: function (T) { nadelbaum(T, 0.8, 6.8, 1.85, 8, 6, 0.2); },
     waldHochLaub: function (T) {
       var g = [0x55963e, 0x64a546, 0x457f36], mit = [0, 10.8, 0];
       T.ast([0, -0.4, 0], [0.12, 5, 0.05], 0.46, 0.34, 6, 0x6b5039); T.ast([0.12, 5, 0.05], [0, 10.6, 0], 0.34, 0.2, 5, 0x745a42);
       T.knubbel(0.2, 11.9, 0, 2.5, 0.95, g[2], mit); T.laub(0, 12.0, 0, 2.95, 0.98, 21, 1.95, 0, g, mit, 8.8, 15.4);
     },
-    waldHochTanne: function (T) { nadelbaum(T, 4.2, 16.2, 2.9, 5, 5, 0.36, 5.4); },
+    waldHochTanne: function (T) { nadelbaum(T, 3.6, 16.6, 2.9, 11, 6, 0.34); },
     // Apfelbaum: niedriger, knorriger Stamm, runde Krone, rote Äpfel außen im Laub
     apfel: function (T) {
       var g = [0x74b04a, 0x84bd56, 0x5f9a42], mit = [0, 2.5, 0], i, w, zf = T.zf;

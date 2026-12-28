@@ -44,6 +44,35 @@ var ANBINDEN = (function () {
   // Wie tief hält es den Kopf? Mal zupft es Gras, mal schaut es sich um. nr = damit nicht alle Pferde gleich nicken
   function kopfTief(zeit, nr) { return Math.max(0, Math.min(1, Math.sin(zeit * 0.21 + (nr || 0) * 2.1) * 2.2 + 0.5)) * 0.9; }
 
+  // ---------- Wie dick ist der Stamm wirklich? ----------
+  // Die Stämme sind eckig. Ein runder Ring verschwindet an den Ecken im Holz (Kristian, 29.12.2026). Deshalb tasten wir den
+  // Stamm in Knotenhöhe einmal mit Strahlen von außen ab und legen den Strick straff außen herum, wie ein Gummiband.
+  // Zurück kommen Punkte [x, z] rund um die Mitte vom Baum.
+  var STRAHLEN = 28, strahl = new THREE.Raycaster(), von = new THREE.Vector3(), nachInnen = new THREE.Vector3();
+  function umriss(szene, tx, y, tz, dick) {
+    var ziele = [], pkt = [], i, w, best;
+    szene.updateMatrixWorld();
+    szene.traverseVisible(function (o) { if (o.isInstancedMesh && o.geometry.attributes.position.count < 6000) ziele.push(o); });
+    for (i = 0; i < STRAHLEN; i++) {
+      w = i / STRAHLEN * 6.2832; nachInnen.set(-Math.sin(w), 0, -Math.cos(w)); von.set(tx, y, tz).addScaledVector(nachInnen, -dick * 2 - 0.3); szene.localToWorld(von);
+      strahl.set(von, nachInnen); strahl.near = 0; strahl.far = dick * 2 + 0.3; best = null;
+      strahl.intersectObjects(ziele, false).forEach(function (h) { var r = dick * 2 + 0.3 - h.distance; if (r > dick * 0.6 && r < dick * 1.6 && (best === null || Math.abs(r - dick) < Math.abs(best - dick))) best = r; });
+      if (best !== null) pkt.push([Math.sin(w) * best, Math.cos(w) * best]);
+    }
+    if (pkt.length < STRAHLEN * 0.7) { pkt = []; for (i = 0; i < 16; i++) { w = i / 16 * 6.2832; pkt.push([Math.sin(w) * dick * 1.1, Math.cos(w) * dick * 1.1]); } }     // nichts gefunden: ein etwas weiterer Kreis
+    // das Gummiband: nur die äußersten Punkte bleiben übrig (konvexe Hülle)
+    pkt.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    function seite(L) { var H = []; L.forEach(function (p) { while (H.length > 1) { var a = H[H.length - 2], b = H[H.length - 1]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-6) break; H.pop(); } H.push(p); }); H.pop(); return H; }
+    return seite(pkt).concat(seite(pkt.slice().reverse())).map(function (p) { var l = Math.hypot(p[0], p[1]) || 1, m = (l + DICK * 1.1) / l; return [p[0] * m, p[1] * m]; });
+  }
+  // Wie weit ist es von der Mitte bis zum Strick in Richtung (ex, ez)?
+  function rand(H, ex, ez) {
+    for (var i = 0; i < H.length; i++) {
+      var a = H[i], b = H[(i + 1) % H.length], dx = b[0] - a[0], dz = b[1] - a[1], n = ex * dz - ez * dx; if (Math.abs(n) < 1e-9) continue;
+      var t = (a[0] * dz - a[1] * dx) / n, u = (a[0] * ez - a[1] * ex) / n; if (t > 0 && u >= -1e-6 && u <= 1.000001) return t;
+    }
+    return Math.hypot(H[0][0], H[0][1]);
+  }
   // ---------- der Strick: eine dünne Röhre, die durchhängt, dazu zwei Windungen und ein Knoten am Stamm ----------
   var RINGE = 11, ECKEN = 5, DICK = 0.022, FARBE = 0xc0392b, farbe = null;
   var kopf = new THREE.Vector3();
@@ -57,7 +86,16 @@ var ANBINDEN = (function () {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx);
     var seil = new THREE.Mesh(geo, farbe); seil.frustumCulled = false; g.add(seil);
     var wickel = new THREE.Group(); g.add(wickel);
-    [-0.045, 0.03].forEach(function (y, k) { var t = new THREE.Mesh(new THREE.TorusGeometry(1, 0.075, 6, 20), farbe); t.rotation.x = Math.PI / 2 + (k ? 0.05 : -0.04); t.position.y = y; wickel.add(t); });
+    var huelle = null, huelleFuer = '';
+    // Zwei Windungen, genau so eckig wie der Stamm. Gebaut wird nur, wenn ein anderer Baum dran ist.
+    function wickeln(H) {
+      while (wickel.children.length) { wickel.children[0].geometry.dispose(); wickel.remove(wickel.children[0]); }
+      [-0.035, 0.02].forEach(function (y, k) {
+        var P = H.map(function (p, i) { return new THREE.Vector3(p[0], y + Math.sin(i / H.length * 6.2832) * (k ? 0.012 : -0.012), p[1]); }), weg = new THREE.CurvePath();
+        P.forEach(function (p, i) { weg.add(new THREE.LineCurve3(p, P[(i + 1) % P.length])); });
+        wickel.add(new THREE.Mesh(new THREE.TubeGeometry(weg, 40, DICK, 5, true), farbe));
+      });
+    }
     var knoten = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), farbe), ende = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 5), farbe);
     g.add(knoten); g.add(ende);
     g.visible = false; g.userData.immerDa = true; szene.add(g);
@@ -68,8 +106,10 @@ var ANBINDEN = (function () {
       kn.getWorldPosition(kopf); szene.worldToLocal(kopf);          // die Szene kann beim Verbund woanders hängen (js/verbund.js)
       var dx = kopf.x - tx, dz = kopf.z - tz, l = Math.hypot(dx, dz) || 1, ex = dx / l, ez = dz / l;
       if (l > dick + 6) { g.visible = false; return; }             // das Pferd ist noch auf dem Weg zum Baum: noch kein Strick
+      if (!ast && huelleFuer !== tx + ',' + tz) { huelleFuer = tx + ',' + tz; huelle = umriss(szene, tx, y0 + KNOTEN, tz, dick); wickeln(huelle); }
+      if (!ast) dick = rand(huelle, ex, ez);
       var ax = tx + ex * dick, ay = y0 + KNOTEN, az = tz + ez * dick, bx = kopf.x, by = kopf.y - 0.06, bz = kopf.z;
-      wickel.visible = !ast; wickel.position.set(tx, ay, tz); wickel.scale.set(dick, 0.35, dick);
+      wickel.visible = !ast; wickel.position.set(tx, ay, tz);
       knoten.position.set(ax + ex * 0.02, ay, az + ez * 0.02); ende.position.set(ax + ex * 0.03, ay - 0.19, az + ez * 0.03);
       var lang = Math.hypot(bx - ax, by - ay, bz - az), haeng = Math.max(0.04, Math.min(0.5, (2.4 - lang) * 0.4));       // je näher das Pferd, desto mehr hängt der Strick durch
       for (var i = 0; i < RINGE; i++) {
