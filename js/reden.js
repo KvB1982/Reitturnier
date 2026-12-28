@@ -209,6 +209,9 @@ var REDEN = (function () {
         { text: 'Hör lieber auf Mama.', dann: 'Manno. Die Gummistiefel sind viel netter.' }, { text: 'Gummistiefel sind schlau.', herz: 1, dann: 'Hihihi! Das sag ich Mama!' }] }
     ],
     lotte: [
+      { id: 'lotte_party', wenn: { wochentag: 'Samstag', abStunde: 9, bisStunde: 20 }, text: 'Heute ist Samstag! Magst du bei mir übernachten? Mit Matratze, Taschenlampe und Gruselgeschichten!', antworten: [
+        { text: 'Au ja, eine Party!', herz: 1, dann: 'Juhu! Komm nach dem Abendbrot nach oben in mein Zimmer. Den Schlafanzug bekommst du von mir.' },
+        { text: 'Ein andermal gern.', dann: 'Macht nichts. Nach dem Abendbrot kannst du immer hochkommen, wenn du Lust hast.' }] },
       { id: 'lotte_fohlen', wenn: { fohlen: true }, text: '{fohlen} wächst so schnell! Hast du heute schon nach ihm geschaut?', antworten: [
         { text: 'Ja, gerade eben!', herz: 1, dann: 'Super. Es freut sich immer, wenn du kommst.' },
         { text: 'Mache ich gleich.', dann: 'Es steht meistens auf der Weide hinter dem Stall.' }] },

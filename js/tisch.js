@@ -42,6 +42,7 @@ var TISCH = (function () {
     suppe: { name: 'Kartoffelsuppe', bild: '🥣', bissen: 5, schale: true, satz: 'Mmh, schön warm!' },
     broetchen: { name: 'Marmeladenbrötchen', bild: '🥐', bissen: 3, satz: 'Himbeere, selbst gekocht!', bau: function (S, k) { S.nimm(drittel(0.062, 0.03, k), 0xdca05a, 0, 0.016, 0).nimm(drittel(0.052, 0.008, k), 0xc3203f, 0, 0.035, 0); } },
     ei: { name: 'Rührei', bild: '🍳', bissen: 3, satz: 'Von Berta und ihren Schwestern.', bau: function (S, k) { [[0, 0], [0.025, 0.02], [0.02, -0.025]].forEach(function (p, i) { S.Ku(0.026, i % 2 ? 0xffe27a : 0xffd14a, -0.036 + k * 0.03 + p[0] * 0.6, 0.014, p[1], { sy: 0.6 }); }); S.K(0.012, 0.004, 0.006, 0x3f8f3a, -0.03 + k * 0.03, 0.032, 0.008, { ry: k }); } },
+    pfannkuchen: { name: 'Pfannkuchen', bild: '🥞', bissen: 3, satz: 'Mit ganz viel Apfelmus!', bau: function (S, k) { S.nimm(drittel(0.068, 0.012, k), 0xd9983f, 0, 0.007, 0).nimm(drittel(0.064, 0.012, k), 0xf2cf86, 0, 0.018, 0).nimm(drittel(0.066, 0.01, k), 0xcf8c35, 0, 0.028, 0).nimm(drittel(0.036, 0.01, k), 0xf6e28a, 0, 0.037, 0); } },
     apfel: { name: 'Apfelschnitz', bild: '🍎', bissen: 3, satz: 'Knackig!', bau: function (S, k) { var w = -0.7 + k * 0.7; S.K(0.036, 0.034, 0.032, 0xfff3cf, Math.sin(w) * 0.05, 0.018, -Math.cos(w) * 0.05 + 0.05, { ry: -w }).K(0.037, 0.035, 0.009, 0xcf2f2f, Math.sin(w) * 0.068, 0.018, -Math.cos(w) * 0.068 + 0.05, { ry: -w }); } },
     erdbeeren: { name: 'Erdbeeren', bild: '🍓', bissen: 3, satz: 'Mmmmh!', bau: function (S, k) { S.nimm(new THREE.ConeGeometry(0.023, 0.045, 8), 0xe0263a, -0.045 + k * 0.045, 0.024, (k % 2) * 0.02, { rx: Math.PI }).W(0.02, 0.012, 0.008, 0x3f8f3a, -0.045 + k * 0.045, 0.049, (k % 2) * 0.02, null, 6); } },
     kakao: { name: 'Kakao', bild: '☕', trinken: true, farbe: 0x8a5632, krug: 0xf3ece0 },
@@ -51,8 +52,10 @@ var TISCH = (function () {
     abend_hof: ['brot', 'kaese', 'tomate', 'gurke', 'trauben', 'saft'],
     abend_kueche: ['suppe', 'brot', 'kaese', 'gurke', 'apfel', 'saft'],
     frueh_hof: ['broetchen', 'ei', 'kaese', 'erdbeeren', 'apfel', 'kakao'],
-    frueh_kueche: ['broetchen', 'ei', 'brot', 'kaese', 'apfel', 'kakao']
+    frueh_kueche: ['broetchen', 'ei', 'brot', 'kaese', 'apfel', 'kakao'],
+    party_kueche: ['pfannkuchen', 'erdbeeren', 'apfel', 'ei', 'trauben', 'kakao']           // am Morgen nach der Übernachtungsparty (js/party.js)
   };
+  function karteVon(zeit, ort) { return (zeit === 'frueh' && ort === 'kueche' && PARTY.morgen() ? 'party' : zeit) + '_' + ort; }
 
   // ---------- Tischgespräche ----------
   // [Bedingung, [[wer, was], …]]   wer: lotte, mama, papa oder kind (ein Ferienkind). Nur Text, noch ohne Aufnahme.
@@ -72,6 +75,8 @@ var TISCH = (function () {
       [null, [['mama', 'Die Tomaten sind heute aus dem Garten gekommen.'], ['papa', 'Zu Fuß?'], ['lotte', 'Papaaa!']]]
     ],
     frueh: [
+      [function () { return PARTY.morgen(); }, [['mama', 'Na, ihr zwei Nachteulen? Hier kommen die Pfannkuchen!'], ['lotte', 'Wir haben ganz, ganz still geschlafen. Stimmt’s, {ich}?'], ['mama', 'So, so. Dann hat wohl der Teddy so laut gekichert.']]],
+      [function () { return PARTY.morgen(); }, [['mats', 'Ich will auch mal eine Party!'], ['lotte', 'Wenn du groß bist. Oder wenn du mir deinen Pfannkuchen gibst.'], ['mats', 'Dann warte ich lieber.']]],
       [null, [['mama', 'Guten Morgen! Habt ihr gut geschlafen?'], ['lotte', 'Ich habe etwas ganz Verrücktes geträumt. Das male ich gleich auf!']]],
       [null, [['papa', 'Die Pferde haben heute schon gewiehert, da war es noch dunkel.'], ['lotte', 'Das war Krümel. Der hat immer zuerst Hunger.']]],
       [null, [['lotte', 'Die Eier sind heute von Berta. Sie hat extra laut gegackert.'], ['mama', 'Sie ist eben stolz auf ihre Arbeit.']]],
@@ -95,7 +100,7 @@ var TISCH = (function () {
   // Was immer dasteht, wenn gedeckt ist: Tischdecke, Teller, Becher, Platten, Blumen. Wird einmal zusammengeklebt (ein Zeichenaufruf).
   // mitEssen = von weitem: das Essen klebt mit dran. In der Szene stehen die Stücke einzeln da.
   function decken(S, T, lang, zeit, ort, mitEssen) {
-    var K = KARTE[zeit + '_' + ort], x = T[0], z = T[1], i, bunt = [0xe84393, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xe67e22, 0x8e44ad], trank = SPEISEN[K[5]];
+    var K = KARTE[karteVon(zeit, ort)], x = T[0], z = T[1], i, bunt = [0xe84393, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xe67e22, 0x8e44ad], trank = SPEISEN[K[5]];
     S.K(lang - 0.06, 0.008, 0.9, 0xfffaf0, x, HOCH - 0.004, z).K(lang - 0.06, 0.004, 0.13, zeit === 'abend' ? 0xd8685a : 0xf2c14e, x, HOCH + 0.003, z - 0.4).K(lang - 0.06, 0.004, 0.13, zeit === 'abend' ? 0xd8685a : 0xf2c14e, x, HOCH + 0.003, z + 0.4);
     plaetze(T).forEach(function (p, k) {
       var v = p[1] < z ? -1 : 1; teller(S, p[0], z + v * 0.32, 0.12); besteck(S, p[0], z + v * 0.32, v > 0 ? 0 : Math.PI); becher(S, p[0] + 0.2, z + v * 0.23, bunt[k], trank.farbe);
@@ -176,7 +181,7 @@ var TISCH = (function () {
   // Der gedeckte Tisch von weitem: erst bauen, wenn er zum ersten Mal gebraucht wird
   // leer = schon gedeckt, aber das Essen kommt erst noch (js/mithelfen.js)
   function zeigeFern(ort, zeit, leer) {
-    var name = zeit && !A && !(MITHELFEN.offen()) ? zeit + '_' + ort + (leer ? '_leer' : '') : null;
+    var name = zeit && !A && !(MITHELFEN.offen()) ? karteVon(zeit, ort) + (leer ? '_leer' : '') : null;
     if (name && !fern[name]) { var S = new STUBEN.Sammler(), T = TISCHE[ort]; S.ort(0, 0, 0); decken(S, T.mitte, T.lang, zeit, ort, !leer); fern[name] = S.fertig(C.szene, mat()); fern[name].castShadow = false; }
     for (var k in fern) fern[k].visible = k === name;
   }
@@ -193,7 +198,7 @@ var TISCH = (function () {
     return familie;
   }
   function starte(ort, zeit) {
-    var T = TISCHE[ort], x = T.mitte[0], z = T.mitte[1], name = zeit + '_' + ort, K = KARTE[name], P = plaetze(T.mitte), F = holeFamilie(), S = C.S;
+    var T = TISCHE[ort], x = T.mitte[0], z = T.mitte[1], name = karteVon(zeit, ort), K = KARTE[name], P = plaetze(T.mitte), F = holeFamilie(), S = C.S;
     A = { ort: ort, zeit: zeit, T: T, x: x, z: z, karte: K, t: 0, stunde: d.stunde, bissen: 0, probiert: {}, teller: [], flug: [], leute: [], rede: [], pause: 5, becher: 1, pose: 'tischSitz', poseT: 0, tellerX: x - T.lang / 2 + TELLER_VOR, warte: null };
     zeigeFern(ort, null);
     C.setzeModus('tisch'); document.body.classList.add('am-tisch'); C.haltFinger(true);

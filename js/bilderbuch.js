@@ -132,6 +132,16 @@ var BILDERBUCH = (function () {
   // ---------- Die Bilder ----------
   // Wer das Heu gibt und reitet, das bist du (i.ich); i.lotte = Lottes Farben; i.pf = dein Pferd; i.zeit = tag | abend | regen
   var MOTIVE = [
+    { id: 'party', wenn: ['party'], frage: 'Die Übernachtungsparty', text: 'Licht aus, Taschenlampe an! Wir haben Geschichten erzählt, bis Mama rief: „Jetzt aber schlafen!“', male: function (g, i) {
+      g.fillStyle = '#39406e'; g.fillRect(0, 0, B, H); eck(g, -10, 238, 500, 100, 0, '#6a4d5e', 0); vieleck(g, [[238, 262], [120, 20], [360, 20]], 'rgba(255,240,180,0.5)', 0); kreis(g, 240, 76, 62, '#fff3c4', 0);
+      pferd(g, 232, 122, 0.62, { fell: '#5a4632', maehne: '#5a4632' }); for (var k = 0; k < 11; k++) { kreis(g, 20 + k * 44, 16 + (k % 2) * 7, 5, ['#ffd76a', '#ff9ec4', '#9fdcff'][k % 3], 1.4); }
+      kind(g, 132, 290, 1.25, mit(i.ich, { jacke: '#5a6fc0', hose: '#5a6fc0', stiefel: '#f1c40f' }), 'jubel'); kind(g, 348, 290, 1.25, mit(LOTTE, { jacke: '#f3a6c4', hose: '#f3a6c4', stiefel: '#ffffff' }), 'jubel');
+      eck(g, 66, 280, 150, 30, 9, '#7f9fd6'); eck(g, 268, 280, 150, 30, 9, '#f1c0d9'); eck(g, 228, 262, 24, 30, 5, '#f1c40f'); katze(g, 434, 300, 0.7, '#e8a24a'); } },
+    { id: 'schaum', wenn: [], frage: '', text: 'Beim Zähneputzen hatten wir so viel Schaum im Gesicht, dass wir aussahen wie zwei Weihnachtsmänner.', male: function (g, i) {
+      g.fillStyle = '#cfe9ee'; g.fillRect(0, 0, B, H); for (var x = 0; x < 12; x++) for (var y = 0; y < 6; y++) eck(g, x * 42 - 8, y * 42 - 6, 38, 38, 4, (x + y) % 2 ? '#e4f4f6' : '#d6eef1', 0);
+      eck(g, 78, 26, 324, 214, 26, '#fffaf0'); eck(g, 90, 38, 300, 190, 18, '#bfe0ea'); kind(g, 176, 292, 1.75, mit(i.ich, { jacke: '#5a6fc0', hose: '#5a6fc0' }), 'arbeitet'); kind(g, 306, 292, 1.75, mit(LOTTE, { jacke: '#f3a6c4', hose: '#f3a6c4' }), 'arbeitet');
+      [176, 306].forEach(function (m) { [[0, 0, 13], [-14, -3, 10], [14, -3, 10], [-8, 13, 11], [9, 13, 10], [1, 23, 9]].forEach(function (p) { kreis(g, m + p[0], 146 + p[1], p[2], '#ffffff', 1.6); }); });
+      for (var k = 0; k < 12; k++) kreis(g, 30 + (k * 71) % 430, 40 + (k * 53) % 190, 5 + k % 4 * 3, 'rgba(255,255,255,0.75)', 1.2); eck(g, 20, 252, 440, 70, 16, '#ffffff'); eck(g, 226, 236, 28, 20, 5, '#c9ced4'); } },
     { id: 'putzen', wenn: ['putzen', 'sauber', 'hufe'], frage: 'Das Putzen mit {pferd}', text: 'Heute wurde geputzt, bis es schäumte. {pferd} glänzte danach wie eine Kastanie!', male: function (g, i) {
       himmel(g, i.zeit); wiese(g, i.zeit); stall(g, 16, 236, 1.1); pferd(g, 268, 296, 1.15, i.pf); kind(g, 166, 302, 1.15, i.ich, 'arbeitet');
       for (var k = 0; k < 16; k++) kreis(g, 214 + (k * 37) % 116, 176 + (k * 23) % 62, 4 + k % 4 * 2, 'rgba(255,255,255,0.9)', 1.2); eimer(g, 112, 306, 1.1, '#3f86c9'); } },
@@ -214,6 +224,7 @@ var BILDERBUCH = (function () {
   // Drei Bilder aussuchen: erst, was du wirklich gemacht hast (das Schönste zuletzt), dann, was sonst auf dem Hof los war
   function geschichte(zeit, liebstes) {
     var T = buch(), frueh = zeit === 'frueh', liste = frueh ? T.gestern : T.heute, ids = erlebt(liste), tag = KALENDER.tag();
+    if (frueh && liste.indexOf('party') >= 0) return { titel: 'Unsere Übernachtungsparty', bilder: ['schaum', 'party', 'traum1'] };
     if (frueh && (T.gezeigt === tag - 1 || !ids.length)) return { titel: 'Lottes Traum', bilder: ['traum1', 'traum2', 'traum3'] };
     var sonst = [(d.wetter === 'regen' || d.wetter === 'gewitter') && !frueh ? 'regen' : null, typeof FERIEN !== 'undefined' && FERIEN.kinder().some(function (G) { return G && G.da; }) ? 'ferien' : null].concat(tag % 2 ? ['huehner', 'koppel'] : ['koppel', 'huehner'], ['abend']).filter(Boolean);
     if (liebstes) ids = ids.filter(function (x) { return x !== liebstes; });
@@ -244,5 +255,5 @@ var BILDERBUCH = (function () {
     }
     seite();
   }
-  return { zeige: zeige, male: male, geschichte: geschichte, auswahl: auswahl, MOTIVE: MOTIVE };
+  return { malen: { pferd: pferd, kind: kind, katze: katze, baum: baum, stall: stall, wolke: wolke, stern: stern, kreis: kreis, oval: oval, herz: herz, weich: weich, vieleck: vieleck, linie: linie, eck: eck, zaun: zaun }, zeige: zeige, male: male, geschichte: geschichte, auswahl: auswahl, MOTIVE: MOTIVE };
 })();

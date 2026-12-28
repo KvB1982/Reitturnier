@@ -33,6 +33,8 @@ var TERMINE = (function () {
       liste.push({ uhr: n.treff, bis: n.bis, bild: '🏮', text: 'Nachtwanderung mit den Ferienkindern' + (n.zugesagt ? ' <b>(du bist dabei!)</b>' : ''), ort: 'Treffpunkt: Tor im Süden', karte: SUEDTOR, pin: '🏮', name: 'Treffpunkt Nachtwanderung' });
       if (n.feuer) liste.push({ uhr: n.treff + 1, bild: '🔥', text: 'Lagerfeuer mit Stockbrot und Geschichte', ort: 'Picknickplatz', karte: [n.feuer.x, n.feuer.z], pin: '🔥', name: 'Lagerfeuer' });
     }
+    // Samstags lädt Lotte zum Übernachten ein (js/party.js)
+    var p = PARTY.termin(tag); if (p) liste.push(p);
     // Fohlen
     var z = ZUCHT.zustand();
     if (z.phase === 'traechtig' && z.geburtsTag) {
