@@ -60,6 +60,155 @@ var HERDE = (function () {
     return m;
   }
 
+  // ---------- Haare und Augen ----------
+  // Das Modell hatte nur eine aufgemalte Mähne. Hier wachsen richtige Strähnen: flache, spitze Blätter,
+  // die am Mähnenkamm anfangen und am Hals herunterfallen. Alles kommt mit in das Fell-Netz (kein Zeichenaufruf mehr).
+  function baueHaare(szene, netz) {
+    var geo = netz.geometry, A = geo.attributes, n = A.position.count, i, k, v = new THREE.Vector3();
+    var P = new Float32Array(n * 3), wer = [];              // wer: an welchem Knochen hängt der Punkt am meisten?
+    for (i = 0; i < n; i++) {
+      var bw = -1; for (k = 0; k < 4; k++) if (A.skinWeight.getComponent(i, k) > bw) { bw = A.skinWeight.getComponent(i, k); wer[i] = netz.skeleton.bones[A.skinIndex.getComponent(i, k)].name; }
+      netz.getVertexPosition(i, v).applyMatrix4(netz.matrixWorld);
+      P[i * 3] = v.z * faktor; P[i * 3 + 1] = (v.y - bodenY) * faktor; P[i * 3 + 2] = -v.x * faktor;
+    }
+    var saat = 7; function zf() { saat = saat * 16807 % 2147483647; return saat / 2147483647; }
+    // Mähnenkamm: Höhe über der Stelle z
+    var KAMM = [[0.36, 1.86], [0.45, 1.985], [0.5, 2.04], [0.55, 2.1], [0.65, 2.18], [0.75, 2.248], [0.85, 2.316], [0.95, 2.35], [1.05, 2.38]];
+    function kamm(z) { for (var j = 1; j < KAMM.length; j++) if (z <= KAMM[j][0]) { var a = KAMM[j - 1], b = KAMM[j]; return a[1] + (b[1] - a[1]) * Math.max(0, (z - a[0]) / (b[0] - a[0])); } return 2.38; }
+    // Wie breit ist der Hals an der Stelle (y, z)?
+    function breit(y, z, s) { var m = 0.02; for (var j = 0; j < n; j++) if (Math.abs(P[j * 3 + 1] - y) < 0.05 && Math.abs(P[j * 3 + 2] - z) < 0.05) m = Math.max(m, P[j * 3] * s); return m; }
+    // Stirnlinie zwischen den Ohren bis zum Nasenrücken
+    var STIRN = [[1.0, 2.365], [1.05, 2.368], [1.1, 2.342], [1.15, 2.308], [1.2, 2.266], [1.25, 2.206], [1.3, 2.142]];
+    function oben(x, z) { for (var j = 1; j < STIRN.length; j++) if (z <= STIRN[j][0]) { var a = STIRN[j - 1], b = STIRN[j]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]) - x * x * 7; } return 2.142; }
+    function naechster(q) { var b = 0, bd = 9; for (var j = 0; j < n; j++) { var d = Math.abs(P[j * 3] - q[0]) + Math.abs(P[j * 3 + 1] - q[1]) + Math.abs(P[j * 3 + 2] - q[2]); if (d < bd) { bd = d; b = j; } } return b; }
+
+    var pos = [], nor = [], si = [], sw = [], idx = [], kl = [], m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(), sum = new THREE.Matrix4(), merk = {};
+    netz.skeleton.update();
+    // Matrix: Ort im Raum -> Ort im Modell für alles, was wie Fellpunkt nr an den Knochen hängt
+    function zurueck(nr) {
+      if (merk[nr]) return merk[nr];
+      var e = sum.elements, x; for (x = 0; x < 16; x++) e[x] = 0;
+      for (var q = 0; q < 4; q++) {
+        var w = A.skinWeight.getComponent(nr, q), b = A.skinIndex.getComponent(nr, q); if (!w) continue;
+        t4.multiplyMatrices(netz.skeleton.bones[b].matrixWorld, netz.skeleton.boneInverses[b]);
+        for (x = 0; x < 16; x++) e[x] += t4.elements[x] * w;
+      }
+      m4.copy(netz.matrixWorld).multiply(netz.bindMatrixInverse).multiply(sum).multiply(netz.bindMatrix);
+      return (merk[nr] = m4.clone().invert());
+    }
+    function punkt(p, r, nr, klasse) {
+      var M = zurueck(nr);
+      v.set(-p[2] / faktor, p[1] / faktor + bodenY, p[0] / faktor).applyMatrix4(M); pos.push(v.x, v.y, v.z);
+      v.set(-r[2], r[1], r[0]).transformDirection(M); nor.push(v.x, v.y, v.z);
+      for (var q = 0; q < 4; q++) { si.push(A.skinIndex.getComponent(nr, q)); sw.push(A.skinWeight.getComponent(nr, q)); }
+      kl.push(klasse); return n + kl.length - 1;
+    }
+    // Eine Strähne: W = Punkte von der Wurzel bis zur Spitze, aus = wohin sie zeigt (von der Haut weg), dick = Breite
+    function straehne(W, aus, dick, klasse, haft) {
+      var reihen = [], L = W.length;
+      for (var j = 0; j < L; j++) {
+        var a = W[Math.max(0, j - 1)], b = W[Math.min(L - 1, j + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], o = aus[j] || aus;
+        var q = [d[1] * o[2] - d[2] * o[1], d[2] * o[0] - d[0] * o[2], d[0] * o[1] - d[1] * o[0]], l = Math.hypot(q[0], q[1], q[2]) || 1, t = j / (L - 1);
+        var br = dick * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.15))) * (t > 0.72 ? Math.max(0.02, (1 - t) / 0.28) : 1) / l, h = dick * 0.28 * (1 - t);
+        var nr = haft === undefined ? naechster(W[j]) : haft, z = [];
+        [-1, 0, 1].forEach(function (s) {
+          var g = s ? 0 : h;
+          z.push(punkt([W[j][0] + q[0] * br * s + o[0] * g, W[j][1] + q[1] * br * s + o[1] * g, W[j][2] + q[2] * br * s + o[2] * g], [o[0] + q[0] / l * s * 0.75, o[1] + q[1] / l * s * 0.75, o[2] + q[2] / l * s * 0.75], nr, klasse));
+        });
+        reihen.push(z);
+      }
+      for (j = 1; j < L; j++) for (k = 0; k < 2; k++) {
+        var A0 = reihen[j - 1][k], A1 = reihen[j - 1][k + 1], B0 = reihen[j][k], B1 = reihen[j][k + 1];
+        idx.push(A0, A1, B0, A1, B1, B0);
+      }
+    }
+    // Mähne: rechts lang, links etwas kürzer, damit sie von beiden Seiten voll aussieht
+    [[-1, 27, 0.36], [1, 25, 0.25]].forEach(function (S) {
+      for (var j = 0; j < S[1]; j++) {
+        var u = (j + zf() * 0.7) / S[1], z0 = 0.42 + u * 0.56, y0 = kamm(z0) + 0.012, lang = S[2] * (0.72 + 0.4 * Math.sin(Math.PI * (0.12 + u * 0.8))) * (0.85 + zf() * 0.3), W = [], O = [], nr = naechster([0, y0 - 0.02, z0]);
+        for (var q = 0; q <= 5; q++) {
+          var t = q / 5, y = y0 - lang * t * (0.35 + 0.65 * t) , z = z0 - 0.02 * t + (zf() - 0.5) * 0.02 - 0.05 * t * t;
+          var x = q === 0 ? 0.004 : breit(y, z, S[0]) + 0.014 + 0.012 * Math.sin(Math.PI * t);
+          if (q === 1) x = Math.max(0.03, x * 0.8);
+          W.push([S[0] * x, y, z]); O.push(q === 0 ? [S[0] * 0.35, 0.93, 0] : q === 1 ? [S[0] * 0.8, 0.6, 0] : [S[0], 0.15, 0]);
+        }
+        straehne(W, O, 0.034 + zf() * 0.012, 1);
+      }
+    });
+    // Schopf: fällt zwischen den Ohren auf die Stirn
+    for (i = 0; i < 7; i++) {
+      var sx = (i - 3) / 3, W = [], O = [], nr = naechster([sx * 0.02, 2.4, 1.06]), lang = 0.26 - Math.abs(sx) * 0.07 + zf() * 0.03;
+      for (var q = 0; q <= 4; q++) { var t = q / 4, z = 1.02 + lang * t * 0.8, x = sx * (0.012 + 0.05 * t); W.push([x, oben(x, z) - 0.015 + 0.065 * Math.min(1, t * 2.5) - 0.012 * t, z]); O.push([sx * 0.3, 0.62, 0.72]); }
+      straehne(W, O, 0.024, 1, nr);
+    }
+    // Schweif: Strähnen rundherum, damit er unten ausfranst
+    var MITTE = [[1.4, -1.19], [1.14, -1.2], [0.79, -1.21], [0.41, -1.235], [0.1, -1.25]];
+    for (i = 0; i < 15; i++) {
+      var w = i / 15 * Math.PI * 2 + zf() * 0.3, W2 = [], O2 = [], y1 = 1.15 - zf() * 0.35, y2 = 0.2 - zf() * 0.15, ox = Math.sin(w), oz = Math.cos(w);
+      for (var q2 = 0; q2 <= 5; q2++) {
+        var t2 = q2 / 5, yy = y1 + (y2 - y1) * t2, zm = -1.2 - 0.05 * t2, r = 0;
+        for (var j2 = 0; j2 < n; j2++) if (/^spine(00[1-4])?_/.test(wer[j2]) && Math.abs(P[j2 * 3 + 1] - yy) < 0.07) r = Math.max(r, P[j2 * 3] * ox + (P[j2 * 3 + 2] - zm) * oz);
+        r = (r || 0.03) * (t2 > 0.7 ? 1.25 : 1) + (q2 === 0 ? -0.008 : 0.006);
+        W2.push([ox * r, yy, zm + oz * r]); O2.push([ox, 0, oz]);
+      }
+      straehne(W2, O2, 0.036, 2);
+    }
+    // Augen: eine Kugel mit wenigen Ecken und ein heller Lichtpunkt
+    [-1, 1].forEach(function (s) {
+      var m = [s * 0.082, 2.196, 1.19], nr = naechster(m), ab = kl.length, K = new THREE.SphereGeometry(0.036, 10, 8), a = K.attributes.position, j;
+      for (j = 0; j < a.count; j++) { var d = [a.getX(j), a.getY(j), a.getZ(j)]; punkt([m[0] + d[0], m[1] + d[1], m[2] + d[2]], [d[0] / 0.036, d[1] / 0.036, d[2] / 0.036], nr, 7); }
+      for (j = 0; j < K.index.count; j++) idx.push(n + ab + K.index.array[j]);
+      var r = [s * 0.74, 0.5, 0.42], l = Math.hypot(r[0], r[1], r[2]), h = [m[0] + r[0] / l * 0.0365, m[1] + r[1] / l * 0.0365, m[2] + r[2] / l * 0.0365], e = [];
+      for (j = 0; j < 6; j++) { var g = j / 6 * Math.PI * 2, e1 = [0, 1, 0], e2 = [0, 0, 1]; e.push(punkt([h[0] - s * 0.3 * 0.0062 * Math.cos(g), h[1] + 0.0062 * Math.cos(g), h[2] + 0.0062 * Math.sin(g)], r, nr, 8)); }
+      for (j = 1; j < 5; j++) if (s > 0) idx.push(e[0], e[j], e[j + 1]); else idx.push(e[0], e[j + 1], e[j]);
+    });
+
+    // Nähte im Fell glätten: Punkte an derselben Stelle bekommen dieselbe Richtung, sonst sieht man Linien an Brust und Bauch
+    var NN = new Float32Array(n * 3), platz = {}, d2 = new THREE.Vector3();
+    for (i = 0; i < n; i++) { var s1 = Math.round(P[i * 3] * 400) + ',' + Math.round(P[i * 3 + 1] * 400) + ',' + Math.round(P[i * 3 + 2] * 400); (platz[s1] = platz[s1] || []).push(i); }
+    for (var pl in platz) platz[pl].forEach(function (a) {
+      var ax = A.normal.getX(a), ay = A.normal.getY(a), az = A.normal.getZ(a); d2.set(0, 0, 0);
+      platz[pl].forEach(function (b) { var x = A.normal.getX(b), y = A.normal.getY(b), z = A.normal.getZ(b); if (x * ax + y * ay + z * az > 0.1) d2.add(v.set(x, y, z)); });
+      d2.normalize(); NN[a * 3] = d2.x; NN[a * 3 + 1] = d2.y; NN[a * 3 + 2] = d2.z;
+    });
+
+    // alles an das Fell-Netz anhängen
+    var neu = new THREE.BufferGeometry(), nn = n + kl.length;
+    [['position', pos, 3], ['normal', nor, 3], ['skinIndex', si, 4], ['skinWeight', sw, 4]].forEach(function (a) {
+      var alt = A[a[0]], f = a[0] === 'skinIndex' ? new Uint16Array(nn * a[2]) : new Float32Array(nn * a[2]);
+      for (var j = 0; j < n; j++) for (var c = 0; c < a[2]; c++) f[j * a[2] + c] = alt.getComponent(j, c);
+      if (a[0] === 'normal') f.set(NN);
+      f.set(a[1], n * a[2]); neu.setAttribute(a[0], new THREE.BufferAttribute(f, a[2]));
+    });
+    // Die Backe hing zum Teil an den Ohren und beulte sich aus, wenn ein Ohr zuckte: Unterhalb der Ohren gilt der Schädel
+    var bs = netz.skeleton.bones, skull = 0; bs.forEach(function (b, j) { if (/^skull/.test(b.name)) skull = j; });
+    for (i = 0; i < nn; i++) if (i >= n || P[i * 3 + 1] < 2.33) for (k = 0; k < 4; k++) if (/^ear/.test(bs[neu.attributes.skinIndex.getComponent(i, k)].name)) neu.attributes.skinIndex.setComponent(i, k, skull);
+    neu.setIndex(Array.from(geo.index.array).concat(idx));
+    netz.geometry = neu; netz.computeBoundingBox(); netz.computeBoundingSphere();
+    return { ab: n, klassen: kl, kamm: kamm };
+  }
+  // Ringe am Zaumzeug: Im Modell haben sie 4.608 Dreiecke. Punkte, die auf dem Bilder-Raster (uv) nah beieinander liegen, zusammenlegen.
+  function vereinfache(o, nu, nv) {
+    var g = o.geometry.clone(), uv = g.attributes.uv, I = g.index.array, feld = {}, neu = [];
+    function stell(i) { return Math.round(uv.getX(i) * nu) + ',' + Math.round(uv.getY(i) * nv); }
+    function fern(i) { var a = uv.getX(i) * nu, b = uv.getY(i) * nv; return Math.abs(a - Math.round(a)) + Math.abs(b - Math.round(b)); }
+    for (var i = 0; i < uv.count; i++) { var s = stell(i); if (feld[s] === undefined || fern(i) < fern(feld[s])) feld[s] = i; }
+    for (i = 0; i < I.length; i += 3) {
+      var a = feld[stell(I[i])], b = feld[stell(I[i + 1])], c = feld[stell(I[i + 2])];
+      if (a !== b && b !== c && a !== c) neu.push(a, b, c);
+    }
+    g.setIndex(neu); o.geometry = g;
+  }
+
+  // Das Zaumzeug hing an Ohren, Kiefer und Nüstern: Zuckte ein Ohr, rutschte der Riemen mit. Jetzt hängt es fest am Schädel.
+  function amKopf(o) {
+    var B = o.skeleton.bones, skull = -1, si = o.geometry.attributes.skinIndex, i, k;
+    for (i = 0; i < B.length; i++) if (/^skull/.test(B[i].name)) skull = i;
+    if (skull < 0) return;
+    for (i = 0; i < si.count; i++) for (k = 0; k < 4; k++) if (/^(ear|jaw|nose|eye|hair_top|spine016)/.test(B[si.getComponent(i, k)].name)) si.setComponent(i, k, skull);
+    si.needsUpdate = true;
+  }
+
   // ---------- einmalige Vorbereitung ----------
   function vorbereiten(g) {
     var szene = g.scene;
@@ -74,6 +223,18 @@ var HERDE = (function () {
     });
     faktor = HOEHE / (kasten.max.y - kasten.min.y);
     bodenY = kasten.min.y;
+
+    // Mähne, Schopf, Schweifhaar und Augen dazubauen; Zaumzeug mit weniger Dreiecken (mit ?altepferde wie früher)
+    var hier = null;
+    if (!/altepferde/.test(location.search)) {
+      hier = baueHaare(szene, netz);
+      szene.traverse(function (o) {
+        if (!o.isSkinnedMesh) return;
+        if (o.material.name === 'Material.003' || o.material.name === 'Material.004') vereinfache(o, 48, 8);
+        if (/^Material\.00[2-6]$/.test(o.material.name)) amKopf(o);
+        if (o.material.name === 'Material.007') o.visible = false;             // die alten Augen (7.936 Dreiecke!)
+      });
+    }
 
     // Ruhelage und Klasse jedes Fellpunkts
     var geo = netz.geometry, n = geo.attributes.position.count;
@@ -95,15 +256,31 @@ var HERDE = (function () {
         if (z > 1.86 && y < 1.82) kl = 5;                 // Maul
         if (vorn > 0.55 && Math.abs(x) < 0.085) kl = 6;
       }
+      if (hier) {
+        if (i >= hier.ab) kl = hier.klassen[i - hier.ab];
+        else if (kl === 1 && y < hier.kamm(z) - 0.045) kl = 0;                  // die aufgemalte Mähne am Hals ist jetzt Fell
+      }
       klasse[i] = kl;
+      if (hier && i >= hier.ab) continue;
       var be = /^(shoulder|upper_arm|forearm|hand|f_toe)L/.test(name) ? 1 : /^(shoulder|upper_arm|forearm|hand|f_toe)R/.test(name) ? 2 :
         /^(thigh|shin|foot|r_toe)L/.test(name) ? 3 : /^(thigh|shin|foot|r_toe)R/.test(name) ? 4 : 0;
       bein[i] = be;
       if (be > 0 && y < 0.8 && kl === 0) klasse[i] = y < 0.1 ? 4 : 3;
     }
     gltf = g;
-    gang = baueGangarten(g);
+    // Neue Gangarten aus js/gangart.js; mit ?altegaenge hinter der Adresse sieht man zum Vergleich die alten
+    gang = GANGART.an ? GANGART.baue(szene, { faktor: faktor, bodenY: bodenY }, misseHufe()) : baueGangarten(g);
     return true;
+  }
+
+  // Wo ist bei jedem Bein die Hufspitze? (vorderster Punkt an der Unterkante)
+  function misseHufe() {
+    return [1, 2, 3, 4].map(function (b) {
+      var u = 9, f = -9, i, n = klasse.length;
+      for (i = 0; i < n; i++) if (bein[i] === b) u = Math.min(u, ruhe[i * 3 + 1]);
+      for (i = 0; i < n; i++) if (bein[i] === b && ruhe[i * 3 + 1] < u + 0.025) f = Math.max(f, ruhe[i * 3 + 2]);
+      return { f: f, u: u };
+    });
   }
 
   // ---------- Gangarten ----------
@@ -253,7 +430,8 @@ var HERDE = (function () {
         } else if (f.muster === 'schecke') {
           if (rausch(x * 1.9 + 3, y * 1.9, z * 1.5, saat + 7) > 0.5) c.copy(W).multiplyScalar(schatt);
         }
-        if (kl === 1 || kl === 2) c.copy(M).multiplyScalar(0.9 + rausch(x * 20, y * 5, z * 20, saat) * 0.2);
+        if (kl === 7) { c.setRGB(0.02, 0.01, 0.006); } else if (kl === 8) { c.setRGB(0.8, 0.8, 0.8); }          // Auge und Lichtpunkt
+        else if (kl === 1 || kl === 2) c.copy(M).multiplyScalar(0.9 + rausch(x * 20, y * 5, z * 20, saat) * 0.2);
         else if (kl === 3 || kl === 4) {
           var weiss = be > 0 && be <= f.socken;
           var hoch = be > 2 ? 0.62 : 0.5;          // wie weit die schwarzen Beine hinaufgehen
@@ -303,7 +481,7 @@ var HERDE = (function () {
       }
       var anteil = Math.min(0.97, grad * 0.8);
       var schwelle = sortiert[Math.floor((1 - anteil) * (n - 1))];
-      for (i = 0; i < n; i++) schmutz[i] = grad <= 0.01 || klasse[i] === 4 ? 0 : Math.max(0, Math.min(1, (roh[i] - schwelle) * 9 + 0.2));
+      for (i = 0; i < n; i++) schmutz[i] = grad <= 0.01 || klasse[i] === 4 || klasse[i] >= 7 ? 0 : Math.max(0, Math.min(1, (roh[i] - schwelle) * 9 + 0.2));
       male();
     }
     // Wie schmutzig ist das Pferd gerade? (0..1, passend zu setzeSchmutz)
@@ -389,6 +567,45 @@ var HERDE = (function () {
     return { setze: setze };
   }
 
+  // ---------- Bewegung abspielen (fuer alle Pferde, auch das eigene in js/pferd.js) ----------
+  // Gibt eine Funktion zurueck: lauf(gangart, phase, staerke, sprung, dt). Zwischen den Gangarten wird weich ueberblendet.
+  var stehNr = 0;
+  function laeufer(szene) {
+    var mixer = new THREE.AnimationMixer(szene), akt = {}, gewicht = {}, neu = !!gang.neu, versatz = (stehNr++ * 3.7) % 12, tief = 0;
+    var VOLL = neu ? { galopp: 1, trab: 1, schritt: 1, steh: 1 } : { galopp: 1, trab: 0.8, schritt: 0.5 };
+    (neu ? ['galopp', 'trab', 'schritt', 'steh', 'sprung', 'grasen'] : ['galopp', 'trab', 'schritt']).forEach(function (g) {
+      akt[g] = mixer.clipAction(gang[g]); akt[g].play(); akt[g].setEffectiveWeight(0); gewicht[g] = 0;
+    });
+    return function (gangart, phase, staerke, sprung, dt, kopfTief) {
+      var k = dt === undefined ? 1 : Math.min(1, dt * 7), g, rest = 1, ziel;
+      if (neu) staerke = gangart === 'steh' || !akt[gangart] ? 0 : Math.min(1, staerke * 1.6);
+      for (g in gewicht) {
+        if (g === 'sprung' || g === 'grasen') continue;
+        ziel = g === gangart ? VOLL[g] * staerke : 0;
+        if (neu && g === 'steh') ziel = 1 - staerke;
+        gewicht[g] += (ziel - gewicht[g]) * k;
+      }
+      var u = ((phase / (Math.PI * 2)) % 1 + 1) % 1, im = 0;
+      if (sprung >= 0) {
+        if (neu) im = Math.min(1, sprung / 0.14, (1 - sprung) / 0.1);          // sanft in den Sprung hinein und wieder heraus
+        else u = 0.62 + sprung * 0.38;
+      }
+      im = im * im * (3 - 2 * im);
+      for (g in akt) {
+        if (g === 'grasen') continue;
+        akt[g].time = u * gang.dauer;
+        akt[g].setEffectiveWeight(!neu && sprung >= 0 ? (g === 'galopp' ? 1 : 0) : g === 'sprung' ? im : gewicht[g] * (1 - im));
+      }
+      if (neu) { akt.sprung.time = Math.max(0, Math.min(1, sprung)); akt.steh.time = (performance.now() / 1000 + versatz) % 12;
+        // Kopf zum Gras: weich nach unten und wieder hoch. Nur der Hals macht mit, die Beine bleiben, wie sie sind.
+        tief += (Math.min(1, kopfTief || 0) * (1 - im) - tief) * (dt === undefined ? 1 : Math.min(1, dt * 2.5));
+        akt.grasen.time = (performance.now() / 1000 + versatz) % 8;
+        akt.grasen.setEffectiveWeight(tief < 0.004 ? 0 : tief / Math.max(0.0005, 1 - tief));
+      }
+      mixer.update(0);
+    };
+  }
+
   // ---------- ein Pferd ----------
   // opt: { fell, saat, sattel (true/false), zaum (true/false) }
   function bauePferd(opt) {
@@ -419,25 +636,29 @@ var HERDE = (function () {
     var knochen = {};
     szene.traverse(function (o) { if (o.isBone) knochen[o.name.replace(/_\d+$/, '')] = o; });
 
-    var mixer = new THREE.AnimationMixer(szene), akt = {};
-    ['galopp', 'trab', 'schritt'].forEach(function (g) { akt[g] = mixer.clipAction(gang[g]); akt[g].play(); akt[g].setEffectiveWeight(0); });
-    var gewicht = { galopp: 0, trab: 0, schritt: 0 };
-    var VOLL = { galopp: 1, trab: 0.8, schritt: 0.5 };
+    var lauf = laeufer(szene);
     var halsRuhe = {}, kopfTief = 0;
     ['spine011', 'spine012', 'spine014', 'spine016'].forEach(function (k) { if (knochen[k]) halsRuhe[k] = knochen[k].quaternion.clone(); });
 
+    // Wer auf dem Pferd sitzt (und der Voltigiergurt), geht mit dem Rücken auf und ab, sonst sinkt er in den Sattel oder schwebt
+    var ruecken = knochen.spine009, rRuhe = new THREE.Vector3(), rJetzt = new THREE.Vector3();
+    if (ruecken && gang.neu) { lauf('steh', 0, 0, -1); wurzel.updateMatrixWorld(true); koerper.worldToLocal(ruecken.getWorldPosition(rRuhe)); }
+    function sitztMit() {
+      if (!ruecken || koerper.children.length < 2) return;
+      koerper.worldToLocal(ruecken.getWorldPosition(rJetzt));
+      for (var i = 0; i < koerper.children.length; i++) {
+        var c = koerper.children[i], m = c.userData.sitzt, p = c.position;
+        if (c === dreher) continue;
+        if (!m) m = c.userData.sitzt = { y: 0, z: 0, nachY: NaN, nachZ: NaN };
+        if (p.y !== m.nachY || p.z !== m.nachZ) { m.y = p.y; m.z = p.z; }      // frisch aufgestiegen: hier ist der Platz im Sattel
+        p.y = m.nachY = m.y + rJetzt.y - rRuhe.y; p.z = m.nachZ = m.z + rJetzt.z - rRuhe.z;
+      }
+    }
+
     // gangart: 'schritt' | 'trab' | 'galopp' | 'steh';  phase: 0..2PI pro Bewegungsablauf;  sprung: 0..1 oder -1
     function bewege(gangart, phase, staerke, sprung, dt) {
-      var k = dt === undefined ? 1 : Math.min(1, dt * 7);
-      for (var g in gewicht) {
-        var ziel = (g === gangart ? VOLL[g] * (staerke === undefined ? 1 : staerke) : 0);
-        gewicht[g] += (ziel - gewicht[g]) * k;
-        akt[g].setEffectiveWeight(gewicht[g]);
-      }
-      var u = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
-      if (sprung >= 0) { u = 0.62 + sprung * 0.38; akt.galopp.setEffectiveWeight(1); akt.trab.setEffectiveWeight(0); akt.schritt.setEffectiveWeight(0); }
-      for (g in akt) akt[g].time = u * gang.dauer;
-      mixer.update(0);
+      lauf(gangart, phase, staerke === undefined ? 1 : staerke, sprung, dt, kopfTief);
+      if (gang.neu) { sitztMit(); return; }
       if (kopfTief > 0.001 || halsGedreht) {
         // Kopf senken (fressen): Halsknochen nach unten drehen.
         // Steht das Pferd still, schreibt die Animation die Knochen nicht neu. Dann von der gemerkten
@@ -468,7 +689,7 @@ var HERDE = (function () {
     FELLE: FELLE, fellAus: fellAus,
     bereit: function () { return !!gltf; },
     vorbereiten: function (g) { merkeRuhe(g); return vorbereiten(g); },
-    gangarten: function () { return gang; },
+    gangarten: function () { return gang; }, laeufer: laeufer,
     anstrich: anstrich, baueAusruestung: baueAusruestung,
     bauePferd: bauePferd, rausch: rausch,
     mass: function () { return { faktor: faktor, bodenY: bodenY }; }

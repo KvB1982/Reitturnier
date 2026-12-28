@@ -8,7 +8,7 @@
 WELTEN.voltigieren = (function () {
   'use strict';
   var PI = Math.PI, RADIUS = 7, TEMPO = 4.8, SPRUNG = 4.19, TAKT = SPRUNG / TEMPO;
-  var SITZ_Y = 1.58, SITZ_Z = 0.0;
+  var SITZ_Y = 1.72, SITZ_Z = 0.0;
 
   // Posen: Beine/Arme haengen nach unten, x < 0 = nach vorne. "hoch" = Hoehe der Huefte ueber dem Pferderuecken
   var POSE = {
@@ -41,6 +41,7 @@ WELTEN.voltigieren = (function () {
   ];
   var KI_NOTE = { sehrleicht: [4.5, 6.0], leicht: [5.3, 6.8], mittel: [6.2, 7.6], schwer: [7.2, 8.6] };
 
+  var polster = null, gurtTeil = null;
   var gebaut = false, szene, kamera, licht, opt = {}, tier = null, turner = null, longe = null, fuehrer = null, leine = null, bein = null, beinRuheY = 0, stadion = null;
   var modus = 'aus', programm = null, nr = 0, ueb = null, stufe = 0, noten = [], stopp = null;
   var winkel = 0, phase = 0, zeit = 0, taktGuete = [], sperre = 0;
@@ -137,9 +138,13 @@ WELTEN.voltigieren = (function () {
     // Pferd mit Voltigiergurt
     tier = HERDE.bauePferd({ saat: 7 });
     tier.setzeSattel(false); tier.setzeZaum(true, false);
-    var gurt = new THREE.Group(); gurt.position.set(0, 1.2, 0.33); tier.koerper.add(gurt);
-    var ring = BAU.netz(new THREE.TorusGeometry(0.335, 0.035, 8, 22), 0x7a3b12, gurt); ring.scale.set(0.92, 1.22, 1);
-    var polster = BAU.netz(new THREE.BoxGeometry(0.5, 0.06, 0.9), 0xe84393, tier.koerper, 0, SITZ_Y - 0.06, -0.12); polster.castShadow = false;
+    var gurt = new THREE.Group(); gurt.position.set(0, 1.27, 0.36); tier.koerper.add(gurt);
+    var ring = BAU.netz(new THREE.TorusGeometry(0.36, 0.035, 8, 22), 0x7a3b12, gurt); ring.scale.set(0.92, 1.22, 1);
+// die Decke liegt rund über dem Rücken (ein Stück Rohr) und kippt mit ihm mit
+    polster = new THREE.Group(); polster.position.set(0, 1.275, -0.08); tier.koerper.add(polster);
+    var decke = BAU.netz(new THREE.CylinderGeometry(0.39, 0.39, 0.74, 16, 1, true, -0.85, 1.7), 0xe84393, polster); decke.castShadow = false;
+    decke.material.side = THREE.DoubleSide; decke.rotation.x = PI / 2; decke.scale.set(0.95, 1, -1.22);
+    gurtTeil = gurt;
     [-1, 1].forEach(function (s) { var g = BAU.netz(new THREE.TorusGeometry(0.07, 0.016, 6, 12, PI), 0xf4f1e8, gurt, s * 0.15, 0.4, 0); g.rotation.y = PI / 2; });
     szene.add(tier.wurzel);
     // der Knochen unter dem Sitz: damit schaukelt die Turnerin mit dem Ruecken mit
@@ -356,6 +361,11 @@ WELTEN.voltigieren = (function () {
     tier.wurzel.updateMatrixWorld(true);
     bein.getWorldPosition(v1);
     sitz.y = SITZ_Y + (v1.y - beinRuheY);
+    // Gurt und Decke kippen mit dem Rücken: Wie schräg liegt er gerade?
+    if (tier.knochen.spine008 && tier.knochen.spine010) {
+      tier.knochen.spine008.getWorldPosition(v1); tier.knochen.spine010.getWorldPosition(v2);
+      polster.rotation.x = gurtTeil.rotation.x = -Math.asin(Math.max(-0.5, Math.min(0.5, (v2.y - v1.y) / v1.distanceTo(v2))));
+    }
     // Longenfuehrerin dreht sich mit
     fuehrer.wurzel.rotation.y = winkel + 0.25;
     fuehrer.bewege(dt);

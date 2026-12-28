@@ -237,14 +237,14 @@ var REITEN = (function () {
       if (R.sprung) {
         sp = (R.strecke - R.sprung.s0) / R.sprung.L;
         if (sp >= 1) { R.sprung = null; sp = -1; if (R.laut > 0 && typeof KERN !== 'undefined' && !SOUND.spiel('landung', 0.8)) KERN.ton(80, 0.08, 'square', 0.1); }
-        else { luft = R.sprung.H * 4 * sp * (1 - sp); neig = -Math.atan(R.sprung.H * 4 * (1 - 2 * sp) / R.sprung.L) * 0.75; }
+        else { luft = R.sprung.H * 4 * sp * (1 - sp); neig = -Math.atan(R.sprung.H * 4 * (1 - 2 * sp) / R.sprung.L) * 0.75 * GANGART.sanft(sp); }
       }
       R.luft = luft; R.y = boden;
       var w = tier.wurzel, k = tier.koerper;
       w.position.set(R.x, boden, R.z);
       w.rotation.y = R.kurs;
       var st = R.gang === 'steh' ? 0 : R.gang === 'galopp' ? Math.min(1, R.tempo / 7) : 1;
-      k.position.y = luft + (R.gang === 'galopp' && sp < 0 ? Math.abs(Math.sin(R.phase * 0.5)) * 0.06 * R.tempo / 9 : 0);
+      k.position.y = luft + (!GANGART.an && R.gang === 'galopp' && sp < 0 ? Math.abs(Math.sin(R.phase * 0.5)) * 0.06 * R.tempo / 9 : 0);
       k.rotation.x += (neig - k.rotation.x) * (dt ? Math.min(1, dt * 10) : 1);
       k.rotation.z = -R.lenkGlatt * 0.13 * Math.min(1, R.tempo / 7);
       if (opt.herde) tier.bewege(R.gang, R.phase, st, sp, dt || 1);

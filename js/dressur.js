@@ -847,7 +847,7 @@ WELTEN.dressur = (function () {
       eigenPhase += dt * PI * 2 * eigen.takt;
       pferd.setzeGang(eigen.gang);
       pferd.bewege(eigenPhase, eigen.kraft, -1, zeit);
-      pferd.koerper.position.y = Math.abs(Math.sin(eigenPhase)) * eigen.hub;
+      pferd.koerper.position.y = Math.abs(Math.sin(eigenPhase)) * eigen.hub * (GANGART.an ? 0.35 : 1);
       if (eigen.gang === 'galopp') KERN.galoppTon(alt, eigenPhase, 0.5);
       else if (Math.floor(alt / PI) !== Math.floor(eigenPhase / PI)) KERN.huf(0.14, 200 + (Math.floor(eigenPhase / PI) % 2) * 40);
     }

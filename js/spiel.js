@@ -244,6 +244,7 @@
   }
   // Galopp ist ein Dreitakt: da-da-damm, dann kurz Stille (Schwebephase)
   var GALOPP_TAKT = [[0.0, 0.16, 230], [0.17, 0.26, 180], [0.34, 0.2, 260]];
+  if (GANGART.an) { GALOPP_TAKT[1][0] = 0.26; GALOPP_TAKT[2][0] = 0.5; }          // genau dann, wenn die Hufe aufsetzen (js/gangart.js)
   function galoppTon(altePhase, neuePhase, staerke) {
     var a = (altePhase / (Math.PI * 2)) % 1, b = (neuePhase / (Math.PI * 2)) % 1;
     for (var i = 0; i < 3; i++) {
@@ -667,16 +668,16 @@
     Z.gedrueckt = false;
 
     // Sprungkurve
-    var y = 0, neigung = Math.sin(Z.phase) * 0.035 * Math.min(1, Z.tempo / 5), sp = -1;
+    var y = 0, neigung = (GANGART.an ? 0 : 1) * Math.sin(Z.phase) * 0.035 * Math.min(1, Z.tempo / 5), sp = -1;
     if (Z.pferdModus === 'sprung') {
       sp = (Z.s - Z.sprung.s0) / Z.sprung.L;
       if (sp >= 1) { Z.pferdModus = 'lauf'; sp = -1; if (!SOUND.spiel('landung', 0.8)) ton(80, 0.08, 'square', 0.1); }
       else {
         y = Z.sprung.H * 4 * sp * (1 - sp);
-        neigung = -Math.atan(Z.sprung.H * 4 * (1 - 2 * sp) / Z.sprung.L) * 0.75;
+        neigung = -Math.atan(Z.sprung.H * 4 * (1 - 2 * sp) / Z.sprung.L) * 0.75 * GANGART.sanft(sp);
       }
     }
-    pferd.koerper.position.y = y + Math.abs(Math.sin(Z.phase * 0.5)) * 0.06 * (sp < 0 ? Z.tempo / 9 : 0);
+    pferd.koerper.position.y = y + (GANGART.an ? 0 : 1) * Math.abs(Math.sin(Z.phase * 0.5)) * 0.06 * (sp < 0 ? Z.tempo / 9 : 0);
     pferd.koerper.rotation.x = neigung;
     pferd.bewege(Z.phase, Math.min(1, Z.tempo / 7), sp, Z.zeit);
     setzePferd();

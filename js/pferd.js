@@ -556,9 +556,8 @@ function bauePferdMitReiterin() {
   // ======================= FERTIGES 3D-MODELL =======================
   // Wenn ein Pferdemodell geladen wurde, ersetzt es das selbstgebaute Pferd.
   // Die Reiterin bleibt und sitzt auf dem Sattel des Modells.
-  var modell = null, mixer = null, galoppDauer = 1;
-  var gangAkt = {}, gangName = 'galopp', anstr = null, ausr = null;
-  var GANG_VOLL = { galopp: 1, trab: 0.8, schritt: 0.5 };
+  var modell = null, mixer = null;
+  var gangName = 'galopp', anstr = null, ausr = null;
   var modellMat = { fell: null, sattel: null };
   var rueckenKnochen = null, kopfKnochen = null;
   var rueckenRuhe = new THREE.Vector3(), hilf = new THREE.Vector3();
@@ -616,13 +615,7 @@ function bauePferdMitReiterin() {
     // Gangarten (Galopp aus dem Modell, Schritt und Trab daraus abgeleitet, siehe herde.js)
     var gaenge = HERDE.gangarten();
     if (gaenge) {
-      galoppDauer = gaenge.dauer;
-      mixer = new THREE.AnimationMixer(szene);
-      ['galopp', 'trab', 'schritt'].forEach(function (g) {
-        gangAkt[g] = mixer.clipAction(gaenge[g]);
-        gangAkt[g].play();
-        gangAkt[g].setEffectiveWeight(0);
-      });
+      mixer = HERDE.laeufer(szene);
     }
     if (HERDE.bereit()) { anstr = HERDE.anstrich(szene, 1); ausr = HERDE.baueAusruestung(szene); }
     szene.traverse(function (o) {
@@ -643,16 +636,7 @@ function bauePferdMitReiterin() {
   // Modell bewegen: Galopp-Animation passend zur Strecke, Reiterin folgt dem Ruecken
   function bewegeModell(phase, staerke, sprung) {
     if (mixer) {
-      var u, g;
-      if (sprung >= 0) {
-        u = 0.62 + sprung * 0.38;                           // Absprung -> Beine anziehen -> Landung
-        for (g in gangAkt) gangAkt[g].setEffectiveWeight(g === 'galopp' ? 1 : 0);
-      } else {
-        u = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
-        for (g in gangAkt) gangAkt[g].setEffectiveWeight(g === gangName ? GANG_VOLL[g] * Math.min(1, staerke * 1.3) : 0);
-      }
-      for (g in gangAkt) gangAkt[g].time = u * galoppDauer;
-      mixer.update(0);
+      mixer(gangName, phase, Math.min(1, staerke * 1.3), sprung, 1 / 60);
     }
     wurzel.updateMatrixWorld(true);
     var dy = 0, dz = 0;
@@ -660,7 +644,7 @@ function bauePferdMitReiterin() {
       koerper.worldToLocal(rueckenKnochen.getWorldPosition(hilf));
       dy = hilf.y - rueckenRuhe.y; dz = hilf.z - rueckenRuhe.z;
     }
-    reiterin.position.set(0, SITZ_MODELL.y + dy * 0.85, SITZ_MODELL.z + dz * 0.5);
+    reiterin.position.set(0, SITZ_MODELL.y + dy * (GANGART.an ? 1 : 0.85), SITZ_MODELL.z + dz * (GANGART.an ? 1 : 0.5));
     if (kopfKnochen && schleifeModell.visible) {
       koerper.worldToLocal(kopfKnochen.getWorldPosition(hilf));
       schleifeModell.position.set(0.17, hilf.y - 0.2, hilf.z + 0.06);
