@@ -164,13 +164,13 @@ var HOFKINDER = (function () {
   }
   function pferdFrei(K) {
     var P = K.pferd;
-    return P && P.ort === 'box' && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box;
+    return P && P.ort === 'box' && (!P.schule || P.schule === K) && !HOFLEBEN.krank(P) && !ZUCHT.schont(P) && H.inBoxVon(H.S.x, H.S.z) !== P.box;
   }
   function neuerPlan(K) {
     K.pferd = pferdVon(K); K.platz = null;
     if (!pferdFrei(K) || K.pause > 0) { K.pause = 0; return zuFuss(K); }
     var wahl = ['ausritt'];
-    if (aufPlatz('training') < 2) wahl.push('training', 'training', 'training');
+    if (aufPlatz('training') < 2 && !REITSCHULE.platzBelegt()) wahl.push('training', 'training', 'training');
     if (aufPlatz('turnier') < 1) wahl.push('turnier', 'turnier');
     if (!belegt('longe') && !aufPlatz('longe')) wahl.push('longe', 'longe');
     if (!belegt('maschine') && !aufPlatz('maschine')) wahl.push('maschine');
@@ -223,7 +223,7 @@ var HOFKINDER = (function () {
     f.setzeHoehe(0.8, true); f.setzePose('steh', true); f.setzeHelm(false);
     f.huefte.position.y = 0.8;
     P.tier.setzeSattel(false); P.tier.setzeZaum(true, false);
-    K.schild.position.y = 1.95;
+    K.schild.position.y = K.wer ? 2.15 : 1.95;
     K.x = P.x + Math.cos(P.kurs) * 1.2; K.z = P.z - Math.sin(P.kurs) * 1.2; K.kurs = P.kurs;
     P.kindArt = 'hand'; K.lage = 'hand';
   }
@@ -321,7 +321,7 @@ var HOFKINDER = (function () {
         if (K.t > 1.6) {
           if (!pferdFrei(K)) { K.platz = null; nimmPlan(K, zuFuss(K)); break; }
           P.ort = 'kind'; P.kind = K; P.kindArt = 'hand'; P.tempo = 0; P.frisst = 0;
-          P.kindText = s[1] === 'ausritt' ? 'beim Ausritt' : s[1] === 'longe' ? 'beim Longieren' : s[1] === 'maschine' ? 'in der Schrittmaschine' : s[1] === 'weide' ? 'auf der Weide' : s[1] === 'putz' ? 'am Putzplatz' : PLATZ[s[1]].text;
+          P.kindText = s[1] === 'reitstunde' ? 'in der Reitstunde' : s[1] === 'ausritt' ? 'beim Ausritt' : s[1] === 'longe' ? 'beim Longieren' : s[1] === 'maschine' ? 'in der Schrittmaschine' : s[1] === 'weide' ? 'auf der Weide' : s[1] === 'putz' ? 'am Putzplatz' : PLATZ[s[1]].text;
           P.tier.setzeZaum(true, false); P.tier.setzeKopfTief(0); P.blick = 0;
           K.lage = 'hand'; H.zeigeZustand(P);
           weiter(K);
@@ -344,7 +344,7 @@ var HOFKINDER = (function () {
         break;
       }
       case 'reiteZu':
-        reitBewegung(K, dt, s[1], s[2], K.modus === 'regen' || s[3] ? 5.4 : TRAB, PLATZ[K.platz]);
+        reitBewegung(K, dt, s[1], s[2], K.reitTempo || (K.modus === 'regen' || s[3] ? 5.4 : TRAB), PLATZ[K.platz]);
         if (Math.hypot(s[1] - P.x, s[2] - P.z) < 1.5 && !K.sprung) { if (!s[3]) P.tempo = Math.min(P.tempo, 1.2); weiter(K); }
         break;
       case 'fort':                   // unterwegs im Grünen: Man sieht Kind und Pferd nicht
@@ -453,7 +453,16 @@ var HOFKINDER = (function () {
       f.bewege(dt);
       f.wurzel.position.set(K.x, 0, K.z);
       f.wurzel.rotation.y = K.kurs;
-      // Strick oder Longe zum Pferd
+      strick(K);
+    });
+  }
+  // Strick oder Longe vom Kind zum Pferd
+  function strick(K) {
+      var f = K.figur, P = K.pferd;
+      if (!K.strick) {
+        K.strick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3a2a1c }));
+        K.strick.frustumCulled = false; H.szene.add(K.strick);
+      }
       var leine = P && P.ort === 'kind' && (K.lage === 'hand' || K.lage === 'longe' || K.lage === 'putz');
       K.strick.visible = !!leine && f.wurzel.visible && P.tier.wurzel.visible;      // ein Strick ohne Kind oder ohne Pferd sähe seltsam aus
       if (leine && K.strick.visible) {
@@ -463,8 +472,10 @@ var HOFKINDER = (function () {
         pos.setXYZ(1, hv.x, hv.y - 0.05, hv.z);
         pos.needsUpdate = true;
       }
-    });
   }
+  // Für die Reitstunde (js/reitschule.js): Wer auf dem Trainingsplatz ist, macht Platz und bringt sein Pferd nach Hause
+  function bringHeim(K) { if (K.modus || K.lage === 'fort') return; if (K.lage === 'putz') { K.pferd.kindArt = 'hand'; K.lage = 'hand'; } nimmPlan(K, heimPlan(K)); K.platz = K.lage === 'reitet' ? K.platz : null; K.spruch = 'Ich mache Platz für die Reitstunde.'; }
+  function raeume() { kinder.forEach(function (K) { if (K.da && K.platz === 'training') bringHeim(K); }); }
 
   // Nachts (oder wenn die Spielerin schlafen geht): alle Kinder sind weg, alle ihre Pferde in der Box
   function alleHeim() {
@@ -523,7 +534,7 @@ var HOFKINDER = (function () {
   }
 
   return {
-    baue: baue, schritt: schritt, hindernisse: hindernisse, alleHeim: alleHeim, fuehre: fuehre, belegt: belegt,
+    baue: baue, schritt: schritt, hindernisse: hindernisse, tu: tu, steigAb: steigAb, reitBewegung: reitBewegung, strick: strick, bringHeim: bringHeim, raeume: raeume, alleHeim: alleHeim, fuehre: fuehre, belegt: belegt,
     // wer longiert gerade? (damit die Spielerin nicht in denselben Zirkel geht)
     werLongiert: function () { var K = kinder.filter(function (k) { return k.da && k.platz === 'longe'; })[0]; return K ? K.name : null; },
     kinder: function () { return kinder; }, knoten: KNOTEN, platz: PLATZ, route: route

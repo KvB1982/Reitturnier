@@ -35,6 +35,11 @@ var TERMINE = (function () {
     }
     // Samstags lädt Lotte zum Übernachten ein (js/party.js)
     var p = PARTY.termin(tag); if (p) liste.push(p);
+    // Reitstunde mit den Ferienkindern (js/reitschule.js)
+    var r = REITSCHULE.termin(tag); if (r) liste.push(r);
+    var v = KRANKENWAGEN.termin(tag); if (v) liste.push(v);
+    // Sonntags reitet Lotte beim Turnier (js/lotteturnier.js)
+    var lt = LOTTETURNIER.termin(tag); if (lt) liste.push(lt);
     // Fohlen
     var z = ZUCHT.zustand();
     if (z.phase === 'traechtig' && z.geburtsTag) {

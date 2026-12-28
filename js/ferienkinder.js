@@ -322,6 +322,7 @@ var FERIEN = (function () {
   function lage() {
     var bt = besuchsTag(), h = d.stunde, tag = KALENDER.tag();
     if (!bt) return 'fort';
+    if (REITSCHULE.laeuft()) return 'reiten';                                          // Reitstunde (js/reitschule.js)
     if (bt === 1 && angekommen !== tag) return h >= BUS_KOMMT ? 'ankunft' : 'fort';
     if (bt === BLEIBEN && (abgereist === tag || h >= BUS_SPAET + 0.3)) return 'fort';
     if (bt === BLEIBEN && h >= PACKEN) return 'abreise';
@@ -386,6 +387,9 @@ var FERIEN = (function () {
     // Der Bus fährt wieder, sobald alle ausgestiegen und ein Stück gegangen sind
     if (bus.zustand === 'steht' && was !== 'abreise' && bus.t > 14) busWeg();
 
+    KRANKENWAGEN.schritt(dt); REITSCHULE.schritt(dt);
+    if (was === 'reiten') return;
+
     // ----- Abreise -----
     if (was === 'abreise') {
       if (bus.zustand === 'weg' && d.stunde >= BUS_HOLT) busFahre(REIN, 'kommt');
@@ -398,6 +402,7 @@ var FERIEN = (function () {
 
     alle.forEach(function (G) {
       var f = G.figur;
+      if (KRANKENWAGEN.weg(G)) { if (G.da) { G.da = false; f.wurzel.visible = false; } G.plan = []; G.modus = 'klinik'; return; }       // ist zum Nachschauen beim Arzt
       if (abgereist === tag) return;               // alle sitzen schon im Bus
       // einsteigen: winken, dann ist das Kind im Bus
       if (G.steigtEin) {
@@ -531,7 +536,7 @@ var FERIEN = (function () {
   }
 
   return {
-    GAESTE: GAESTE, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
+    GAESTE: GAESTE, sag: sag, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
     besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
     kinder: function () { return kinder; }, bus: function () { return bus; }, wagenBei: function (x, z) { wagen = x === undefined ? null : [x, z]; }, lage: lage

@@ -24,7 +24,7 @@ var ZEIT = (function () {
     if (S.reitet || S.rad) return false;
     // Beim Ankommen und Abfahren muss die Uhr weiterlaufen, sonst käme der Bus nie
     var was = FERIEN.lage();
-    if (was !== 'tag' && was !== 'regen' && was !== 'essen') return false;
+    if (was !== 'tag' && was !== 'regen' && was !== 'essen' && was !== 'reiten') return false;
     return FERIEN.kinder().some(function (G) { return G && G.da && !HAEUSER.verdeckt(G.x, G.z) && Math.hypot(G.x - S.x, G.z - S.z) < KINDER_NAH; });
   }
   function gemuetlich() {
@@ -74,6 +74,7 @@ var ZEIT = (function () {
     if (WETTER.gewitter()) return 'Bei Gewitter musst du aufpassen. Warte, bis es vorbeigezogen ist.';
     if (AUSREISSER.laeuft()) return 'Erst muss das ausgerissene Pferd wieder nach Hause!';
     var was = FERIEN.lage();
+    if (was === 'reiten') return 'Gerade ist Reitstunde mit den Ferienkindern.';
     if (was === 'ankunft' || was === 'abreise') return 'Gerade ist der Bus der Ferienkinder dran. Schau doch mal an der Zufahrt vorbei!';
     return null;
   }
