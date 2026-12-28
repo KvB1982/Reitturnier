@@ -73,8 +73,8 @@ n = await ev(() => { const G = FERIEN.kinder()[0]; S.x = G.x + 1; S.z = G.z + 1;
 pruefe('bei den Ferienkindern: Uhr fast still', n[0] < 0.03 && n[1] === '☕ ', n);
 if (ordner) { await ev(() => vor(1)); await p.waitForTimeout(1500); await p.screenshot({ path: join(ordner, 'kinder.png') }); }
 
-// Knopf „Uhr anhalten“ rechts unten
-await ev(() => { weg(); ZEIT.zeige(); knopf('Eine Stunde'); vor(0.5); });
+// Knopf „Uhr anhalten“ rechts unten (die Reitstunde um 10:30 Uhr ist schon vorbei, sonst wäre der nächste Termin zu nah für „Eine Stunde“)
+await ev(() => { STAND.daten.stunde = 11; weg(); ZEIT.zeige(); knopf('Eine Stunde'); vor(0.5); });
 await p.getByText('Uhr anhalten').first().click();
 pruefe('der Knopf „Uhr anhalten“ hält an', !(await ev(() => ZEIT.schnell())));
 // Loslaufen hält die schnelle Uhr an

@@ -321,7 +321,7 @@
 
   function setzeModus(modus, klasse) {
     Z.modus = modus;
-    document.body.className = klasse;
+    document.body.className = klasse + (sitz ? ' zuschauer' : '');
     groesse();
   }
 
@@ -911,7 +911,7 @@
   var rueckkehr = null, letztesErgebnis = null;
   function heim() {
     if (!rueckkehr) { insMenue(); return; }
-    var r = rueckkehr; rueckkehr = null;
+    var r = rueckkehr; rueckkehr = null; steheAuf();
     clearTimeout(wartenTimer); T = null; schliesseKarte(); el('countdown').textContent = '';
     zurueckSetzen();
     r(letztesErgebnis);
@@ -920,7 +920,7 @@
   function insMenue() {
     clearTimeout(wartenTimer);
     verlasseWelt();
-    rueckkehr = null;
+    rueckkehr = null; steheAuf();
     T = null;
     schliesseKarte();
     el('countdown').textContent = '';
@@ -1245,6 +1245,34 @@
     rueckkehr = function (erg) { hofPferd = null; opt.zurueck(erg); };
     if (opt.turnier) starteTurnier(); else starteTraining();
   }
+  // ---------- Zuschauen statt reiten (js/lotteturnier.js) ----------
+  // sitz = der Platz auf der Tribüne, von dem aus die Kamera schaut; parcours = der Parcours, den man selbst eingestellt hat
+  var sitz = null;
+  function steheAuf() {
+    if (!sitz) return;
+    parcoursNr = sitz.parcours; sitz = null; kamera.zoom = 1; kamera.updateProjectionMatrix();
+    LOTTETURNIER.knoepfeWeg();
+  }
+  var TRIBUENE_KERN = {
+    komm: function (nr, zurueck) {
+      verlasseWelt(); hofPferd = null; T = null;
+      sitz = { x: 5.75, y: 3.75, z: PLATZ.tiefe / 2 + 6.1, parcours: parcoursNr }; parcoursNr = nr; rueckkehr = zurueck; kameraSprung = true;
+    },
+    warten: function (outfit) { zurueckSetzen(); pferd.setzeOutfit(outfit); pferd.setzeAuszeichnung(false); setzeModus('warten', 'im-warten'); },
+    ehrung: function (outfit, schleife) { zurueckSetzen(); pferd.setzeOutfit(outfit); pferd.setzeAuszeichnung(!!schleife); setzeModus('ehrung', 'im-ehrung'); },
+    ritt: function (reiter, opt) { starteRitt(reiter, opt); }, heim: function () { heim(); },
+    jubel: function (staerke, zeit) { platz.stadion.jubel(staerke, zeit); },
+    vorSprung: function () { var h = hindernisse[Z.naechstes]; return h && Z.modus === 'ritt' && Z.pferdModus === 'lauf' ? h.s - Z.s : -1; }
+  };
+  // Der Blick von der Tribüne folgt dem Pferd, weit weg wird herangezoomt
+  function kameraTribuene(dt) {
+    var p = pferd.wurzel.position, e = Math.hypot(p.x - sitz.x, p.z - sitz.z), k = kameraSprung ? 1 : 1 - Math.exp(-4 * dt), zoom = Math.max(1, Math.min(2.1, e / 17));
+    kamera.position.set(sitz.x, sitz.y, sitz.z); kamBlick.set(p.x, 1.2, p.z);
+    blickJetzt.lerp(kamBlick, k); kameraSprung = false;
+    hindernisse.forEach(function (h) { h.zone.visible = false; });           // die bunten Streifen im Sand helfen nur dem, der selbst reitet
+    kamera.zoom += (zoom - kamera.zoom) * k; kamera.updateProjectionMatrix(); kamera.lookAt(blickJetzt);
+  }
+
   var aktionText = null;
   function setzeAktion(text) {
     if (text === aktionText) return;
@@ -1264,6 +1292,8 @@
   var kameraSprung = true;
   function bewegeKamera(dt) {
     var p = pferd.wurzel.position;
+    if (sitz && Z.modus !== 'ehrung') { kameraTribuene(dt); return; }
+    if (kamera.zoom !== 1) { kamera.zoom = 1; kamera.updateProjectionMatrix(); }
     if (Z.modus === 'menue' || Z.modus === 'warten' || Z.modus === 'ehrung') {
       var w = pferd.wurzel.rotation.y + 0.75 + Math.sin(Z.zeit * 0.35) * 0.75;
       var abstand = window.innerWidth > 760 ? 5.6 : 9.5;
@@ -1623,7 +1653,7 @@
     renderer: renderer, el: el, lade: lade, speichere: speichere, esc: esc, gauss: gauss, kopie: kopie,
     ton: ton, huf: huf, galoppTon: galoppTon, klang: klang, applaus: function (d, l) { var a = stadionAn; stadionAn = true; applaus(d, l); stadionAn = a; },
     taste: taste, wisch: wisch, meldung: meldung, zeigeKarte: zeigeKarte, schliesseKarte: schliesseKarte,
-    pferd: pferd, betrete: betreteWelt, insMenue: insMenue, springen: springenVomHof,
+    pferd: pferd, betrete: betreteWelt, insMenue: insMenue, springen: springenVomHof, tribuene: TRIBUENE_KERN,
     setzeAktion: setzeAktion, setzeHud: setzeHud,
     spieler: function () { return spieler[aktiv]; },
     welt: function () { return welt; },

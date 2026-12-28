@@ -310,5 +310,14 @@ body.foto #tischRede, body.foto #famRede { display: none; }
 #partyText button { min-height: 44px; padding: 8px 16px; border-radius: 14px; border: 0; background: #e84393; color: #fff; font: inherit; font-size: 16px; font-weight: bold; box-shadow: 0 4px 0 #b02a6c; }
 body.foto #partyText { display: none; }
 @media (max-height: 460px) { #partyText { bottom: 6px; padding: 5px 12px 8px; } #partyText b { font-size: 12px; } #partyText p { font-size: 14px; line-height: 1.25; margin: 1px 0 6px; } #partyText button { min-height: 38px; padding: 5px 11px; font-size: 14px; } #partyText .antwort { gap: 6px; } }
+/* Zuschauen auf der Tribüne (js/lotteturnier.js) */
+.zuschauer #legende, .zuschauer.im-spiel #springen { display: none; }
+#anfeuern { display: none; position: fixed; z-index: 5; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); text-align: center; }
+#anfeuern.da { display: block; }
+#anfeuern .mut { display: inline-block; background: rgba(255, 250, 240, 0.92); border-radius: 12px; padding: 4px 12px; margin-bottom: 8px; font-weight: bold; } #anfeuern .mut:empty { display: none; }
+#anfeuern .reihe { display: flex; gap: 10px; }
+#anfeuern button { min-width: 104px; min-height: 60px; padding: 6px 12px; border: 0; border-radius: 16px; background: #e84393; color: #fff; font: inherit; font-size: 14px; font-weight: bold; box-shadow: 0 4px 0 #a82467; touch-action: manipulation; }
+#anfeuern button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a82467; } #anfeuern button b { display: block; font-size: 24px; line-height: 1.1; }
+body.foto #anfeuern { display: none; }
 body.im-welt.am-tisch #weltHinweis { top: 62px; bottom: auto; }
 @media (max-width: 500px) { body.im-welt.am-tisch #weltHinweis { top: 106px; width: 88vw; } }

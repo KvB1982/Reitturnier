@@ -475,7 +475,7 @@ var PARTY = (function () {
   }
 
   var API = {
-    baue: function (ctx) { C = ctx; A = null; }, schritt: schritt, aktionen: aktionen, tipp: tipp, zeiger: zeiger, hinweis: hinweis, abbruch: abbruch, lampe: lampe, dunkel: function () { return !!(A && A.dunkel); }, offen: function () { return !!A; },
+    baue: function (ctx) { C = ctx; A = null; }, schritt: schritt, aktionen: aktionen, tipp: tipp, zeiger: zeiger, hinweis: hinweis, abbruch: abbruch, zeigeText: zeigeText, textWeg: textWeg, lampe: lampe, dunkel: function () { return !!(A && A.dunkel); }, offen: function () { return !!A; },
     // Samstags lädt Lotte ein: Eintrag für den Kalender (js/termine.js)
     termin: function (tag) { var n = NACHT.termin(tag); if (!samstag(tag) || (n && !n.schon)) return null; return { uhr: AB, bis: BIS, bild: '🛏️', text: 'Übernachtungsparty bei Lotte', ort: 'Bauernhaus, oben in Lottes Zimmer', fertig: !!(d.party && d.party.tag === tag) }; },
     // Ist heute der Morgen danach? Dann gibt es Pfannkuchen in der Küche.

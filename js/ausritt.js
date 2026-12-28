@@ -699,6 +699,7 @@ WELTEN.ausritt = (function () {
     // Den Zaun rund um den Hof baut der Hof selbst (js/hof.js), er hängt hier mit im Bild
     // Stall, Wohnhaus, Zäune und alles andere auf dem Hof kommen vom Hof selbst: Seine Szene hängt hier mit im Bild (js/verbund.js)
     var zt0 = BAU.tafel('🏡 Reiterhof', 0.6, { grund: '#2f7d3a', farbe: '#ffffff', schrift: 60 }); zt0.position.set(zx + 3.2, boden(zx + 3.2, HS.z0 - 1) + 1.8, HS.z0 - 1); zt0.rotation.y = Math.PI; szene.add(zt0);
+    var zt1 = BAU.tafel('👋 Gute Reise!', 0.6, { grund: '#2f7d3a', farbe: '#ffffff', schrift: 60 }); zt1.position.copy(zt0.position); zt1.position.z += 0.06; szene.add(zt1);      // die Rückseite, sonst stünde die Schrift vom Hof aus verkehrt herum da
   }
 
   // ---------- Tiefer Wald: Lagerfeuer, Zelt, Aussichtsturm und Hochsitz (die Bauten selbst: js/tiefwald.js) ----------

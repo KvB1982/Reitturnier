@@ -130,6 +130,7 @@ WELTEN.hof = (function () {
     HOFKINDER.baue(ctx);
     HAEUSER.baue(ctx);                               // Bauernhaus und Gästehaus (js/haeuser.js)
     FERIEN.baue(ctx);
+    KRANKENWAGEN.baue(ctx); REITSCHULE.baue(ctx); LOTTETURNIER.baue(ctx);                            // Reitunterricht (js/reitschule.js)
     AUSREISSER.baueHof(ctx);
     DIEBSTAHL.baueHof(ctx);
     NACHT.baueHof(ctx);
@@ -281,9 +282,10 @@ WELTEN.hof = (function () {
     if (typeof baueHindernis === 'function') {
       // Die Hindernisse stehen genau auf dem Reitweg der Hofkinder (hofkinder.js), damit die Pferde wirklich darüber springen.
       HOFKINDER.hindernisse().forEach(function (h, i) {
-        try { var hd = baueHindernis(h.art, h.h, i + 1, true); hd.gruppe.position.set(h.x, 0, h.z); hd.gruppe.rotation.y = h.k; szene.add(hd.gruppe); } catch (e) { /* ohne Deko */ }
+        try { var hd = baueHindernis(h.art, h.h, i + 1, true); hd.gruppe.position.set(h.x, 0, h.z); hd.gruppe.rotation.y = h.k; szene.add(hd.gruppe); h.gruppe = hd.gruppe; } catch (e) { /* ohne Deko */ }
         // Durch ein Hindernis kann man nicht hindurchlaufen: fünf kleine Kreise entlang der Stange
-        for (var q = -2; q <= 2; q++) { var hk = [h.x + Math.cos(h.k) * q * 1.05, h.z - Math.sin(h.k) * q * 1.05, 0.5, 0, 0]; kreise.push(hk); hindKreise.push(hk); }
+        h.kreise = [];
+        for (var q = -2; q <= 2; q++) { var hk = [h.x + Math.cos(h.k) * q * 1.05, h.z - Math.sin(h.k) * q * 1.05, 0.5, 0, 0]; kreise.push(hk); hindKreise.push(hk); h.kreise.push(hk); }
       });
     }
     // kleine Tribuene und Fahnen am Turnierplatz
@@ -784,7 +786,7 @@ WELTEN.hof = (function () {
     while (b.mist.length > soll) szene.remove(b.mist.pop());
     var sauber = Math.round((1 - st.schmutz) * 100), satt = Math.round((1 - st.hunger) * 100);
     var mein = STAND.istMeins(P.def.id);
-    var text = P.ort === 'fort' ? P.def.name + '\n❗ ausgerissen!' : mein ? '⭐ Dein Pferd ⭐\n' + P.def.name + HOFLEBEN.zeichen(P) + '\n🧽 ' + sauber + '%  🍎 ' + satt + '%' : P.ort === 'kind' ? P.def.name + '\nmit ' + STAND.betreuer(P.def.id) + ' ' + (P.kindText || 'unterwegs') : P.def.name + '\n' + STAND.betreuer(P.def.id) + ' kümmert sich';
+    var text = P.ort === 'fort' ? P.def.name + '\n❗ ausgerissen!' : mein ? '⭐ Dein Pferd ⭐\n' + P.def.name + HOFLEBEN.zeichen(P) + '\n🧽 ' + sauber + '%  🍎 ' + satt + '%' : P.ort === 'kind' ? P.def.name + '\nmit ' + (P.kind && P.kind.wer ? P.kind.wer.name : STAND.betreuer(P.def.id)) + ' ' + (P.kindText || 'unterwegs') : P.def.name + '\n' + STAND.betreuer(P.def.id) + ' kümmert sich';
     if (text !== P.schildText) {
       P.schildText = text;
       if (P.schild) { szene.remove(P.schild); P.schild.material.map.dispose(); P.schild.material.dispose(); }
@@ -951,6 +953,7 @@ WELTEN.hof = (function () {
     maedchen.forEach(function (M, nr) {
       var f = M.figur;
       if (AUSREISSER.fuehre(M, dt, nr)) return;        // Lotte rennt herbei: ein Pferd ist bei Gewitter ausgerissen (js/ausreisser.js)
+      if (LOTTETURNIER.fuehre(M, dt, nr)) return;      // sonntags wartet Lotte am Turnierplatz (js/lotteturnier.js)
       if (HOFKINDER.fuehre(M, dt, nr)) return;         // bei Regen im Stall, abends zu Hause
       if (M.tier) {
         var schnell = Math.sin(zeit * 0.11 + 1) > 0.3;
@@ -1410,6 +1413,7 @@ WELTEN.hof = (function () {
     HAEUSER.aktionen(vor, S, P);                       // Abendbrot (js/haeuser.js)
     MALBILD.aktionen(vor, S, P);                       // Neles Pferdebild (js/malbild.js)
     FERIEN.aktionen(vor, S, P);                        // Zimmer zeigen, Gute-Nacht-Geschichte
+    REITSCHULE.aktionen(vor, S, P);                    // Reitstunde rufen, beim Halftern helfen, beginnen
     FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); });     // mit dem Anhänger zum Gestüt
     ZUCHT.aktionen(vor, S, P);                         // Stallkalender, Abfohlbox, Geburt, Hoffest
     AUFZUCHT.aktionen(vor, S, P);                      // Übungen mit dem jungen Pferd
@@ -1586,7 +1590,7 @@ WELTEN.hof = (function () {
   // behalte: das Pferd, mit dem man gerade unterwegs ist (Nacht in der Waldhütte), bleibt bei einem
   function bringeHeim(behalte) {
     var namen = [], mit = behalte ? S.fuehrt : null;
-    HOFKINDER.alleHeim(); FERIEN.alleHeim();               // die Hofkinder haben ihre Pferde selbst weggebracht
+    REITSCHULE.alleHeim(); HOFKINDER.alleHeim(); FERIEN.alleHeim();               // die Hofkinder haben ihre Pferde selbst weggebracht
     if (HOFLEBEN.fohlenHeim()) namen.push(STAND.daten.fohlen.name || 'das Fohlen');
     if (S.reitet) steigeAb(true);
     pferde.forEach(function (P) { if (P !== mit && P.ort !== 'box' && P.ort !== 'fort') { namen.push(P.def.name); inBox(P); } });
@@ -1833,7 +1837,7 @@ WELTEN.hof = (function () {
   function schritt(dt, z) {
     zeit = z;
     bewegeSpielerin(dt);
-    HOFKINDER.schritt(dt, zeit); FERIEN.schritt(dt); MALBILD.schritt();          // erst die Kinder, dann ihre Pferde
+    HOFKINDER.schritt(dt, zeit); FERIEN.schritt(dt); LOTTETURNIER.schritt(); MALBILD.schritt();          // erst die Kinder, dann ihre Pferde
     bewegePferde(dt);
     bewegeMaedchen(dt);
     if (modus === 'pflege') PFLEGE.schritt(dt, zeit);
@@ -1873,7 +1877,7 @@ WELTEN.hof = (function () {
       var nahe = !S.reitet && !REDEN.offen() ? PERSONEN.inNaehe(S.x, S.z, REDE_NAH) : null;
       if (nahe) zw.push({ text: '💬 Mit ' + nahe.name + ' reden', tun: (function (id) { return function () { REDEN.starte(id); }; })(nahe.id) });
       var AT = amBaum(); if (AT) zw.push({ text: '🪢 Anbinden', tun: function () { bindeAn(S.fuehrt, AT); } });
-      zw = zw.concat(HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit());
+      zw = zw.concat(KRANKENWAGEN.zweit(), LOTTETURNIER.zweit(), REITSCHULE.zweit(), HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit());
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
       // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.
       if (S.rad) zw = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
@@ -1892,11 +1896,11 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || EREIGNISSE.hinweis() || REITSCHULE.einladung() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
-    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || EREIGNISSE.marke() : null;
+    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || REITSCHULE.marke() || KRANKENWAGEN.marke() || LOTTETURNIER.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || EREIGNISSE.marke() || REITSCHULE.leiseMarke() : null;
     if (EM && !marke) { marke = BAU.schwebeText('❗', 0.55, { schrift: 60, immerSichtbar: true }); marke.renderOrder = 6; szene.add(marke); }
     if (marke) { marke.visible = !!EM; if (EM) marke.position.set(EM.x, (EM.art === 'person' ? 2.75 : 1.1) + Math.sin(zeit * 4) * 0.12, EM.z); }
     orte.zeiger.visible = !!(aktion && aktion.text);
@@ -2029,7 +2033,7 @@ WELTEN.hof = (function () {
       if (modus === 'tisch') { buehne.abbruch(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // für die Uhr (js/zeit.js)
     modus: function () { return modus; }, fuerZeit: { karte: karte, frei: function () { KERN.schliesseKarte(); modus = 'frei'; } },
     // fuer die Pflege
