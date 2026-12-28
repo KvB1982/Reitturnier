@@ -544,16 +544,23 @@ var HAEUSER = (function () {
       S.W(0.1, 0.12, 0.2, 0xfffaf0, -0.4, 1.05, 0.08, null, 10).K(0.14, 0.03, 0.03, 0xfffaf0, -0.26, 1.08, 0.08);                                                       // Kanne
     });
     hindernis(50.15, -24.5, 50.8, -22.7);
-    M.fenster(R, 50.8, -21.1, -Math.PI / 2, 0xc0392b);
+    M.fenster(R, 50.8, -20.4, -Math.PI / 2, 0xc0392b);
+    // die Tür zu Omas Kammer, mit einem Herz und ihrem Namen
+    R.an(50.8, -22.1, -Math.PI / 2, function (S) {
+      S.K(0.92, 2.06, 0.06, HOLZ_D, 0, 1.03, 0.01).K(0.78, 1.96, 0.05, 0xc98f5a, 0, 0.98, 0.03); [-0.2, 0, 0.2].forEach(function (v) { S.K(0.012, 1.9, 0.052, HOLZ, v, 0.98, 0.031); });
+      S.Ku(0.035, 0xd9b44a, -0.3, 1.0, 0.08).Ku(0.05, 0xc0392b, -0.035, 1.35, 0.055, { sz: 0.4 }).Ku(0.05, 0xc0392b, 0.035, 1.35, 0.055, { sz: 0.4 }).K(0.075, 0.075, 0.03, 0xc0392b, 0, 1.315, 0.05, { rz: Math.PI / 4 });
+    });
+    var omaSchild = BAU.tafel('Oma Rosa', 0.15, { schrift: 44, grund: '#fff3e0', farbe: '#7a3b6a' }); omaSchild.position.set(50.72, 1.62, -22.1); omaSchild.rotation.y = -Math.PI / 2; T.stock[0].add(omaSchild);
     // der lange Küchentisch mit Kissen auf den Bänken, karierter Decke, Blumen und Kerze
     tischMitBaenken(R.S, KUECHENTISCH[0], KUECHENTISCH[1], 2.8, HOLZ_H, 0xc0623a);
     block(KUECHENTISCH[0] - 1.8, KUECHENTISCH[1], 0.46, 0.46);      // euer Stuhl am Kopfende (js/tisch.js)
     hindernis(KUECHENTISCH[0] - 1.45, KUECHENTISCH[1] - 0.95, KUECHENTISCH[0] + 1.45, KUECHENTISCH[1] + 0.95);
     R.A.flach(3, KUECHENTISCH[0], KUECHENTISCH[1], 2.2, 0.62, 0.806);
     // Strauß und Kerze stehen am anderen Ende, damit in der Mitte Platz für das Essen ist
-    R.S.W(0.06, 0.05, 0.16, 0x5d8fc9, KUECHENTISCH[0] + 1.24, 0.89, KUECHENTISCH[1] + 0.12, null, 8);
-    [[0, 0xe84393], [1, 0xf1c40f], [2, 0xffffff]].forEach(function (b) { R.S.Ku(0.06, b[1], KUECHENTISCH[0] + 1.24 + Math.cos(b[0] * 2.1) * 0.06, 1.05 + b[0] * 0.02, KUECHENTISCH[1] + 0.12 + Math.sin(b[0] * 2.1) * 0.06); });
-    M.kerze(R, KUECHENTISCH[0] + 1.24, 0.81, KUECHENTISCH[1] - 0.16);
+    R.S.W(0.06, 0.05, 0.16, 0x5d8fc9, KUECHENTISCH[0] + 1.3, 0.89, KUECHENTISCH[1] + 0.36, null, 8);
+    [[0, 0xe84393], [1, 0xf1c40f], [2, 0xffffff]].forEach(function (b) { R.S.Ku(0.06, b[1], KUECHENTISCH[0] + 1.3 + Math.cos(b[0] * 2.1) * 0.06, 1.05 + b[0] * 0.02, KUECHENTISCH[1] + 0.36 + Math.sin(b[0] * 2.1) * 0.06); });
+    M.kerze(R, KUECHENTISCH[0] + 1.33, 0.81, KUECHENTISCH[1] + 0.2);
+    TISCH.hochstuhl(R.S, KUECHENTISCH[0] + 1.6, KUECHENTISCH[1] - 0.75, -Math.PI / 2 + 0.75); block(KUECHENTISCH[0] + 1.6, KUECHENTISCH[1] - 0.75, 0.4, 0.4);      // für den kleinen Mats (js/familie.js)
     M.stuhl(R, 49.05, -21.1, -Math.PI / 2, HOLZ, 0xc0623a); block(49.05, -21.1, 0.45, 0.45);
     // gemütliche Ecke: Schaukelstuhl mit Decke, Hundekorb, Pflanze
     R.an(49.9, -19.1, -2.3, function (S) {
@@ -642,8 +649,12 @@ var HAEUSER = (function () {
     hindernis(40.55, -20.0, 41.12, -19.0);
     [0xe84393, 0x5d8fc9, 0xf1c40f].forEach(function (f, k) { R.S.K(0.3, 0.5, 0.04, f, 39.0 + k * 0.4, 0.85, -18.2).K(0.3, 0.06, 0.08, f, 39.0 + k * 0.4, 1.1, -18.2); });       // Handtücher über der Stange
     R.S.W(0.2, 0.17, 0.4, 0xd9c08a, 40.6, 0.2, -18.5, null, 12).Ku(0.16, 0xffffff, 40.6, 0.42, -18.5, { sy: 0.5 }); block(40.6, -18.5, 0.4, 0.4);                            // Wäschekorb
-    // Leseecke: Sofa, Teppich, Spieltischchen mit Brettspiel, Schaukelpferd
-    M.sofa(R, 41.85, -19.45, Math.PI / 2, 1.8, 0x5f7f5a, [0xe9c46a, 0xc0623a]); block(41.82, -19.45, 0.95, 1.9);
+    // Spielecke: Teppich, Spieltischchen mit Brettspiel, Schaukelpferd
+    // … und in der Ecke das Bett vom kleinen Mats, mit Sternen an der Wand und einem Stoffhasen
+    M.bett(R, 41.76, -19.5, 0, 0.9, 1.6, 0x5d8fc9, null, 0xf1a32e); block(41.76, -19.5, 1.0, 1.7);
+    M.teddy(R, 42.02, 0.55, -19.85, 0.5, 0xd9d2c4);
+    [[-19.95, 1.55, 0xf1c40f], [-19.5, 1.8, 0xfffaf0], [-19.05, 1.5, 0xf1c40f]].forEach(function (s) { [0, Math.PI / 4].forEach(function (w) { R.S.K(0.02, 0.13, 0.13, s[2], 41.29, s[1], s[0], { rx: w }); }); });
+    var matsSchild = BAU.tafel('Mats', 0.16, { schrift: 44, grund: '#fff3c4', farbe: '#2e5f8a' }); matsSchild.position.set(41.76, 1.12, -20.27); T.stock[1].add(matsSchild);
     R.A.flach(0, 43.9, -19.5, 2.6, 1.9, 0.055);
     R.S.K(0.8, 0.06, 0.8, HOLZ_H, 43.7, 0.36, -19.5).K(0.6, 0.34, 0.6, HOLZ, 43.7, 0.17, -19.5); R.A.flach(12, 43.7, -19.5, 0.62, 0.62, 0.395); block(43.7, -19.5, 0.8, 0.8);
     [0xc0392b, 0x2e86c1, 0xf1c40f].forEach(function (f, k) { R.S.nimm(new THREE.ConeGeometry(0.03, 0.08, 8), f, 43.55 + k * 0.14, 0.44, -19.4 - k * 0.08); });
@@ -816,8 +827,10 @@ var HAEUSER = (function () {
     tischMitBaenken(S, HOFTISCH[0], HOFTISCH[1], 3.2, HOLZ);
     hindernis(HOFTISCH[0] - 2.23, HOFTISCH[1] - 0.23, HOFTISCH[0] - 1.65, HOFTISCH[1] + 0.23);      // euer Stuhl am Kopfende (js/tisch.js)
     hindernis(HOFTISCH[0] - 1.65, HOFTISCH[1] - 0.95, HOFTISCH[0] + 1.65, HOFTISCH[1] + 0.95);
-    // ein großer Kübel mit Blumen am Tischende (am anderen steht euer Stuhl)
-    [[46.4, -11]].forEach(function (p) { S.W(0.3, 0.24, 0.45, 0xc0623a, p[0], 0.23, p[1], null, 12).Ku(0.32, 0x4f9a3f, p[0], 0.65, p[1]).Ku(0.08, 0xe84393, p[0] - 0.15, 0.85, p[1] + 0.1).Ku(0.08, 0xffffff, p[0] + 0.12, 0.9, p[1] - 0.1).Ku(0.08, 0xf1c40f, p[0], 0.95, p[1] + 0.15); C.kreise.push([p[0], p[1], 0.35, 0, 0]); });
+    // am anderen Tischende: Omas Stuhl und der Hochstuhl vom kleinen Mats, dahinter ein großer Kübel mit Blumen
+    TISCH.stuhlFuer(S, HOFTISCH[0] + 2.02, HOFTISCH[1], 0x9a6fa8); hindernis(HOFTISCH[0] + 1.8, HOFTISCH[1] - 0.23, HOFTISCH[0] + 2.25, HOFTISCH[1] + 0.23);
+    TISCH.hochstuhl(S, HOFTISCH[0] + 1.8, HOFTISCH[1] - 0.75, -Math.PI / 2 + 0.75); hindernis(HOFTISCH[0] + 1.6, HOFTISCH[1] - 0.95, HOFTISCH[0] + 2.0, HOFTISCH[1] - 0.55);
+    [[47.6, -9.6]].forEach(function (p) { S.W(0.3, 0.24, 0.45, 0xc0623a, p[0], 0.23, p[1], null, 12).Ku(0.32, 0x4f9a3f, p[0], 0.65, p[1]).Ku(0.08, 0xe84393, p[0] - 0.15, 0.85, p[1] + 0.1).Ku(0.08, 0xffffff, p[0] + 0.12, 0.9, p[1] - 0.1).Ku(0.08, 0xf1c40f, p[0], 0.95, p[1] + 0.15); C.kreise.push([p[0], p[1], 0.35, 0, 0]); });
     // Wäscheleine mit Wäsche
     [[53, -9.5], [57, -9.5]].forEach(function (p) { S.W(0.05, 0.06, 2.0, HOLZ_D, p[0], 1.0, p[1], null, 8); C.kreise.push([p[0], p[1], 0.12, 0, 0]); });
     S.W(0.008, 0.008, 4.0, 0xffffff, 55, 1.9, -9.5, { rz: Math.PI / 2 }, 4);
@@ -897,6 +910,7 @@ var HAEUSER = (function () {
     baueHof(s);
     TISCH.baue(ctx, { hof: { mitte: HOFTISCH, lang: 3.2, eltern: s }, kueche: { mitte: KUECHENTISCH, lang: 2.8, eltern: teile.bauer.stock[0] } });
     baueLicht(s);
+    FAMILIE.baue(ctx); MITHELFEN.baue(ctx);
     ['bauer', 'gast'].forEach(function (id) { hind[id][0].forEach(function (w) { C.waende.push(w); }); });
     // eine warme Lampe für drinnen: Sie brennt nur abends und nur, wenn man in einem der Häuser ist
     lampe = new THREE.PointLight(0xffc27a, 0, 16, 1.4); lampe.visible = false; s.add(lampe);
@@ -922,7 +936,9 @@ var HAEUSER = (function () {
     if (!licht) return;
     var h = d.stunde, dunkel = h >= 19.3 || h < 6.5;
     licht.visible = dunkel && h < 23 && !innenDa;          // drinnen sieht man die Fenster von außen nicht
-    TISCH.schritt(dt, essOrt(), essenszeit());
+    if (!essenszeit() && FAMILIE.mittag()) TISCH.schritt(dt, 'kueche', 'abend');        // mittags isst die Familie in der Küche
+    else TISCH.schritt(dt, essOrt(), essenszeit());
+    MITHELFEN.schritt(dt); FAMILIE.schritt(dt);
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
     var tag = Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 1.5 : (20.5 - h) / 2)), hell = 0.16 + 0.84 * tag;
@@ -943,6 +959,7 @@ var HAEUSER = (function () {
   function zettel(kopf, text, knopf) { C.karte('<h2>' + kopf + '</h2><div class="text">' + text + '</div>', [{ text: knopf || 'Schön!', aktion: function () { C.frei(); } }], true); }
   function aktionen(vor, S, P) {
     if (essenszeit() && !(essOrt() === 'kueche' && stock())) TISCH.aktionen(vor, S, essOrt(), essenszeit());      // Frühstück und Abendbrot (js/tisch.js)
+    MITHELFEN.aktionen(vor, S, P);
     var wo = imHaus(S.x, S.z); if (!wo || S.reitet || P) return;
     var oben = stockVon[wo] === 1, Tr = TREPPE[wo], h = d.stunde;
     if (!oben) vor(Tr.unten[0], Tr.unten[1], 1.3, '🪜 Nach oben gehen', function () { steige(wo, 1); });
@@ -955,7 +972,7 @@ var HAEUSER = (function () {
       vor(49.75, -23.6, 1.1, '🍪 Einen Keks naschen', function () {
         if (keksTag === KALENDER.tag()) { zettel('🍪 Die Keksdose', 'Einen Keks hattest du heute schon. Die anderen sind für morgen!', 'Na gut'); return; }
         keksTag = KALENDER.tag();
-        zettel('🍪 Die Keksdose', 'In der roten Dose liegen Haferkekse, die Lottes Mama gebacken hat. Du nimmst dir einen. Mmh!', 'Lecker!');
+        zettel('🍪 Die Keksdose', d.gebacken ? 'In der roten Dose liegen die Kekse, die ihr zusammen gebacken habt. Selbst gemacht schmeckt am allerbesten!' : 'In der roten Dose liegen Haferkekse, die Lottes Mama gebacken hat. Du nimmst dir einen. Mmh!', 'Lecker!');
       });
     }
     if (wo === 'bauer' && oben) {
@@ -985,6 +1002,8 @@ var HAEUSER = (function () {
     baue: baue, sicht: sicht, schritt: schritt, aktionen: aktionen, imHaus: imHaus, rausWeg: rausWeg, reinWeg: reinWeg,
     essOrt: essOrt, essPlaetze: essPlaetze, essenszeit: essenszeit, zeigeNamen: zeigeNamen, satz: satz,
     stock: stock, verdeckt: verdeckt, steige: steige,
+    offen: function (haus) { return !!innenDa && innenDa.slice(0, -1) === haus; },              // schaut man gerade in dieses Haus hinein?
+    hindernisse: function (haus, n) { return hind[haus][n]; },
     test: { waende: function () { return C.waende; }, hind: function () { return hind; } }      // nur zum Prüfen im Test-Browser
   };
 })();

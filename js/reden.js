@@ -157,6 +157,57 @@ var REDEN = (function () {
         { text: 'Bist du auch gefahren?', herz: 1, dann: 'Nein, dafür bin ich noch zu klein. Aber ich weiß schon, wo die Bremse ist.' },
         { text: 'Pferde oder Traktoren?', dann: 'Pferde. Aber ganz knapp!' }] }
     ],
+    // ----- Lottes Familie im Bauernhaus (js/familie.js). Nur Text, noch ohne Aufnahmen. -----
+    mama: [
+      { id: 'mama_morgen', wenn: { bisStunde: 11 }, text: 'Guten Morgen, {ich}! Schon so früh auf den Beinen? Du bist ja wie die Hühner.', antworten: [
+        { text: 'Ich helfe gern im Stall.', herz: 1, dann: 'Das merken die Pferde. Und ich auch. Danke!' }, { text: 'Ich bin noch müde …', dann: 'Dann gibt es erst mal einen Kakao. Der weckt jeden auf.' }] },
+      { id: 'mama_kochen', wenn: { abStunde: 11, bisStunde: 13 }, text: 'Ich koche für alle zusammen. Weißt du, wie viele Kartoffeln eine Familie mit Hunger schafft?', antworten: [
+        { text: 'Zehn?', herz: 1, dann: 'Zehn? Die isst Papa ganz allein!' }, { text: 'Einen ganzen Sack!', herz: 1, dann: 'Fast! Du kennst uns schon ziemlich gut.' }] },
+      { id: 'mama_backen', wenn: { abStunde: 14.7, bisStunde: 17 }, text: 'Heute ist Backtag. Mats nascht den halben Teig weg, wenn keiner aufpasst.', antworten: [
+        { text: 'Ich passe auf!', herz: 1, dann: 'Wunderbar. Komm einfach zum Küchentisch, dann backen wir zusammen.' }, { text: 'Teig schmeckt auch gut!', herz: 1, dann: 'Psst! Sag das bloß nicht so laut.' }] },
+      { id: 'mama_abend', wenn: { abStunde: 19.4 }, text: 'Wenn abends alle satt sind und die Pferde schnaufen, ist es hier am schönsten.', antworten: [
+        { text: 'Hier ist es gemütlich.', herz: 1, dann: 'Das freut mich. Unsere Tür steht dir immer offen.' }, { text: 'Gute Nacht!', dann: 'Gute Nacht, {ich}. Träum etwas Schönes.' }] },
+      { id: 'mama_lotte', text: 'Lotte erzählt den ganzen Tag von dir. Ihr zwei seid ja wie Pech und Schwefel!', antworten: [
+        { text: 'Sie ist meine Freundin.', herz: 1, dann: 'Eine gute Freundin ist mehr wert als zehn goldene Pokale.' }, { text: 'Was heißt das?', dann: 'Dass ihr zusammenhaltet, egal was kommt.' }] },
+      { id: 'mama_hof', text: 'Als ich klein war, stand hier nur ein einziges Pony im Stall. Es hieß Knödel.', antworten: [
+        { text: 'Knödel?!', herz: 1, dann: 'Weil es so rund war! Es hat immer den Apfelbaum leer gefressen.' }, { text: 'Jetzt sind es viel mehr.', dann: 'Und jedes davon hat genauso viel Hunger wie Knödel.' }] }
+    ],
+    papa: [
+      { id: 'papa_kaffee', wenn: { bisStunde: 8 }, text: 'Pssst. Vor dem ersten Kaffee kann ich nur nicken.', antworten: [
+        { text: '(auch nicken)', herz: 1, dann: '(nickt sehr zufrieden zurück)' }, { text: 'Guten Morgen!', dann: 'Mmmorgen.' }] },
+      { id: 'papa_witz', text: 'Kennst du den? Was ist braun, hat vier Beine und kann fliegen?', antworten: [
+        { text: 'Ein Pferd mit Flügeln?', herz: 1, dann: 'Falsch! Ein Tisch. Das mit dem Fliegen war gelogen.' }, { text: 'Keine Ahnung!', dann: 'Ein Tisch! Das mit dem Fliegen habe ich nur gesagt, damit es schwerer wird.' }] },
+      { id: 'papa_zeitung', wenn: { abStunde: 12 }, text: 'In der Zeitung steht, dass Pferde im Stehen schlafen. Das kann ich auch, sagt Lottes Mama.', antworten: [
+        { text: 'Wirklich?', herz: 1, dann: 'Einmal, beim Abwaschen. Der Teller hat es nicht überlebt.' }, { text: 'Ich lieber im Bett.', dann: 'Du bist klüger als die Zeitung.' }] },
+      { id: 'papa_regen', wenn: { wetter: 'regen' }, text: 'Bei Regen repariere ich die Zäune nur in Gedanken. Heute habe ich schon drei geschafft.', antworten: [
+        { text: 'Sehr fleißig!', herz: 1, dann: 'Ja, ich bin auch schon ganz erschöpft.' }, { text: 'Und morgen?', dann: 'Morgen repariere ich sie noch mal. Aber mit Hammer.' }] },
+      { id: 'papa_traktor', text: 'Mein Traktor ist älter als ich. Aber er springt morgens besser an.', antworten: [
+        { text: 'Darf ich mal mitfahren?', herz: 1, dann: 'Bei der nächsten Heuernte brauche ich jemanden, der gut hupen kann.' }, { text: 'Hat er einen Namen?', herz: 1, dann: 'Er heißt Brummel. Und er hört genauso wenig wie Mats.' }] }
+    ],
+    oma: [
+      { id: 'oma_turnier', text: 'Früher bin ich selbst Turniere geritten. Mein Pferd hieß Komet, und ich hatte einen Hut so groß wie ein Wagenrad.', antworten: [
+        { text: 'Hast du gewonnen?', herz: 1, dann: 'Einmal! Und einmal ist der Hut schneller im Ziel gewesen als wir.' }, { text: 'War das schwer?', dann: 'Nur bis man merkt, dass das Pferd mithilft. Vergiss das nie.' }] },
+      { id: 'oma_stricken', text: 'Ich stricke an einem Schal. Er ist schon so lang, dass ihn eine Giraffe tragen könnte.', antworten: [
+        { text: 'Oder ein Pferd!', herz: 1, dann: 'Da hast du recht. {meins} würde er großartig stehen.' }, { text: 'Für wen ist er?', dann: 'Für Mats. Der wächst ja noch hinein.' }] },
+      { id: 'oma_pflanzen', wenn: { bisStunde: 15 }, text: 'Pflanzen sind wie Pferde: Wenn man freundlich mit ihnen redet, wachsen sie besser.', antworten: [
+        { text: 'Was sagst du ihnen?', herz: 1, dann: 'Ich sage: „Na, meine Schöne?“ Das hört jede gern.' }, { text: 'Wirklich?', dann: 'Probier es aus. Schaden tut es bestimmt nicht.' }] },
+      { id: 'oma_mats', text: 'Mats hat mir gestern die Brille versteckt. Weißt du, wo sie war?', antworten: [
+        { text: 'Im Kühlschrank?', herz: 1, dann: 'Ganz knapp daneben! In der Butterdose.' }, { text: 'Auf deiner Nase?', herz: 1, dann: 'Hihi! Das war vorgestern.' }] },
+      { id: 'oma_abend', wenn: { abStunde: 18 }, text: 'Hörst du? Wenn es abends still wird, knackt das alte Haus. Es streckt sich, bevor es schlafen geht.', antworten: [
+        { text: 'Wie ich!', herz: 1, dann: 'Genau. Und morgens steht es wieder ganz gerade da.' }, { text: 'Ist das nicht unheimlich?', dann: 'Ach was. Das Haus kennt uns alle beim Namen.' }] }
+    ],
+    mats: [
+      { id: 'mats_turm', text: 'Ich hab einen Turm gebaut! Der geht bis zum Mond! Fast!', antworten: [
+        { text: 'Toll! So hoch!', herz: 1, dann: 'Morgen bau ich noch einen Stein drauf. Dann ist er da!' }, { text: 'Wer wohnt da drin?', herz: 1, dann: 'Ein Pferd. Und ein Drache. Die sind Freunde.' }] },
+      { id: 'mats_gross', text: 'Wenn ich groß bin, werd ich Pferd!', antworten: [
+        { text: 'Du meinst Reiter?', dann: 'Nein! Pferd!' }, { text: 'Dann reite ich auf dir!', herz: 1, dann: 'Hüüüaaa! Aber nur, wenn ich Kekse krieg.' }] },
+      { id: 'mats_kekse', wenn: { abStunde: 14 }, text: 'Weißt du, wo Mama die Kekse versteckt? In der roten Dose! Das ist geheim!', antworten: [
+        { text: 'Ich verrate nichts.', herz: 1, dann: 'Gut. Dann bist du jetzt in meiner Bande.' }, { text: 'Das weiß doch jeder!', dann: 'Oh.' }] },
+      { id: 'mats_lotte', text: 'Lotte ist schon dreizehn. Das ist fast hundert.', antworten: [
+        { text: 'Nicht ganz!', dann: 'Aber ganz schön viel. Ich kann bis zwanzig zählen. Fast.' }, { text: 'Und wie alt bist du?', herz: 1, dann: 'So viele! (Er hält alle fünf Finger hoch.)' }] },
+      { id: 'mats_regen', wenn: { wetter: 'regen' }, text: 'Draußen sind Pfützen! Mama sagt, ich darf nicht. Aber meine Gummistiefel sagen, ich darf.', antworten: [
+        { text: 'Hör lieber auf Mama.', dann: 'Manno. Die Gummistiefel sind viel netter.' }, { text: 'Gummistiefel sind schlau.', herz: 1, dann: 'Hihihi! Das sag ich Mama!' }] }
+    ],
     lotte: [
       { id: 'lotte_fohlen', wenn: { fohlen: true }, text: '{fohlen} wächst so schnell! Hast du heute schon nach ihm geschaut?', antworten: [
         { text: 'Ja, gerade eben!', herz: 1, dann: 'Super. Es freut sich immer, wenn du kommst.' },
@@ -354,6 +405,8 @@ var REDEN = (function () {
     s.gehoert = s.gehoert || {};
     function kandidaten(liste) { return (liste || []).filter(function (g) { return passt(g.wenn, wer) && !g.nurFolge && !(g.einmal && s.gehoert[g.id]); }); }
     var eigene = kandidaten(GESPRAECHE[wer]), alle = kandidaten(GESPRAECHE['*']);
+    // Lottes Familie kennt keine Pflegepferde: Die Gespräche für alle passen nicht zu ihr
+    if ((PERSONEN.brief(wer) || {}).rolle === 'familie') alle = [];
     // Ferienkinder haben zusammen die Liste 'gast'. Die Gespräche für alle passen nicht zu ihnen (sie haben kein Pflegepferd und kennen den Hof noch nicht).
     if ((PERSONEN.brief(wer) || {}).rolle === 'gast') { eigene = eigene.concat(kandidaten(GESPRAECHE.gast)); alle = []; }
     // Der einfache Gruß 'alle_hallo' ist nur der Notnagel
