@@ -13,6 +13,7 @@ WELTEN.hof = (function () {
   var hindKreise = [];          // die Hindernisse: Auch ein geführtes Pferd geht außen herum
   var dach, suedWand, boxen = [], orte = {};
   var modus = 'frei';           // frei | pflege | longe | karte
+  var buehne = null;                    // im Modus 'tisch': wer spielt die Szene (js/tisch.js oder js/mithelfen.js)?
   var zeit = 0, drinnen = 0;
 
   var HOF_BEWUCHS = 0;      // so viele Dreiecke hat der Bewuchs (zum Nachmessen)
@@ -120,7 +121,7 @@ WELTEN.hof = (function () {
     zeigeMeins();
     baueMaedchen();
     var ctx = { szene: szene, waende: waende, kreise: kreise, ORT: ORT, S: S, pferde: pferde, herde: herde, karte: karte, zeigeZustand: zeigeZustand,
-      frei: function () { KERN.schliesseKarte(); modus = 'frei'; }, setzeModus: function (m) { modus = m; },
+      frei: function () { KERN.schliesseKarte(); modus = 'frei'; }, setzeModus: function (m, wer) { modus = m; if (m === 'tisch') buehne = wer || TISCH; },      // 'tisch' = eine Szene mit fester Kamera (Essen, Tisch decken, Backen); wer = das Programm, das sie spielt
       inBoxVon: inBoxVon, inBox: inBox, maedchen: maedchen, boxen: boxen, fuettereWagen: fuettereWagen, mistModell: function () { return orte.mistModell; }, setzeKamera: function (k, weich) { kamFest = k; if (!weich) kamSprung = true; }, kamera: function () { return kamera; }, zeigeWerkzeug: zeigeWerkzeug, haltFinger: function (an) { API.ohneKnueppel = an; KERN.stoppeFinger(); }, bringeHeim: bringeHeim,
       losreiten: function (welt, ort, opt) { losreiten(welt, ort, opt); }, steigeAb: function (still) { steigeAb(still); }, stellePferd: stellePferd };
     HOFLEBEN.baue(ctx);
@@ -1856,7 +1857,7 @@ WELTEN.hof = (function () {
     }
     REITEN.zweit(zw);
     var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || EREIGNISSE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
-    if (modus === 'tisch') hinweis = TISCH.hinweis();
+    if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
     var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || EREIGNISSE.marke() : null;
@@ -1976,8 +1977,8 @@ WELTEN.hof = (function () {
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
     alsGast: alsGast, gastSchritt: gastSchritt, gastWeite: function (m) { if (m) GAST_FIGUR = m; return GAST_FIGUR; }, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
-    tipp: function (e) { if (ZEIT.schnell()) { ZEIT.halt(''); return; } if (modus === 'tisch') TISCH.tipp(e); else if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
-    zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else if (modus !== 'tisch') kamZeiger(typ, e); },
+    tipp: function (e) { if (ZEIT.schnell()) { ZEIT.halt(''); return; } if (modus === 'tisch') buehne.tipp(e); else if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
+    zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else if (modus !== 'tisch') kamZeiger(typ, e); else if (buehne.zeiger) buehne.zeiger(typ, e); },
     rad: function (delta) { if (modus !== 'pflege' && modus !== 'tisch') { kam.zd *= delta > 0 ? 1.12 : 0.89; kamGrenzen(); } },
     tasteGedrueckt: function (code) {
       if (code === 'KeyQ') kam.zw += Math.PI / 8; else if (code === 'KeyR') kam.zw -= Math.PI / 8;
@@ -1989,10 +1990,10 @@ WELTEN.hof = (function () {
     kamera3: function () { return kam; },
     zurueck: function () {
       if (modus === 'pflege') { PFLEGE.ende(); return; }
-      if (modus === 'tisch') { TISCH.abbruch(); return; }
+      if (modus === 'tisch') { buehne.abbruch(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // für die Uhr (js/zeit.js)
     modus: function () { return modus; }, fuerZeit: { karte: karte, frei: function () { KERN.schliesseKarte(); modus = 'frei'; } },
     // fuer die Pflege

@@ -80,11 +80,7 @@ var TISCH = (function () {
       [null, [['mama', 'Was habt ihr heute vor?'], ['lotte', 'Erst füttern, dann misten, dann reiten. Und dann noch mal reiten!']]]
     ]
   };
-  var NAME = { lotte: 'Lotte', mama: 'Lottes Mama', papa: 'Lottes Papa' };
-  var LEUTE = {
-    mama: { art: 'frau', jacke: '#5f8f86', hose: '#4a5a78', stiefel: '#5a3a22', haare: '#a65a2a', frisur: 'dutt' },
-    papa: { art: 'mann', jacke: '#8a3f35', hose: '#3a4658', stiefel: '#3a2a1c', haare: '#5a3a22', frisur: 'kurz' }
-  };
+  var NAME = { lotte: 'Lotte', mama: 'Lottes Mama', papa: 'Lottes Papa', oma: 'Oma Rosa', mats: 'Mats' };
 
   // ---------- Der gedeckte Tisch ----------
   function mat() { return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }); }
@@ -109,8 +105,10 @@ var TISCH = (function () {
     for (i = 0; i < 5; i++) { platte(S, x - lang / 2 + PLATTEN[i], z, K[i]); if (mitEssen && K[i] !== 'suppe') belag(K[i]).forEach(function (q) { stueck(S, K[i], x - lang / 2 + PLATTEN[i] + q[0], HOCH + 0.02 + q[1], z + q[2]); }); }
     krug(S, x - lang / 2 + PLATTEN[5], z, trank.krug, trank.farbe);
     // ein kleiner Strauß und (abends) eine Kerze im Glas
+    teller(S, x + lang / 2 - 0.24, z - 0.04, 0.11); besteck(S, x + lang / 2 - 0.24, z - 0.04, Math.PI / 2); becher(S, x + lang / 2 - 0.42, z - 0.15, 0x9a6fa8, trank.farbe);          // Oma
+    teller(S, x + lang / 2 - 0.12, z - 0.35, 0.09); becher(S, x + lang / 2 - 0.27, z - 0.4, 0xf1a32e, trank.farbe);                                                              // Mats
     if (ort === 'kueche') return;                                                       // in der Küche stehen Strauß und Kerze schon da
-    var bx = x + lang / 2 - 0.2; S.W(0.035, 0.028, 0.09, 0x5d8fc9, bx, HOCH + 0.045, z + 0.1, null, 10); [[0, 0], [0.03, 0.02], [-0.03, 0.02], [0.01, -0.03]].forEach(function (b, k) { S.W(0.004, 0.004, 0.09, 0x4f9a3f, bx + b[0] * 0.6, HOCH + 0.12, z + 0.1 + b[1] * 0.6, null, 5).Ku(0.022, bunt[k], bx + b[0], HOCH + 0.17, z + 0.1 + b[1]); });
+    var bx = x + lang / 2 - 0.5; S.W(0.035, 0.028, 0.09, 0x5d8fc9, bx, HOCH + 0.045, z + 0.1, null, 10); [[0, 0], [0.03, 0.02], [-0.03, 0.02], [0.01, -0.03]].forEach(function (b, k) { S.W(0.004, 0.004, 0.09, 0x4f9a3f, bx + b[0] * 0.6, HOCH + 0.12, z + 0.1 + b[1] * 0.6, null, 5).Ku(0.022, bunt[k], bx + b[0], HOCH + 0.17, z + 0.1 + b[1]); });
     if (zeit === 'abend') S.W(0.035, 0.03, 0.06, 0xf6e6c0, bx, HOCH + 0.03, z - 0.14, null, 10).Ku(0.014, 0xffb347, bx, HOCH + 0.075, z - 0.14, { sy: 1.7 });
   }
   // Wo die Stücke auf einer Platte liegen: [x, y, z]
@@ -145,6 +143,20 @@ var TISCH = (function () {
     [-0.19, 0.19].forEach(function (v) { S.W(0.022, 0.022, 0.62, D, x - 0.2, 0.78, z + v, { rz: 0.08 }, 7).Ku(0.032, R, x - 0.226, 1.1, z + v); });
     S.K(0.03, 0.2, 0.4, H, x - 0.215, 0.95, z, { rz: 0.08 }).K(0.03, 0.05, 0.36, H, x - 0.2, 0.7, z, { rz: 0.08 });
   }
+  // ein einfacher Stuhl am Tischende, wer darauf sitzt, schaut nach Westen
+  function stuhlFuer(S, x, z, f) {
+    [[-0.19, -0.19], [-0.19, 0.19], [0.19, -0.19], [0.19, 0.19]].forEach(function (b) { S.W(0.02, 0.017, 0.46, 0x8a5a33, x + b[0], 0.23, z + b[1], null, 7); });
+    S.K(0.44, 0.05, 0.44, 0xb98a55, x, 0.47, z).K(0.4, 0.04, 0.4, f, x, 0.51, z).K(0.03, 0.09, 0.4, 0xb98a55, x + 0.21, 0.95, z).K(0.03, 0.09, 0.4, 0xb98a55, x + 0.2, 0.72, z);
+    [-0.19, 0.19].forEach(function (v) { S.W(0.02, 0.02, 0.56, 0x8a5a33, x + 0.2, 0.75, z + v, null, 7); });
+  }
+  // der Hochstuhl für den kleinen Mats: hoch, mit Fußbrett (dreh = wohin er schaut)
+  function hochstuhl(S, x, z, dreh) {
+    S.ort(x, z, dreh);
+    [[-0.17, -0.17], [-0.17, 0.17], [0.17, -0.17], [0.17, 0.17]].forEach(function (b) { S.W(0.018, 0.022, 0.6, 0x2e86c1, b[0], 0.3, b[1], { rx: b[1] * 0.3, rz: -b[0] * 0.3 }, 7); });
+    S.K(0.36, 0.05, 0.34, 0xf1a32e, 0, 0.6, 0).K(0.34, 0.03, 0.12, 0xd2aa72, 0, 0.3, 0.2).K(0.34, 0.07, 0.03, 0xf1a32e, 0, 0.98, -0.17).K(0.34, 0.07, 0.03, 0xf1a32e, 0, 0.82, -0.17);
+    [-0.16, 0.16].forEach(function (v) { S.W(0.017, 0.017, 0.42, 0x2e86c1, v, 0.82, -0.17, null, 7); });
+    S.ort(0, 0, 0);
+  }
   function baueStuhl(eltern, T, lang, name) {
     var x = T[0] - lang / 2 - SITZ_VOR, S = new STUBEN.Sammler(); S.ort(0, 0, 0); stuhl(S, x, T[1]);
     var t = BAU.tafel(name, 0.13, { schrift: 44, grund: '#fffaf0', rand: 10 }); if (t.userData.breite > 0.36) t.scale.setScalar(0.36 / t.userData.breite);
@@ -162,9 +174,10 @@ var TISCH = (function () {
     });
   }
   // Der gedeckte Tisch von weitem: erst bauen, wenn er zum ersten Mal gebraucht wird
-  function zeigeFern(ort, zeit) {
-    var name = zeit && !A ? zeit + '_' + ort : null;
-    if (name && !fern[name]) { var S = new STUBEN.Sammler(), T = TISCHE[ort]; S.ort(0, 0, 0); decken(S, T.mitte, T.lang, zeit, ort, true); fern[name] = S.fertig(C.szene, mat()); fern[name].castShadow = false; }
+  // leer = schon gedeckt, aber das Essen kommt erst noch (js/mithelfen.js)
+  function zeigeFern(ort, zeit, leer) {
+    var name = zeit && !A && !(MITHELFEN.offen()) ? zeit + '_' + ort + (leer ? '_leer' : '') : null;
+    if (name && !fern[name]) { var S = new STUBEN.Sammler(), T = TISCHE[ort]; S.ort(0, 0, 0); decken(S, T.mitte, T.lang, zeit, ort, !leer); fern[name] = S.fertig(C.szene, mat()); fern[name].castShadow = false; }
     for (var k in fern) fern[k].visible = k === name;
   }
 
@@ -173,12 +186,10 @@ var TISCH = (function () {
   // Was gerade fliegt: { ding, von, nach, t, dauer, fertig }
   var strahl = new THREE.Raycaster(), maus = new THREE.Vector2(), v3 = new THREE.Vector3();
 
+  // Lottes Familie (js/familie.js) leiht uns ihre Figuren
   function holeFamilie() {
-    if (familie) return familie;
-    familie = {};
-    ['mama', 'papa'].forEach(function (id) { familie[id] = baueFigur(LEUTE[id], { helm: false }); });
-    familie.lotte = baueFigur(C.maedchen[0].outfit, { helm: false });
-    Object.keys(familie).forEach(function (id) { familie[id].wurzel.visible = false; C.szene.add(familie[id].wurzel); });
+    if (!familie) { familie = {}; ['mama', 'papa', 'oma', 'mats', 'lotte'].forEach(function (id) { familie[id] = FAMILIE.figur(id); }); }
+    FAMILIE.legeAb();
     return familie;
   }
   function starte(ort, zeit) {
@@ -193,8 +204,13 @@ var TISCH = (function () {
     ['lotte', 'mama', 'papa'].forEach(function (id, k) {
       var p = P[frei[k]], f = F[id]; f.wurzel.visible = true; f.gehe(0, 0); f.setzePose('tischSitz', true);
       f.wurzel.position.set(p[0], id === 'lotte' ? -0.07 : -0.14, p[1]);      // Große sitzen tiefer, sonst schweben sie über der Bank
-      f.wurzel.rotation.y = Math.atan2(p[2] - p[0], p[3] - p[1]);
+      f.wurzel.rotation.set(0, Math.atan2(p[2] - p[0], p[3] - p[1]), 0);
       A.leute.push({ id: id, name: NAME[id], figur: f, platz: frei[k] });
+    });
+    // Oma Rosa am anderen Tischende, der kleine Mats im Hochstuhl daneben
+    ['oma', 'mats'].forEach(function (id) {
+      var p = FAMILIE.platz(id, ort === 'kueche'), f = F[id]; f.wurzel.visible = true; f.gehe(0, 0); f.setzePose('tischSitz', true); f.wurzel.position.set(p.x, p.y, p.z); f.wurzel.rotation.set(0, p.kurs, 0);
+      A.leute.push({ id: id, name: NAME[id], figur: f, tx: id === 'oma' ? x + T.lang / 2 - 0.24 : x + T.lang / 2 - 0.12, tz: z + (id === 'oma' ? -0.04 : -0.35) });
     });
     // die echte Lotte ist so lange nicht zu sehen (sonst gäbe es sie zweimal)
     C.maedchen[0].figur.wurzel.visible = false;
@@ -217,7 +233,7 @@ var TISCH = (function () {
     A.cup = new THREE.Group(); var bm = b.fertig(A.cup, mat()); bm.material.side = THREE.DoubleSide;
     A.saft = BAU.walze(0.038, 0.036, 0.006, tr.farbe, A.cup, 0, 0.08, 0, 16); A.cup.position.set(A.tellerX + 0.06, HOCH, z + 0.27); A.g.add(A.cup);
     // die Teller der anderen: Sie essen mit
-    A.leute.forEach(function (L, i) { var p = P[L.platz]; L.vorn = p[1] > z; if (L.kind) L.kind.still = true; L.tx = p[0]; L.tz = z + (p[1] < z ? -0.32 : 0.32); L.next = 3 + i * 1.7; L.wahl = i; neuesEssen(L); });
+    A.leute.forEach(function (L, i) { var p = P[L.platz]; L.vorn = !!p && p[1] > z; if (L.kind) L.kind.still = true; if (p) { L.tx = p[0]; L.tz = z + (p[1] < z ? -0.32 : 0.32); } L.next = 3 + i * 1.7; L.wahl = i; neuesEssen(L); });
     knoepfe();
     kamera();
     KERN.klang('gut');
@@ -399,7 +415,7 @@ var TISCH = (function () {
   function sitzPose(nr, t) { var p = (t + nr * 2.3) % 7; return p < 1.0 ? 'tischIss' : p > 3.4 && p < 4.1 ? 'tischNimm' : 'tischSitz'; }
   function schritt(dt, ort, zeit) {
     if (!TISCHE) return;
-    zeigeFern(ort, zeit);
+    var vor = !zeit && MITHELFEN.vorgedeckt(); zeigeFern(ort, zeit || vor, !!vor);
     schilder.forEach(function (s) { s[0].visible = Math.hypot(C.S.x - s[1], C.S.z - s[2]) < 9; });
     if (!A) return;
     A.t += dt; if (A.kaut > 0) A.kaut -= dt;
@@ -431,6 +447,6 @@ var TISCH = (function () {
   }
   function hinweis() { return !A ? null : A.warte ? '' : A.bissen === 0 && !A.teller.length ? 'Tippe auf eine Platte in der Mitte: Du nimmst dir etwas auf deinen Teller.' : A.bissen < 2 ? 'Tippe auf das Essen auf deinem Teller: Du beißt ab.' : ''; }
 
-  return { baue: baue, schritt: schritt, aktionen: aktionen, tipp: tipp, hinweis: hinweis, abbruch: abbruch, sitzPose: sitzPose, redet: redet, offen: function () { return !!A; },
+  return { baue: baue, hochstuhl: hochstuhl, stuhlFuer: stuhlFuer, teile: { HOCH: HOCH, teller: teller, besteck: besteck, becher: becher, mat: mat }, text: text, schritt: schritt, aktionen: aktionen, tipp: tipp, hinweis: hinweis, abbruch: abbruch, sitzPose: sitzPose, redet: redet, offen: function () { return !!A; },
     test: { kamera: function () { return C.kamera(); }, starte: starte, nimm: nimm, beisse: beisse, trinke: trinke, frage: frage, ende: ende, stand: function () { return A; }, SPEISEN: SPEISEN } };
 })();
