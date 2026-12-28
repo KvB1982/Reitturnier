@@ -1,15 +1,16 @@
 // ============================================================
 //  WETTER  -  Tageszeiten und Wetter fuer alle Welten
-//  Die Uhr laeuft, solange man auf dem Pferdehof ist: eine Minute in echt
-//  ist eine Stunde im Spiel (UHR in config.js), ein Tag von 7 bis 22 Uhr dauert also 15 Minuten. Nachts muss man schlafen gehen (hoftag.js). Das Wetter wechselt
-//  alle paar Minuten: Sonne, Wolken, Regen, morgens manchmal Nebel.
+//  Die Uhr laeuft, solange man auf dem Pferdehof ist: zwei Minuten in echt sind eine Stunde im Spiel
+//  (UHR in config.js), bei gemütlichen Dingen viel langsamer, auf Knopfdruck schneller (js/zeit.js).
+//  Nachts muss man schlafen gehen (hoftag.js). Das Wetter wechselt alle paar Spielstunden: Sonne, Wolken, Regen, morgens manchmal Nebel.
 // ============================================================
 var WETTER = (function () {
   'use strict';
   var d = STAND.daten;
   if (typeof d.stunde !== 'number') d.stunde = 9;
   if (!d.wetter) { d.wetter = 'sonne'; d.wetterRest = 150; }
-  var SEK_PRO_STUNDE = typeof UHR !== 'undefined' && UHR.sekProStunde > 0 ? UHR.sekProStunde : 60;
+  // d.wetterRest = so lange bleibt das Wetter noch, in Spielminuten. Es hängt an der Uhr im Spiel, damit es bei langen Tagen nicht
+  // öfter wechselt. Nur Regen und Gewitter zählen mindestens in echten Sekunden herunter: Sonst würde es ewig regnen, wenn die Uhr fast steht.
   var BILD = { sonne: '☀️', wolken: '⛅', regen: '🌧️', nebel: '🌫️', gewitter: '⛈️' };
   var NAME = { sonne: 'Sonne', wolken: 'Wolken', regen: 'Regen', nebel: 'Nebel', gewitter: 'Gewitter' };
   // Stimmung im Tageslauf: [Stunde, Himmel, Sonnenfarbe, Sonnenstaerke, Helligkeit]
@@ -99,10 +100,11 @@ var WETTER = (function () {
     var aufHof = typeof WELTEN !== 'undefined' && welt === WELTEN.hof;
     if (aufHof) {
       // um Mitternacht bleibt die Uhr stehen: dann wird geschlafen (siehe hoftag.js)
-      var neu = Math.min(23.99, d.stunde + dt / SEK_PRO_STUNDE);
-      d.wach = (d.wach || 0) + (neu - d.stunde);      // die Uhr für Hunger, Schmutz und Wachsen (siehe KALENDER in stand.js)
+      var neu = Math.min(23.99, d.stunde + ZEIT.stunden(dt)), weiter = neu - d.stunde;
+      d.wach = (d.wach || 0) + weiter;      // die Uhr für Hunger, Schmutz und Wachsen (siehe KALENDER in stand.js)
       d.stunde = neu;
-      d.wetterRest -= dt;
+      var nass = d.wetter === 'regen' || d.wetter === 'gewitter';
+      d.wetterRest -= Math.max(weiter * 60, nass ? dt : 0);
       if (d.wetterRest <= 0) neuesWetter();
     }
     if (!L) return;
@@ -111,7 +113,7 @@ var WETTER = (function () {
     if (!aufHof && !welt.mitNacht && (h > 20 || h < 6)) h = h > 20 ? 20 : 6;
     // Gewitter gibt es nur auf dem Hof und beim Ausritt, bei Wettbewerben regnet es dann einfach
     var wetter = d.wetter === 'gewitter' && !welt.mitSturm ? 'regen' : d.wetter;
-    var z = ziel(h, wetter), k = L.wetterBereit ? Math.min(1, dt * 0.6) : 1;
+    var z = ziel(h, wetter), k = L.wetterBereit ? Math.min(1, dt * (aufHof && ZEIT.schnell() ? 2.5 : 0.6)) : 1;      // rennt die Uhr, kommt das Licht schneller nach
     L.wetterBereit = true;
     szene.background.lerp(z.himmel, k);
     // tief im Wald (szene.userData.tief, 0 bis 1, setzt der Ausritt): näherer grüner Dunst und weniger Licht von oben

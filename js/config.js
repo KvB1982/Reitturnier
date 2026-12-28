@@ -118,8 +118,11 @@ var HOF_PFERDE = [
 ];
 
 // Wie schnell Pferde schmutzig und hungrig werden (Anteil pro Stunde, auch wenn das Spiel zu ist)
-// Die Uhr im Spiel: So viele echte Sekunden dauert eine Spielstunde (60 = eine Minute in echt ist eine Stunde im Spiel).
-var UHR = { sekProStunde: 60 };
+// Die Uhr im Spiel (js/zeit.js). Bis 28.12.2026 dauerte eine Spielstunde 60 Sekunden, das machte Zeitdruck.
+//   sekProStunde  so viele echte Sekunden dauert eine Spielstunde (120 = zwei Minuten; ein Tag von 7 bis 22 Uhr dauert so 30 Minuten)
+//   gemuetlich    so viel davon läuft die Uhr bei Pflege, Füttern, Reden, Essen und bei den Ferienkindern (0.08 = fast gar nicht)
+//   sekSchnell    so viele Sekunden dauert eine Spielstunde beim Knopf „Zeit vergehen lassen“
+var UHR = { sekProStunde: 120, gemuetlich: 0.08, sekSchnell: 3 };
 // So schnell wird dein Pferd tagsüber schmutzig und hungrig, je Spielstunde. Über Nacht kommt in hoftag.js noch etwas dazu.
 var HOF_REGELN = { schmutzProStunde: 0.01, hungerProStunde: 0.02, mistProStunde: 0.02 };
 

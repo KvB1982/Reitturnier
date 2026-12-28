@@ -93,7 +93,7 @@ var STAND = (function () {
 // ============================================================
 //  KALENDER  -  die eine Uhr im Spiel
 //  Es gibt nur Spieltag und Uhrzeit (STAND.daten.tag und .stunde).
-//  Eine Minute in echt ist eine Stunde im Spiel, und die Uhr läuft
+//  Zwei Minuten in echt sind eine Stunde im Spiel (UHR in config.js, js/zeit.js), und die Uhr läuft
 //  nur, solange man auf dem Hof spielt. Wochentag, Woche und
 //  Jahreszeit rechnen wir daraus aus. Tag 1 ist ein Montag im Frühling.
 // ============================================================
