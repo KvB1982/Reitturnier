@@ -243,7 +243,7 @@ var FERIEN = (function () {
       if (plan[0][0] === 'geh') vorweg = vorweg.concat(HAEUSER.rausWeg(G.sitzWeg ? G.sitzWeg[0] : G.x, G.sitzWeg ? G.sitzWeg[1] : G.z));
       plan = vorweg.concat(plan);
     }
-    G.sitzWeg = null; G.sitzt = false; G.liegt = false;
+    G.sitzWeg = null; G.sitzt = false; G.amTisch = false; G.liegt = false;
     G.plan = plan; G.frisch = true; G.t = 0;
   }
   // Der Weg in ein Haus (nichts, wenn das Kind schon drin ist)
@@ -253,6 +253,14 @@ var FERIEN = (function () {
     var P = HAEUSER.essPlaetze()[G.platz], T = HAEUSER.essOrt() === 'kueche' ? HAEUSER.KUECHENTISCH : HAEUSER.HOFTISCH, seite = [T[0] - 2.4, P[1]];
     var hin = HAEUSER.essOrt() === 'kueche' ? zuHaus(G, 'bauer') : [['geh', 'hofOst']];
     return hin.concat([['punkt', seite[0], seite[1]], ['punkt', P[0], P[1]], ['sitz', P[2], P[3], seite[0], seite[1]]]);
+  }
+  // Die Spielerin setzt sich an den Tisch (js/tisch.js): Wer noch unterwegs ist, sitzt sofort. Gibt alle zurück, die mitessen.
+  function anTisch() {
+    return kinder.filter(function (G) {
+      if (!G || !G.da || G.modus !== 'essen') return false;
+      if (!G.amTisch) { var P = essPlan(G).pop(), O = HAEUSER.essPlaetze()[G.platz]; G.x = O[0]; G.z = O[1]; G.sitzWeg = null; G.knoten = HAEUSER.essOrt() === 'kueche' ? 'bauer' : 'hofOst'; G.zuKnoten = null; G.halt = 0; G.plan = [P]; G.frisch = true; G.t = 0; }
+      G.figur.wurzel.visible = true; return true;
+    });
   }
   // Ins Gästehaus und ab ins eigene Stockbett
   function bettPlan(G) { var B = HAEUSER.BETTEN[G.platz]; return zuHaus(G, 'gast').concat([['punkt', B[0] + 0.75, B[1] - 1.3], ['bett']]); }
@@ -287,7 +295,7 @@ var FERIEN = (function () {
         if (neu) { G.kurs = Math.atan2(s[1] - G.x, s[2] - G.z); G.spruch = 'Bei Regen spielen wir im Gästehaus Pferdequartett!'; }
         break;
       case 'sitz':                   // am Tisch sitzen und essen (bleibt sitzen, bis ein neuer Plan kommt)
-        if (neu) { G.kurs = Math.atan2(s[1] - G.x, s[2] - G.z); G.sitzt = true; G.sitzWeg = [s[3], s[4]]; G.spruch = HAEUSER.essenszeit() === 'frueh' ? 'Guten Morgen! Frühstück ist das Beste!' : 'Mmh, das schmeckt!'; }
+        if (neu) { G.kurs = Math.atan2(s[1] - G.x, s[2] - G.z); G.sitzt = true; G.amTisch = true; G.sitzWeg = [s[3], s[4]]; G.spruch = HAEUSER.essenszeit() === 'frueh' ? 'Guten Morgen! Frühstück ist das Beste!' : 'Mmh, das schmeckt!'; }
         break;
       case 'bett':                   // im Stockbett liegen
         if (neu) { var B = HAEUSER.BETTEN[G.platz]; G.x = B[0]; G.z = B[1] + BETT_VOR; G.kurs = 0; G.liegt = true; G.spruch = 'Gute Nacht! Bis morgen!'; }
@@ -434,8 +442,10 @@ var FERIEN = (function () {
         G.gruss = 3; sag(G, G.spruch);
         if (G.laeuft === 0 && !G.traegt) f.setzePose('winken');
       }
-      if (G.blase) { G.blasZeit -= dt; G.blase.visible = G.blasZeit > 0; }
-      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.liegt ? 'liegen' : 'bank'); }
+      if (G.blase) { G.blasZeit -= dt; G.blase.visible = G.blasZeit > 0 && !G.still; }
+      if (G.still && !G.amTisch) G.still = false;
+      G.schild.visible = !G.still;                  // bei der Tischszene reden alle in Sprechblasen, da stören die Schilder
+      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.liegt ? 'liegen' : G.amTisch ? (TISCH.redet(G) ? 'tischRedet' : TISCH.sitzPose(G.platz + 4, G.t)) : 'bank'); }
       else if (G.gruss <= 0) f.setzePose(G.traegt && G.wer.gepaeck === 'koffer' ? 'tragen' : 'steh');
       f.gehe(G.phase, G.laeuft);
       f.bewege(dt);
@@ -521,7 +531,7 @@ var FERIEN = (function () {
   }
 
   return {
-    GAESTE: GAESTE, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
+    GAESTE: GAESTE, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
     besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
     kinder: function () { return kinder; }, bus: function () { return bus; }, wagenBei: function (x, z) { wagen = x === undefined ? null : [x, z]; }, lage: lage

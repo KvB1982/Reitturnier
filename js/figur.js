@@ -64,6 +64,11 @@ var FIGUR_POSEN = {
   sitzen: { beinL: [-1.45, 0, 0.14], beinR: [-1.45, 0, -0.14], knieL: [0.3, 0, 0], knieR: [0.3, 0, 0], armL: [0.4, 0, 0.3], armR: [0.4, 0, -0.3], rumpf: [-0.1, 0, 0], hoch: 0.22 },
   bank: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.3, 0, 0.1], armR: [-0.3, 0, -0.1], hoch: 0.66 },
   // auf einem Baumstamm sitzen (Zeltplatz): höher als am Boden, die Füße stehen vorn auf der Erde
+  // am Tisch (js/tisch.js): Unterarme auf der Tischkante, zum Mund führen, nach vorn greifen, beim Erzählen die Hand heben
+  tischSitz: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.55, 0, 0.16], armR: [-0.55, 0, -0.16], ellL: [-1.05, 0, 0], ellR: [-1.05, 0, 0], rumpf: [0.06, 0, 0], hoch: 0.62 },
+  tischIss: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.55, 0, 0.16], ellL: [-1.05, 0, 0], armR: [-1.0, 0, 0.12], ellR: [-1.75, 0, 0], rumpf: [0.1, 0, 0], kopf: [0.12, 0, 0], hoch: 0.62 },
+  tischNimm: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.55, 0, 0.16], ellL: [-1.05, 0, 0], armR: [-1.15, 0, -0.05], ellR: [-0.35, 0, 0], rumpf: [0.22, 0, 0], hoch: 0.62 },
+  tischRedet: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.55, 0, 0.16], ellL: [-1.05, 0, 0], armR: [-0.55, 0, -0.4], ellR: [-1.7, 0, -0.3], rumpf: [0.02, 0, 0], kopf: [-0.05, 0, 0], hoch: 0.62 },
   stamm: { beinL: [-1.35, 0, 0.12], beinR: [-1.35, 0, -0.12], knieL: [1.25, 0, 0], knieR: [1.25, 0, 0], armL: [-0.35, 0, 0.12], armR: [-0.35, 0, -0.12], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.08, 0, 0], hoch: 0.72 },
   // im Kanu sitzen und paddeln (Lindensee): Beine nach vorn, beide Hände vorn am Paddel; kanuL und kanuR = das Paddel taucht links oder rechts ein
   kanu: { beinL: [-1.4, 0, 0.1], beinR: [-1.4, 0, -0.1], knieL: [0.55, 0, 0], knieR: [0.55, 0, 0], armL: [-0.75, 0, 0.3], armR: [-0.75, 0, -0.3], ellL: [-0.75, 0, 0], ellR: [-0.75, 0, 0], rumpf: [0.1, 0, 0], hoch: 0.3 },

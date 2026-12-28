@@ -43,8 +43,8 @@ var HAEUSER = (function () {
   var HOFTISCH = [44, -11];
   var KUECHENTISCH = [47.2, -21.1];
   function plaetze(T) {
-    return [[T[0] - 0.9, T[1] - 0.95, T[0] - 0.9, T[1]], [T[0], T[1] + 0.95, T[0], T[1]], [T[0] + 0.9, T[1] - 0.95, T[0] + 0.9, T[1]],
-      [T[0] - 0.9, T[1] + 0.95, T[0] - 0.9, T[1]], [T[0] + 0.9, T[1] + 0.95, T[0] + 0.9, T[1]], [T[0], T[1] - 0.95, T[0], T[1]]];
+    return [[T[0] - 0.9, T[1] - 0.8, T[0] - 0.9, T[1]], [T[0], T[1] + 0.8, T[0], T[1]], [T[0] + 0.9, T[1] - 0.8, T[0] + 0.9, T[1]],
+      [T[0] - 0.9, T[1] + 0.8, T[0] - 0.9, T[1]], [T[0] + 0.9, T[1] + 0.8, T[0] + 0.9, T[1]], [T[0], T[1] - 0.8, T[0], T[1]]];
   }
   // Gästehaus: die drei Stockbetten (Mitte x, z), daneben steht das Gepäck
   var BETTEN = [[39.4, 2.65], [41.6, 2.65], [47.1, 2.65]];
@@ -78,7 +78,7 @@ var HAEUSER = (function () {
   // Jedes Haus hat zwei Stockwerke. Man sieht immer nur das, in dem man gerade ist – wie in einem Puppenhaus ohne Dach.
   // Die Wand vorn (im Süden) ist niedrig, damit man hineinschauen kann, die anderen Wände sind hoch und tragen Fenster und Bilder.
   var teile = {};       // je Haus: { huelle, stock: [unten, oben], fenster: [Glas unten, Glas oben] }
-  var gedeckt = null, gedecktInnen = null, namen = [], lampe = null;
+  var namen = [], lampe = null;
   var stockwerk = 0;    // 0 = unten, 1 = oben (zählt nur, solange man in einem Haus ist)
   var hind = { bauer: [[], []], gast: [[], []] }, ziel = null;      // was im Weg steht, je Haus und Stockwerk
   var WAND_TIEF = 1.1, WAND_OBEN = 2.5;
@@ -456,19 +456,6 @@ var HAEUSER = (function () {
       if (kissen) S.K(lang - 0.2, 0.04, 0.3, kissen, x, 0.5, z + v * 0.75);
     });
   }
-  // gedeckter Tisch: Teller, Becher, Brot, Krug, Schüssel
-  function decken(S, x, z, lang, abend) {
-    for (var i = 0; i < 6; i++) {
-      var px = x - lang / 2 + 0.45 + (i % 3) * ((lang - 0.9) / 2), pz = z + (i < 3 ? -0.3 : 0.3);
-      S.W(0.13, 0.11, 0.02, 0xffffff, px, 0.825, pz, null, 14);
-      S.W(0.04, 0.035, 0.09, [0xe84393, 0x1f6fd0, 0xf1c40f, 0x27ae60, 0xe67e22, 0x8e44ad][i], px + 0.17, 0.86, pz + (i < 3 ? 0.08 : -0.08), null, 8);
-    }
-    S.K(0.42, 0.13, 0.2, 0xc8914f, x - 0.25, 0.88, z, { ry: 0.2 });                         // Brot
-    S.W(0.07, 0.06, 0.22, 0xe8e2d0, x + 0.45, 0.92, z, null, 10);                           // Milchkrug
-    S.W(0.17, 0.1, 0.1, abend ? 0xd85a2a : 0xf1c40f, x + 0.1, 0.86, z + 0.05, null, 12);    // Schüssel: abends Suppe, morgens Rührei
-    S.Ku(0.05, 0xd03a2a, x - 0.65, 0.85, z + 0.02).Ku(0.05, 0x7cc35a, x - 0.58, 0.85, z - 0.05);   // Äpfel
-  }
-
   // ================= Das Bauernhaus =================
   function baueBauernhaus(szene) {
     var H = BAUER, T = { huelle: new THREE.Group(), stock: [new THREE.Group(), new THREE.Group()], glas: [] };
@@ -560,11 +547,13 @@ var HAEUSER = (function () {
     M.fenster(R, 50.8, -21.1, -Math.PI / 2, 0xc0392b);
     // der lange Küchentisch mit Kissen auf den Bänken, karierter Decke, Blumen und Kerze
     tischMitBaenken(R.S, KUECHENTISCH[0], KUECHENTISCH[1], 2.8, HOLZ_H, 0xc0623a);
+    block(KUECHENTISCH[0] - 1.8, KUECHENTISCH[1], 0.46, 0.46);      // euer Stuhl am Kopfende (js/tisch.js)
     hindernis(KUECHENTISCH[0] - 1.45, KUECHENTISCH[1] - 0.95, KUECHENTISCH[0] + 1.45, KUECHENTISCH[1] + 0.95);
     R.A.flach(3, KUECHENTISCH[0], KUECHENTISCH[1], 2.2, 0.62, 0.806);
-    R.S.W(0.06, 0.05, 0.16, 0x5d8fc9, KUECHENTISCH[0] - 0.95, 0.89, KUECHENTISCH[1], null, 8);
-    [[0, 0xe84393], [1, 0xf1c40f], [2, 0xffffff]].forEach(function (b) { R.S.Ku(0.06, b[1], KUECHENTISCH[0] - 0.95 + Math.cos(b[0] * 2.1) * 0.06, 1.05 + b[0] * 0.02, KUECHENTISCH[1] + Math.sin(b[0] * 2.1) * 0.06); });
-    M.kerze(R, KUECHENTISCH[0] + 0.95, 0.81, KUECHENTISCH[1]);
+    // Strauß und Kerze stehen am anderen Ende, damit in der Mitte Platz für das Essen ist
+    R.S.W(0.06, 0.05, 0.16, 0x5d8fc9, KUECHENTISCH[0] + 1.24, 0.89, KUECHENTISCH[1] + 0.12, null, 8);
+    [[0, 0xe84393], [1, 0xf1c40f], [2, 0xffffff]].forEach(function (b) { R.S.Ku(0.06, b[1], KUECHENTISCH[0] + 1.24 + Math.cos(b[0] * 2.1) * 0.06, 1.05 + b[0] * 0.02, KUECHENTISCH[1] + 0.12 + Math.sin(b[0] * 2.1) * 0.06); });
+    M.kerze(R, KUECHENTISCH[0] + 1.24, 0.81, KUECHENTISCH[1] - 0.16);
     M.stuhl(R, 49.05, -21.1, -Math.PI / 2, HOLZ, 0xc0623a); block(49.05, -21.1, 0.45, 0.45);
     // gemütliche Ecke: Schaukelstuhl mit Decke, Hundekorb, Pflanze
     R.an(49.9, -19.1, -2.3, function (S) {
@@ -575,9 +564,6 @@ var HAEUSER = (function () {
     R.S.W(0.4, 0.34, 0.16, 0xb98a55, 48.4, 0.08, -18.6, null, 14).W(0.32, 0.3, 0.06, 0xc0392b, 48.4, 0.16, -18.6, null, 14).Ku(0.06, 0xf1c40f, 48.55, 0.24, -18.5);   // Bellos Korb mit Ball
     M.pflanze(R, 50.4, -18.45, 1.1, 0x5d8fc9); block(50.4, -18.45, 0.4, 0.4);
     T.glas[0] = R.fertig();
-    // gedeckter Küchentisch (nur zu den Mahlzeiten)
-    var G = new STUBEN.Sammler(); G.ort(0, 0, 0); decken(G, KUECHENTISCH[0], KUECHENTISCH[1], 2.8, true);
-    gedecktInnen = G.fertig(T.stock[0], holzMat()); gedecktInnen.castShadow = false; gedecktInnen.visible = false;
 
     // ---------- oben: Flur, Schlafzimmer der Eltern, Lottes Zimmer, Bad, Leseecke ----------
     ziel = hind.bauer[1];
@@ -828,9 +814,10 @@ var HAEUSER = (function () {
     NATUR.saum(szene, GAST.treppe - 0.8, GAST.veranda - 3.4, GAST.treppe + 0.8, GAST.veranda - 0.05, 0xd9c9a3, 0.0207, { weit: 0.5 });              // Weg zur Treppe vom Gästehaus
     NATUR.saum(szene, 24, -12.8, 37, -11.2, 0xd9c9a3, 0.0205, { weit: 0.6 });                                 // Weg vom Wohnhaus herüber
     tischMitBaenken(S, HOFTISCH[0], HOFTISCH[1], 3.2, HOLZ);
+    hindernis(HOFTISCH[0] - 2.23, HOFTISCH[1] - 0.23, HOFTISCH[0] - 1.65, HOFTISCH[1] + 0.23);      // euer Stuhl am Kopfende (js/tisch.js)
     hindernis(HOFTISCH[0] - 1.65, HOFTISCH[1] - 0.95, HOFTISCH[0] + 1.65, HOFTISCH[1] + 0.95);
-    // Sonnenschirm-Baum? Nein: ein großer Kübel mit Blumen an jeder Tischseite
-    [[41.6, -11], [46.4, -11]].forEach(function (p) { S.W(0.3, 0.24, 0.45, 0xc0623a, p[0], 0.23, p[1], null, 12).Ku(0.32, 0x4f9a3f, p[0], 0.65, p[1]).Ku(0.08, 0xe84393, p[0] - 0.15, 0.85, p[1] + 0.1).Ku(0.08, 0xffffff, p[0] + 0.12, 0.9, p[1] - 0.1).Ku(0.08, 0xf1c40f, p[0], 0.95, p[1] + 0.15); C.kreise.push([p[0], p[1], 0.35, 0, 0]); });
+    // ein großer Kübel mit Blumen am Tischende (am anderen steht euer Stuhl)
+    [[46.4, -11]].forEach(function (p) { S.W(0.3, 0.24, 0.45, 0xc0623a, p[0], 0.23, p[1], null, 12).Ku(0.32, 0x4f9a3f, p[0], 0.65, p[1]).Ku(0.08, 0xe84393, p[0] - 0.15, 0.85, p[1] + 0.1).Ku(0.08, 0xffffff, p[0] + 0.12, 0.9, p[1] - 0.1).Ku(0.08, 0xf1c40f, p[0], 0.95, p[1] + 0.15); C.kreise.push([p[0], p[1], 0.35, 0, 0]); });
     // Wäscheleine mit Wäsche
     [[53, -9.5], [57, -9.5]].forEach(function (p) { S.W(0.05, 0.06, 2.0, HOLZ_D, p[0], 1.0, p[1], null, 8); C.kreise.push([p[0], p[1], 0.12, 0, 0]); });
     S.W(0.008, 0.008, 4.0, 0xffffff, 55, 1.9, -9.5, { rz: Math.PI / 2 }, 4);
@@ -858,8 +845,6 @@ var HAEUSER = (function () {
     hindernis(BAUER.tuer + 2.6, BAUER.z1 + 0.25, BAUER.tuer + 4.4, BAUER.z1 + 0.85);
     // Wegweiser am Weg vom Hofplatz
     var hof = S.fertig(szene, holzMat()); hof.receiveShadow = true;
-    var G = new STUBEN.Sammler(); G.ort(0, 0, 0); decken(G, HOFTISCH[0], HOFTISCH[1], 3.2, true);
-    gedeckt = G.fertig(szene, holzMat()); gedeckt.castShadow = false; gedeckt.visible = false;
     var w = BAU.wegweiser('🏡 Bauernhaus · ☀️ Gästehaus', { hoehe: 0.42 }); w.position.set(34.2, 0, -12.9); w.rotation.y = -Math.PI / 2; szene.add(w);
     C.kreise.push([34.2, -12.9, 0.3, 0, 0]);
     // Veranda vom Gästehaus: Pfosten und Geländer stehen im Weg, die Treppe in der Mitte ist frei
@@ -904,12 +889,13 @@ var HAEUSER = (function () {
   function verdeckt(x, z) { var wo = imHaus(x, z); return !!wo && stockVon[wo] === 1 && imHaus(C.S.x, C.S.z) === wo; }
 
   function baue(ctx) {
-    C = ctx; teile = {}; namen = []; gedeckt = null; gedecktInnen = null; innenDa = null;
+    C = ctx; teile = {}; namen = []; innenDa = null;
     hind = { bauer: [[], []], gast: [[], []] }; stockVon = { bauer: 0, gast: 0 }; ziel = null;
     var s = ctx.szene;
     baueBauernhaus(s);
     baueGaestehaus(s);
     baueHof(s);
+    TISCH.baue(ctx, { hof: { mitte: HOFTISCH, lang: 3.2, eltern: s }, kueche: { mitte: KUECHENTISCH, lang: 2.8, eltern: teile.bauer.stock[0] } });
     baueLicht(s);
     ['bauer', 'gast'].forEach(function (id) { hind[id][0].forEach(function (w) { C.waende.push(w); }); });
     // eine warme Lampe für drinnen: Sie brennt nur abends und nur, wenn man in einem der Häuser ist
@@ -936,8 +922,7 @@ var HAEUSER = (function () {
     if (!licht) return;
     var h = d.stunde, dunkel = h >= 19.3 || h < 6.5;
     licht.visible = dunkel && h < 23 && !innenDa;          // drinnen sieht man die Fenster von außen nicht
-    var zeit = essenszeit(), draussen = essOrt() === 'hof';
-    gedeckt.visible = !!zeit && draussen; gedecktInnen.visible = !!zeit && !draussen;
+    TISCH.schritt(dt, essOrt(), essenszeit());
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
     var tag = Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 1.5 : (20.5 - h) / 2)), hell = 0.16 + 0.84 * tag;
@@ -953,14 +938,11 @@ var HAEUSER = (function () {
   }
 
   // ---------- Knöpfe ----------
-  var gegessen = 0, keksTag = 0, warmTag = 0;
+  var keksTag = 0, warmTag = 0;
   function satz(name) { return (REDEN.SAETZE.lotte || {})[name] || ''; }
   function zettel(kopf, text, knopf) { C.karte('<h2>' + kopf + '</h2><div class="text">' + text + '</div>', [{ text: knopf || 'Schön!', aktion: function () { C.frei(); } }], true); }
   function aktionen(vor, S, P) {
-    if (essenszeit() === 'abend' && gegessen !== KALENDER.tag() && !S.reitet) {
-      var T = essOrt() === 'kueche' ? KUECHENTISCH : HOFTISCH;
-      if (!(essOrt() === 'kueche' && stock())) vor(T[0], T[1], 2.6, '🍲 Mit zu Abend essen', abendbrot);
-    }
+    if (essenszeit() && !(essOrt() === 'kueche' && stock())) TISCH.aktionen(vor, S, essOrt(), essenszeit());      // Frühstück und Abendbrot (js/tisch.js)
     var wo = imHaus(S.x, S.z); if (!wo || S.reitet || P) return;
     var oben = stockVon[wo] === 1, Tr = TREPPE[wo], h = d.stunde;
     if (!oben) vor(Tr.unten[0], Tr.unten[1], 1.3, '🪜 Nach oben gehen', function () { steige(wo, 1); });
@@ -996,21 +978,8 @@ var HAEUSER = (function () {
       vor(41.0, 2.0, 1.1, '🧸 Ins Matratzenlager kuscheln', function () { zettel('🧸 Der Kuschelboden', 'Du lässt dich zwischen die Kissen und Kuscheltiere fallen. Unter dem Dach ist es warm und still. Hier erzählen sich die Ferienkinder abends Geheimnisse.', 'Gemütlich!'); });
     }
   }
-  function abendbrot() {
-    gegessen = KALENDER.tag();
-    var gaeste = typeof FERIEN !== 'undefined' ? FERIEN.kinder().filter(function (G) { return G && G.da; }) : [];
-    PERSONEN.freund('lotte', 1);
-    gaeste.forEach(function (G) { PERSONEN.freund(G.wer.id, 1); });
-    var name = essOrt() === 'kueche' ? 'abendbrot_regen' : 'abendbrot';
-    REDEN.liesVor(satz(name), name, 'lotte');
-    C.karte('<h2>🍲 Abendbrot</h2><div class="text">' + satz(name) +
-      (gaeste.length ? '<br><br>Die Ferienkinder erzählen, was sie heute erlebt haben. ' + gaeste.map(function (G) { return G.wer.name; }).join(', ') + ' freuen sich, dass du dabei bist.' : '') +
-      '<br><br>❤️ Freundschaft mit Lotte' + (gaeste.length ? ' und den Ferienkindern' : '') + '</div>',
-      [{ text: 'Lecker, danke!', aktion: function () { REDEN.liesVor('', '', 'lotte'); C.frei(); } }], true);
-  }
-
   return {
-    BAUER: BAUER, GAST: GAST, HOFTISCH: HOFTISCH, KUECHENTISCH: KUECHENTISCH, BETTEN: BETTEN, GEPAECK: GEPAECK, SPIELPLAETZE: SPIELPLAETZE, TREPPE: TREPPE,
+    plaetze: plaetze, BAUER: BAUER, GAST: GAST, HOFTISCH: HOFTISCH, KUECHENTISCH: KUECHENTISCH, BETTEN: BETTEN, GEPAECK: GEPAECK, SPIELPLAETZE: SPIELPLAETZE, TREPPE: TREPPE,
     ABENDBROT: ABENDBROT, ABEND_ENDE: ABEND_ENDE, FRUEHSTUECK: FRUEHSTUECK, FRUEH_ENDE: FRUEH_ENDE, GESCHICHTE_AB: GESCHICHTE_AB, GESCHICHTE_BIS: GESCHICHTE_BIS,
     GAST_TUER_AUSSEN: GAST_TUER_AUSSEN, GAST_VERANDA: GAST_VERANDA, GAST_TUER_INNEN: GAST_TUER_INNEN,
     baue: baue, sicht: sicht, schritt: schritt, aktionen: aktionen, imHaus: imHaus, rausWeg: rausWeg, reinWeg: reinWeg,
