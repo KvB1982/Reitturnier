@@ -70,7 +70,7 @@ var HAEUSER = (function () {
       : [['punkt', GAST_TUER_AUSSEN[0], GAST_TUER_AUSSEN[1]], ['punkt', GAST_VERANDA[0], GAST_VERANDA[1]], ['punkt', GAST_TUER_INNEN[0], GAST_TUER_INNEN[1]]];
   }
   // Wo gegessen wird: bei Sonne draußen am Hoftisch, bei Regen in der Wohnküche
-  function essOrt() { return WETTER.regnet() ? 'kueche' : 'hof'; }
+  function essOrt() { return WETTER.regnet() || PARTY.morgen() ? 'kueche' : 'hof'; }
   function essPlaetze() { return plaetze(essOrt() === 'kueche' ? KUECHENTISCH : HOFTISCH); }
   function essenszeit() { var h = d.stunde; return (h >= ABENDBROT && h < ABEND_ENDE) ? 'abend' : (h >= FRUEHSTUECK && h < FRUEH_ENDE) ? 'frueh' : null; }
 
@@ -624,8 +624,11 @@ var HAEUSER = (function () {
     });
     M.schrank(R, 50.45, -19.0, -Math.PI / 2, 1.4, 2.0, 0xf3ece0); block(50.45, -19.0, 0.7, 1.5);
     R.A.flach(11, 48.2, -21.4, 2.6, 2.6, 0.055);
-    M.pferdchen(R, 47.9, 0.06, -21.2, 0.4, 0x8a5a33, 1.3); M.pferdchen(R, 48.5, 0.06, -21.7, 2.6, 0xf3ece0, 1.3); M.pferdchen(R, 48.3, 0.06, -20.8, -1.2, 0x2b2b2b, 1.1);
-    R.S.K(0.5, 0.1, 0.03, 0xf3ece0, 48.9, 0.12, -21.0, { ry: 0.5 }).K(0.03, 0.2, 0.03, 0xf3ece0, 48.7, 0.1, -21.1).K(0.03, 0.2, 0.03, 0xf3ece0, 49.1, 0.1, -20.9);     // ein kleines Hindernis zum Spielen
+    // Spielzeug auf dem Teppich: eine eigene Gruppe, weil es bei der Übernachtungsparty weggeräumt wird
+    T.spielzeug = new THREE.Group(); T.stock[1].add(T.spielzeug); var Z = new STUBEN.Sammler(), RZ = { an: function (x, z, dreh, tu) { Z.ort(x, z, dreh); tu(Z); Z.ort(0, 0, 0); } }; Z.ort(0, 0, 0);
+    M.pferdchen(RZ, 47.9, 0.06, -21.2, 0.4, 0x8a5a33, 1.3); M.pferdchen(RZ, 48.5, 0.06, -21.7, 2.6, 0xf3ece0, 1.3); M.pferdchen(RZ, 48.3, 0.06, -20.8, -1.2, 0x2b2b2b, 1.1);
+    Z.K(0.5, 0.1, 0.03, 0xf3ece0, 48.9, 0.12, -21.0, { ry: 0.5 }).K(0.03, 0.2, 0.03, 0xf3ece0, 48.7, 0.1, -21.1).K(0.03, 0.2, 0.03, 0xf3ece0, 49.1, 0.1, -20.9);     // ein kleines Hindernis zum Spielen
+    T.spielzeug.add(Z.fertig(new THREE.Group(), holzMat()));
     M.sitzsack(R, 47.0, -19.0, 0x8e44ad); block(47.0, -19.0, 0.6, 0.6);
     R.an(48.6, -18.5, 0.25, function (S) { S.K(0.035, 1.3, 0.035, HOLZ, 0, 0.65, 0, { rx: -0.2 }).K(0.12, 0.2, 0.3, 0xb98a55, 0, 1.25, 0.2, { rx: 0.5 }).K(0.03, 0.2, 0.14, 0x2b2b2b, 0, 1.3, 0.08, { rx: 0.5 }); });   // Steckenpferd
     // Bad: blau-weiße Fliesen, Badewanne mit Schaum und Ente, Waschbecken mit Spiegel
@@ -910,7 +913,7 @@ var HAEUSER = (function () {
     baueHof(s);
     TISCH.baue(ctx, { hof: { mitte: HOFTISCH, lang: 3.2, eltern: s }, kueche: { mitte: KUECHENTISCH, lang: 2.8, eltern: teile.bauer.stock[0] } });
     baueLicht(s);
-    FAMILIE.baue(ctx); MITHELFEN.baue(ctx);
+    FAMILIE.baue(ctx); MITHELFEN.baue(ctx); PARTY.baue(ctx);
     ['bauer', 'gast'].forEach(function (id) { hind[id][0].forEach(function (w) { C.waende.push(w); }); });
     // eine warme Lampe für drinnen: Sie brennt nur abends und nur, wenn man in einem der Häuser ist
     lampe = new THREE.PointLight(0xffc27a, 0, 16, 1.4); lampe.visible = false; s.add(lampe);
@@ -938,7 +941,7 @@ var HAEUSER = (function () {
     licht.visible = dunkel && h < 23 && !innenDa;          // drinnen sieht man die Fenster von außen nicht
     if (!essenszeit() && FAMILIE.mittag()) TISCH.schritt(dt, 'kueche', 'abend');        // mittags isst die Familie in der Küche
     else TISCH.schritt(dt, essOrt(), essenszeit());
-    MITHELFEN.schritt(dt); FAMILIE.schritt(dt);
+    MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
     var tag = Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 1.5 : (20.5 - h) / 2)), hell = 0.16 + 0.84 * tag;
@@ -951,6 +954,7 @@ var HAEUSER = (function () {
       var H = wo === 'bauer' ? BAUER : GAST;
       lampe.position.set((H.x0 + H.x1) / 2, 2.6, (H.z0 + H.z1) / 2 + 0.6); lampe.intensity = 1.5 * an;
     }
+    var nur = PARTY.lampe(); if (nur) { lampe.visible = true; lampe.position.set(nur[0], nur[1], nur[2]); lampe.intensity = nur[3]; if (PARTY.dunkel()) T.glas.forEach(function (m) { if (m) m.color.setRGB(0.05, 0.07, 0.16); }); }      // Taschenlampe bei der Übernachtungsparty
   }
 
   // ---------- Knöpfe ----------
@@ -959,7 +963,7 @@ var HAEUSER = (function () {
   function zettel(kopf, text, knopf) { C.karte('<h2>' + kopf + '</h2><div class="text">' + text + '</div>', [{ text: knopf || 'Schön!', aktion: function () { C.frei(); } }], true); }
   function aktionen(vor, S, P) {
     if (essenszeit() && !(essOrt() === 'kueche' && stock())) TISCH.aktionen(vor, S, essOrt(), essenszeit());      // Frühstück und Abendbrot (js/tisch.js)
-    MITHELFEN.aktionen(vor, S, P);
+    MITHELFEN.aktionen(vor, S, P); PARTY.aktionen(vor, S, P);
     var wo = imHaus(S.x, S.z); if (!wo || S.reitet || P) return;
     var oben = stockVon[wo] === 1, Tr = TREPPE[wo], h = d.stunde;
     if (!oben) vor(Tr.unten[0], Tr.unten[1], 1.3, '🪜 Nach oben gehen', function () { steige(wo, 1); });
