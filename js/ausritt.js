@@ -556,17 +556,38 @@ WELTEN.ausritt = (function () {
     });
   }
 
+  // ---------- Wiesen: hohes Gras, Blumen und kleine Büsche an den Wegrändern ----------
+  // In Stücken von 150 m, jedes wird nur aus der Nähe gemalt. Eigener Zufall, damit sonst alles liegen bleibt, wo es ist.
+  function wiesenGras() {
+    var z0 = 6151, F2 = [0xffffff, 0xffd93b, 0xf28ab8, 0x7fb2ef, 0xe5412d], teile = {}, n = 0;
+    function zw() { z0 = (z0 * 16807) % 2147483647; return z0 / 2147483647; }
+    for (var i = 0; i < 26000 && n < 2300; i++) {
+      var x = RAND.x0 + zw() * (RAND.x1 - RAND.x0), z = RAND.z0 + zw() * (RAND.z1 - RAND.z0), a = wegAbstand(x, z, 26), u = zw();
+      if (a < 2.4 || a > 24 || u > 1.15 - a / 26) continue;                                  // am Wegrand dicht, weiter weg lichter
+      var y = boden(x, z);
+      if (y < 0.35 || strasse.abstand(x, z, 7) < 6 || fluss.abstand(x, z, 7) < 6 || inFeld(x, z, 1) || !frei(x, z, 0.6)) continue;
+      var key = Math.floor(x / 150) + ',' + Math.floor(z / 150), T = teile[key] = teile[key] || { B: NATUR.bewuchs(81 + n), x: 0, z: 0, n: 0 }, art = zw() < 0.16 ? 'gelb' : null, k;
+      T.x += x; T.z += z; T.n++; n++;
+      for (k = 0; k < 3; k++) T.B.halme(x + (zw() - 0.5) * 0.9, z + (zw() - 0.5) * 0.9, 1.0 + zw() * 0.8, art, y - 0.03);
+      if (u < 0.24) { var f = F2[Math.floor(zw() * 5)]; for (k = 0; k < 4; k++) T.B.blume(x + (zw() - 0.5) * 1.3, z + (zw() - 0.5) * 1.3, f, 1.2 + zw() * 0.6, y - 0.03); }
+    }
+    for (var key2 in teile) { var T2 = teile[key2], g = new THREE.Group(); T2.B.fertig(g); szene.add(g); stuecke.push({ g: g, x: T2.x / T2.n, z: T2.z / T2.n, weit: 175 }); }
+  }
+
   // ---------- Die Orte bauen ----------
   function baueOrte(zuf) {
     var i;
     // Blumenwiese
-    var bl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 460), bf = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff, 0xff8a3c];
+    var BL = NATUR.bewuchs(71), bf = [0xff6fae, 0xffe36b, 0xffffff, 0xb07cff, 0xff8a3c];
     for (i = 0; i < 460; i++) {
-      var w = zuf() * 6.283, e = Math.sqrt(zuf()) * 25, fx = -72 + Math.sin(w) * e, fz = -48 + Math.cos(w) * e;
-      d3.position.set(fx, boden(fx, fz) + 0.18, fz); d3.rotation.set(0, 0, 0); d3.scale.setScalar(0.7 + zuf() * 0.8); d3.updateMatrix();
-      bl.setMatrixAt(i, d3.matrix); bl.setColorAt(i, new THREE.Color(bf[i % 5]));
+      var w = zuf() * 6.283, e = Math.sqrt(zuf()) * 25, fx = -72 + Math.sin(w) * e, fz = -48 + Math.cos(w) * e, fg = 1.3 + zuf() * 0.9, fy = boden(fx, fz) - 0.02;
+      if (wegAbstand(fx, fz, 5) < 2.2) continue;
+      // immer drei Blumen einer Farbe zusammen, dazwischen Gras
+      for (var fb = 0; fb < 3; fb++) BL.blume(fx + Math.cos(fb * 2.1 + i) * 0.22, fz + Math.sin(fb * 2.1 + i) * 0.22, bf[i % 5], fg, fy);
+      if (i % 2) BL.halme(fx + 0.2, fz - 0.15, 1.3, null, fy);
     }
-    bl.computeBoundingSphere(); szene.add(bl);
+    BL.fertig(szene);
+    wiesenGras();
     baueHuette();
     // Picknickplatz: Decke, Korb
     var pk = new THREE.Group(); pk.position.set(-8, boden(-8, 52), 52); szene.add(pk);
@@ -1102,7 +1123,6 @@ WELTEN.ausritt = (function () {
     // Blumenkasten unter dem vorderen Fenster
     K(1.0, 0.18, 0.22, 0x8a4f26, g, -1.6, 0.85, 2.55); for (i = 0; i < 4; i++) BAU.netz(new THREE.SphereGeometry(0.1, 7, 5), [0xe5412d, 0xffe36b, 0xff6fae, 0xe5412d][i], g, -1.95 + i * 0.23, 1.0, 2.55);
     // Holzstapel draußen an der rechten Wand
-    K(0.6, 0.9, 1.6, 0x8a5a33, g, 3.45, 0.45, 0.4); var stirn = K(0.02, 0.86, 1.56, 0xd9b27c, g, 3.76, 0.45, 0.4); stirn.castShadow = false;
     // ----- innen: alles Gemütliche (nur sichtbar, wenn man in der Nähe ist) -----
     var innen = new THREE.Group(); g.add(innen);
     // Bett mit Federbett und Kissen
@@ -1135,12 +1155,23 @@ WELTEN.ausritt = (function () {
     K(0.4, 0.6, 0.08, 0x4a6b3a, innen, -0.2, 1.4, 2.16);
     // ----- Dach (unsichtbar, solange man drinnen ist) mit Schornstein -----
     var dach = new THREE.Group(); g.add(dach);
-    var p1 = K(7.0, 0.14, 3.05, 0x6b3a24, dach, 0, 2.95, 1.35); p1.rotation.x = 0.45;
-    var p2 = K(7.0, 0.14, 3.05, 0x6b3a24, dach, 0, 2.95, -1.35); p2.rotation.x = -0.45;
+    var KS = FORMEN.Kleber(); KS.an({ y: 2.36 }, function () { klebeSatteldach(KS, 7.0, 5.5, 1.3, 0x8a5136, 8); });
+    KS.farbe(0x5a3a1e).stab([-3.3, 2.2, 2.42], [3.3, 2.2, 2.42], 0.09, 6).stab([-3.3, 2.2, -2.42], [3.3, 2.2, -2.42], 0.09, 6);
+    klebeZiegel(KS, 0.5, 1.6, 0.5, 2.45, 2.6, -1.4, 0xa8583f, 6); KS.farbe(0x8a847a).kasten(0.64, 0.1, 0.64, 2.45, 4.24, -1.4, 0.02);
+    var hd = KS.netz();
     var giebel = new THREE.Shape(); giebel.moveTo(-2.4, 0); giebel.lineTo(2.4, 0); giebel.lineTo(0, 1.25); giebel.lineTo(-2.4, 0);
     [-3.01, 2.86].forEach(function (x) { var gm = BAU.netz(new THREE.ExtrudeGeometry(giebel, { depth: 0.15, bevelEnabled: false }), wandMat, dach, x, 2.3, 0); gm.rotation.y = Math.PI / 2; });
-    W(0.1, 0.1, 0.9, 0x333333, dach, 2.45, 3.55, -1.95);
-    klebe(g, [innen, dach]); klebe(innen); klebe(dach);
+    // außen: runde Eckbalken, die über Kreuz stehen, Fensterläden, Holzstapel aus Scheiten, Steinsockel, Hirschgeweih über der Tür
+    var KA = FORMEN.Kleber(), q, k2;
+    for (q = 0; q < 9; q++) [[-3.01, -2.31], [3.01, -2.31], [-3.01, 2.31], [3.01, 2.31]].forEach(function (e) {
+      var hy = 0.14 + q * 0.255; KA.farbe(0x8a5a33, 0.9 + (q % 3) * 0.08);
+      if (q % 2) KA.stab([e[0] - 0.34, hy, e[1]], [e[0] + 0.34, hy, e[1]], 0.13, 7); else KA.stab([e[0], hy, e[1] - 0.34], [e[0], hy, e[1] + 0.34], 0.13, 7);
+    });
+    [-1, 1].forEach(function (s) { KA.farbe(0x3f7a45).kasten(0.42, 0.86, 0.06, -1.6 + s * 0.76, 1.35, 2.43, 0.01).farbe(0xf3e6c8).kasten(0.12, 0.12, 0.08, -1.6 + s * 0.76, 1.42, 2.44, 0); });
+    for (q = 0; q < 5; q++) for (k2 = 0; k2 < 7 - (q % 2); k2++) { var hz0 = -0.32 + k2 * 0.23 + (q % 2) * 0.115; KA.farbe(0x7a5236, 0.85 + ((q * 3 + k2) % 4) * 0.1).stab([3.14, 0.12 + q * 0.19, hz0], [3.7, 0.12 + q * 0.19, hz0], 0.108, 6).farbe(0xe2bd86, 0.9 + ((q + k2) % 3) * 0.07).stab([3.7, 0.12 + q * 0.19, hz0], [3.715, 0.12 + q * 0.19, hz0], 0.098, 6); }
+    for (q = 0; q < 16; q++) { var sx = -2.8 + q * 0.38; if (sx < 0.3 || sx > 2.2) KA.farbe(0x9d968a, 0.88 + (q % 4) * 0.06).knubbel(0.24, sx, 0.03, 2.42, 0.2, 0, 0.7, q); KA.farbe(0x9d968a, 0.88 + (q % 3) * 0.07).knubbel(0.24, sx, 0.03, -2.42, 0.2, 0, 0.7, q + 20); }
+    [-1, 1].forEach(function (s) { KA.farbe(0xe8dcc0).stab([1.25 + s * 0.05, 2.28, 2.44], [1.25 + s * 0.3, 2.62, 2.56], 0.03, 5).stab([1.25 + s * 0.2, 2.48, 2.52], [1.25 + s * 0.42, 2.5, 2.6], 0.022, 5).stab([1.25 + s * 0.3, 2.62, 2.56], [1.25 + s * 0.24, 2.84, 2.56], 0.022, 5); });
+    klebe(g, [innen, dach]); klebe(innen); klebe(dach); dach.add(hd); g.add(KA.netz());
     huette = { g: g, innen: innen, dach: dach, feuer: feuer, y: y0 };
   }
   // Sitzplatz auf der Eckbank (für SITZE): Blick zum Tisch, Lotte rutscht neben einen
