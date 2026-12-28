@@ -397,11 +397,11 @@ var NATUR = (function () {
     // eine Blume: ein dünner Stiel und eine kleine bunte Blüte (farbe als Zahl wie 0xff6fae)
     function blume(x, z, f, gr, y0) {
       gr = gr || 1; y0 = y0 || 0;
-      var h = y0 + gr * (0.22 + zuf() * 0.24), r = gr * (0.045 + zuf() * 0.03), R = ((f >> 16) & 255) / 255, G = ((f >> 8) & 255) / 255, Bl = (f & 255) / 255, i;
+      var h = y0 + gr * (0.22 + zuf() * 0.24), r = gr * (0.07 + zuf() * 0.04), R = ((f >> 16) & 255) / 255, G = ((f >> 8) & 255) / 255, Bl = (f & 255) / 255, i;
       ecke(x - 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x + 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x, h, z, 0.3, 0.6, 0.24);
       for (i = 0; i < 4; i++) {
         var w0 = i * 1.5708, w1 = w0 + 1.5708;
-        ecke(x + Math.cos(w0) * r, h, z + Math.sin(w0) * r, R, G, Bl); ecke(x + Math.cos(w1) * r, h, z + Math.sin(w1) * r, R, G, Bl); ecke(x, h + r * 0.45, z, 1, 0.92, 0.45);
+        ecke(x + Math.cos(w0) * r, h, z + Math.sin(w0) * r, R, G, Bl); ecke(x + Math.cos(w1) * r, h, z + Math.sin(w1) * r, R, G, Bl); ecke(x, h + r * 0.4, z, Math.min(1, R * 0.7 + 0.35), Math.min(1, G * 0.7 + 0.3), Math.min(1, Bl * 0.7 + 0.12));
       }
     }
     // ein Fleck im Gras (wildes dunkles Gras, Erde unter einem Baum): in der Mitte deckt er, zum Rand hin wird er durchsichtig

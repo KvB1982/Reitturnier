@@ -456,10 +456,31 @@ var LAND = (function () {
   var FENSTER_AN = 0x2f4a66, FENSTER_AUS = 0x27405a, LAMPE_GLAS = 0xfff2b0, nachtU = { value: 0 }, dorfMaterial = null, lichtFlecken = [];
   function dorfMat() {
     if (dorfMaterial) return dorfMaterial;
-    var fa = new THREE.Color(FENSTER_AN), la = new THREE.Color(LAMPE_GLAS);
+    var fa = new THREE.Color(FENSTER_AN), la = new THREE.Color(LAMPE_GLAS), pf = new THREE.Color(0xb9b2a4);
     dorfMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
     dorfMaterial.onBeforeCompile = function (sh) {
       sh.uniforms.nachtAn = nachtU; sh.uniforms.fensterF = { value: new THREE.Vector3(fa.r, fa.g, fa.b) }; sh.uniforms.lampeF = { value: new THREE.Vector3(la.r, la.g, la.b) };
+      // Ziegel auf schrägen Flächen, Putz an Wänden, Pflaster auf dem Dorfplatz: alles gerechnet, das kostet keine Dreiecke
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 dfP; varying vec3 dfN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ndfP = (modelMatrix * vec4(transformed, 1.0)).xyz; dfN = mat3(modelMatrix) * objectNormal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ['#include <color_fragment>',
+        'vec3 dN = normalize(dfN); float dNah = 1.0 - smoothstep(45.0, 130.0, distance(cameraPosition, dfP));',
+        'if (dNah > 0.0) {',
+        '  float ny = abs(dN.y);',
+        '  if (ny > 0.3 && ny < 0.93) {',                                                          // Dach: Reihen aus Ziegeln, unter jeder Kante ein Schatten
+        '    vec2 quer = normalize(vec2(-dN.z, dN.x)); float hoch = dfP.y / sqrt(1.0 - ny * ny) / 0.36, reihe = floor(hoch), a = dot(dfP.xz, quer) / 0.3 + mod(reihe, 2.0) * 0.5;',
+        '    float zi = dHash(vec2(floor(a), reihe)), f = 0.9 + zi * 0.22 - 0.34 * smoothstep(0.7, 1.0, fract(hoch)) - 0.16 * smoothstep(0.4, 0.5, abs(fract(a) - 0.5));',
+        '    diffuseColor.rgb *= mix(1.0, f, dNah);',
+        '  } else if (ny < 0.3) {',                                                                // Wand: Putz mit Flecken
+        '    vec2 w = vec2(dot(dfP.xz, normalize(vec2(-dN.z, dN.x) + 1e-4)), dfP.y); float f = 0.94 + 0.07 * dRausch(w * 0.9) + 0.05 * dRausch(w * 7.0);',
+        '    diffuseColor.rgb *= mix(1.0, f, dNah);',
+        '  } else if (distance(vColor.rgb, pflasterF) < 0.02) {',
+        '    float re = floor(dfP.z / 0.34), a = dfP.x / 0.46 + mod(re, 2.0) * 0.5; vec2 k = abs(vec2(fract(a), fract(dfP.z / 0.34)) - 0.5);',
+        '    diffuseColor.rgb *= mix(1.0, (0.86 + 0.26 * dHash(vec2(floor(a), re))) * (1.0 - 0.3 * smoothstep(0.41, 0.48, max(k.x, k.y))), dNah);',
+        '  }',
+        '}'].join('\n')).replace('#include <common>', ['#include <common>', 'varying vec3 dfP; varying vec3 dfN; uniform vec3 pflasterF;',
+        'float dHash(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(12.9898, 78.233))) * 43758.5453); }',
+        'float dRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dHash(i), dHash(i + vec2(1.0, 0.0)), f.x), mix(dHash(i + vec2(0.0, 1.0)), dHash(i + vec2(1.0, 1.0)), f.x), f.y); }'].join('\n'));
+      sh.uniforms.pflasterF = { value: new THREE.Vector3(pf.r, pf.g, pf.b) };
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nachtAn;\nuniform vec3 fensterF;\nuniform vec3 lampeF;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat dFen = 1.0 - smoothstep(0.0, 0.02, distance(vColor.rgb, fensterF));\nfloat dLam = 1.0 - smoothstep(0.0, 0.05, distance(vColor.rgb, lampeF));\ntotalEmissiveRadiance += (vec3(1.0, 0.74, 0.36) * dFen * 1.25 + vec3(1.0, 0.88, 0.55) * dLam * 1.8) * nachtAn;');
     };
@@ -494,6 +515,29 @@ var LAND = (function () {
     dachFormen.d = g; return g;
   }
 
+  // Dachhaut mit Dicke (zwei schräge Platten ohne Giebel), gleiche Maße wie dachForm
+  function dachHaut() {
+    if (dachFormen.h) return dachFormen.h;
+    var P = [], d = 0.075, A = [[0.5, 0], [0, 1], [-0.5, 0]], I = [[0.5, -d], [0, 1 - d], [-0.5, -d]], i;
+    function vier(a, b, c, e) { [a, b, c, a, c, e].forEach(function (p) { P.push(p[0], p[1], p[2]); }); }
+    function q(p, x) { return [x, p[1], p[0]]; }
+    for (i = 0; i < 2; i++) {
+      vier(q(A[i], -0.5), q(A[i], 0.5), q(A[i + 1], 0.5), q(A[i + 1], -0.5));                 // außen
+      vier(q(I[i], 0.5), q(I[i], -0.5), q(I[i + 1], -0.5), q(I[i + 1], 0.5));                 // von unten
+      vier(q(I[i], 0.5), q(I[i + 1], 0.5), q(A[i + 1], 0.5), q(A[i], 0.5));                   // Kante am Giebel
+      vier(q(I[i + 1], -0.5), q(I[i], -0.5), q(A[i], -0.5), q(A[i + 1], -0.5));
+    }
+    vier(q(I[0], -0.5), q(I[0], 0.5), q(A[0], 0.5), q(A[0], -0.5)); vier(q(I[2], 0.5), q(I[2], -0.5), q(A[2], -0.5), q(A[2], 0.5));      // Traufe
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+    dachFormen.h = g; return g;
+  }
+  // Satteldach auf ein Haus setzen: Giebel in der Farbe der Wand, darüber die Dachhaut mit Überstand. y = Oberkante der Wand
+  function satteldach(K, x, y, z, dreh, b, h, t, farbe, wand, ueber) {
+    var breit = t + (ueber || 1.1), fall = h * (1 - t / breit);
+    if (wand !== null) K.form(dachForm(), wand, x, y - 0.02, z, dreh, 0, 0, b, h - fall - 0.02, t);
+    K.form(dachHaut(), farbe, x, y - fall + h * 0.075, z, dreh, 0, 0, b + (ueber || 1.1) * 0.8, h, breit);
+  }
+
   // ---------- ein Haus ----------
   var WAENDE = [0xfff3d6, 0xf7d9c4, 0xe9e4da, 0xffe9a8, 0xdfeaf5, 0xf3e3c8, 0xe8d0b0, 0xfaf6ee];
   var DAECHER = [0xa9432f, 0x8a3324, 0x5b4a44, 0x6b4a2a, 0xb4553a, 0x4f5966];
@@ -502,6 +546,7 @@ var LAND = (function () {
     o = o || {};
     var b = o.b || 9 + zuf() * 3, t = o.t || 7.5 + zuf() * 2, stock = o.stock || (zuf() < 0.55 ? 2 : 1), sh = 2.9, h = 0.5 + stock * sh;
     var wand = o.wand || WAENDE[Math.floor(zuf() * WAENDE.length)], dach = o.dach || DAECHER[Math.floor(zuf() * DAECHER.length)], fach = o.fach !== undefined ? o.fach : zuf() < 0.4;
+    function welt(lx, lz) { return [x + lx * Math.cos(dreh) + lz * Math.sin(dreh), z - lx * Math.sin(dreh) + lz * Math.cos(dreh)]; }
     var laden = zuf() < 0.55 ? LAEDEN[Math.floor(zuf() * LAEDEN.length)] : 0, blumen = zuf() < 0.6;
     K.kasten(b + 0.2, 0.5, t + 0.2, 0x9a9488, 0, 0.25, 0, x, y, z, dreh);                     // Sockel
     K.kasten(b, h - 0.5, t, wand, 0, 0.5 + (h - 0.5) / 2, 0, x, y, z, dreh);
@@ -510,6 +555,10 @@ var LAND = (function () {
       for (s = -1; s <= 1; s += 2) {
         for (f = 0; f <= stock; f++) K.kasten(b + 0.04, 0.2, 0.06, balken, 0, 0.5 + f * sh - (f === stock ? 0.1 : 0), s * (t / 2 + 0.02), x, y, z, dreh);
         for (i = 0; i <= Math.round(b / 1.6); i++) K.kasten(0.18, h - 0.5, 0.06, balken, -b / 2 + i * b / Math.round(b / 1.6), 0.5 + (h - 0.5) / 2, s * (t / 2 + 0.02), x, y, z, dreh);
+        // Giebelseiten: Balken und schräge Streben
+        for (f = 0; f <= stock; f++) K.kasten(0.06, 0.2, t + 0.04, balken, s * (b / 2 + 0.02), 0.5 + f * sh - (f === stock ? 0.1 : 0), 0, x, y, z, dreh);
+        [-0.5, -0.17, 0.17, 0.5].forEach(function (u) { K.kasten(0.06, h - 0.5, 0.18, balken, s * (b / 2 + 0.02), 0.5 + (h - 0.5) / 2, u * t, x, y, z, dreh); });
+        for (f = 0; f < stock; f++) [-1, 1].forEach(function (u) { var q = welt(s * (b / 2 + 0.02), u * t * 0.335); K.form(kastenForm, balken, q[0], y + 0.5 + (f + 0.5) * sh, q[1], dreh + Math.PI / 2, 0, u * 0.5, 0.15, sh * 1.02, 0.06); });
       }
     }
     // Fenster vorn und hinten
@@ -518,21 +567,31 @@ var LAND = (function () {
       var fx = -b / 2 + (i + 0.5) * b / n, fy = 0.5 + f * sh + 1.55;
       if (s === 1 && f === 0 && i === Math.floor(n / 2)) {                                   // die Haustür
         K.kasten(1.15, 2.15, 0.12, 0x6b3f22, fx, 0.5 + 1.07, t / 2 + 0.04, x, y, z, dreh);
-        K.kasten(1.7, 0.12, 0.9, dach, fx, 0.5 + 2.45, t / 2 + 0.45, x, y, z, dreh);
+        var vd = welt(fx, t / 2 + 0.5); satteldach(K, vd[0], y + 2.75, vd[1], dreh + Math.PI / 2, 1.0, 0.75, 1.6, dach, wand, 0.4);      // Vordach auf zwei Pfosten
+        [-0.72, 0.72].forEach(function (px) { K.kasten(0.12, 2.3, 0.12, 0xf4f1e8, fx + px, 0.5 + 1.1, t / 2 + 0.9, x, y, z, dreh); });
+        K.kasten(1.9, 0.36, 1.15, 0xb3aca0, fx, 0.3, t / 2 + 0.55, x, y, z, dreh); K.kasten(1.5, 0.18, 0.4, 0xb3aca0, fx, 0.21, t / 2 + 1.3, x, y, z, dreh);
+        K.kasten(0.6, 0.6, 0.13, 0xd9c08a, fx, 0.5 + 1.6, t / 2 + 0.05, x, y, z, dreh); K.kasten(0.07, 0.07, 0.2, 0xd4af37, fx + 0.42, 0.5 + 1.0, t / 2 + 0.05, x, y, z, dreh);
         continue;
       }
       K.kasten(1.15, 1.3, 0.1, 0xffffff, fx, fy, s * (t / 2 + 0.03), x, y, z, dreh);
       K.kasten(0.85, 1.0, 0.12, (((i * 7 + f * 3 + s + Math.floor(x * 1.3 + z * 0.7)) % 10) + 10) % 10 < 7 ? FENSTER_AN : FENSTER_AUS, fx, fy, s * (t / 2 + 0.04), x, y, z, dreh);        // sieben von zehn Fenstern leuchten abends
+      K.kasten(0.06, 1.0, 0.14, 0xffffff, fx, fy, s * (t / 2 + 0.05), x, y, z, dreh); K.kasten(0.85, 0.06, 0.14, 0xffffff, fx, fy + 0.18, s * (t / 2 + 0.05), x, y, z, dreh); K.kasten(1.3, 0.08, 0.26, 0xe6e0d2, fx, fy - 0.68, s * (t / 2 + 0.08), x, y, z, dreh);      // Sprossen und Fensterbank
       if (laden) { K.kasten(0.42, 1.3, 0.08, laden, fx - 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); K.kasten(0.42, 1.3, 0.08, laden, fx + 0.82, fy, s * (t / 2 + 0.05), x, y, z, dreh); }
       if (blumen && f === 0 && s === 1) { K.kasten(1.1, 0.22, 0.3, 0x8a5a33, fx, fy - 0.75, t / 2 + 0.18, x, y, z, dreh); K.kasten(1.0, 0.18, 0.24, zuf() < 0.5 ? 0xe8413c : 0xe84393, fx, fy - 0.57, t / 2 + 0.18, x, y, z, dreh); }
     }
     // Giebelfenster
-    for (s = -1; s <= 1; s += 2) for (f = 0; f < stock; f++) { K.kasten(0.1, 1.2, 1.05, 0xffffff, s * (b / 2 + 0.03), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); K.kasten(0.12, 0.95, 0.8, 0x2f4a66, s * (b / 2 + 0.04), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); }
+    for (s = -1; s <= 1; s += 2) for (f = 0; f < stock; f++) { K.kasten(0.1, 1.2, 1.05, 0xffffff, s * (b / 2 + 0.03), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); K.kasten(0.12, 0.95, 0.8, 0x2f4a66, s * (b / 2 + 0.04), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); K.kasten(0.14, 0.95, 0.06, 0xffffff, s * (b / 2 + 0.05), 0.5 + f * sh + 1.55, 0, x, y, z, dreh); }
     // Dach mit Überstand und Schornstein
     var dh = t * (0.45 + zuf() * 0.2), cs = Math.cos(dreh), sn = Math.sin(dreh);
-    K.form(dachForm(), dach, x, y + h, z, dreh, 0, 0, b + 0.9, dh, t + 1.1);
+    satteldach(K, x, y + h, z, dreh, b, dh, t, dach, wand);
+    for (s = -1; s <= 1; s += 2) { K.kasten(0.1, 0.9, 0.8, 0xffffff, s * (b / 2 + 0.02), h + dh * 0.3, 0, x, y, z, dreh); K.kasten(0.12, 0.7, 0.6, 0x2f4a66, s * (b / 2 + 0.03), h + dh * 0.3, 0, x, y, z, dreh); }      // Dachfenster im Giebel
+    K.kasten(0.86, 0.14, 0.86, 0x8a847a, b * 0.25, h + dh * 0.55 + 0.95, -t * 0.18, x, y, z, dreh);
     K.kasten(0.7, 1.8, 0.7, 0x9a4a35, b * 0.25, h + dh * 0.55, -t * 0.18, x, y, z, dreh);
-    if (zuf() < 0.35) { K.kasten(1.6, 1.3, 1.6, wand, -b * 0.18, h + dh * 0.25, t / 2 - 0.4, x, y, z, dreh); K.form(dachForm(), dach, x + (-b * 0.18) * cs + (t / 2 - 0.4) * sn, y + h + dh * 0.25 + 0.65, z - (-b * 0.18) * sn + (t / 2 - 0.4) * cs, dreh + Math.PI / 2, 0, 0, 2.0, 0.8, 1.8); }
+    if (zuf() < 0.35) {                                                                      // Gaube
+      var gq = welt(-b * 0.18, t / 2 - 0.9), gy = h + dh * 0.3; K.kasten(1.6, 1.4, 1.9, wand, -b * 0.18, gy, t / 2 - 0.9, x, y, z, dreh);
+      satteldach(K, gq[0], y + gy + 0.7, gq[1], dreh + Math.PI / 2, 2.0, 0.75, 1.6, dach, wand, 0.5);
+      K.kasten(0.95, 0.95, 0.1, 0xffffff, -b * 0.18, gy + 0.05, t / 2 + 0.05, x, y, z, dreh); K.kasten(0.72, 0.72, 0.12, FENSTER_AN, -b * 0.18, gy + 0.05, t / 2 + 0.06, x, y, z, dreh);
+    }
     return { b: b, t: t, h: h + dh };
   }
   // Scheune: groß, aus Holz, mit Tor
@@ -543,7 +602,10 @@ var LAND = (function () {
     K.kasten(4.2, 4.6, 0.12, 0x4a2a18, 0, 2.3, t / 2 + 0.07, x, y, z, dreh);
     K.kasten(4.4, 0.25, 0.14, 0xf4f1e8, 0, 4.7, t / 2 + 0.08, x, y, z, dreh);
     K.kasten(0.2, 4.6, 0.14, 0xf4f1e8, -2.1, 2.3, t / 2 + 0.08, x, y, z, dreh); K.kasten(0.2, 4.6, 0.14, 0xf4f1e8, 2.1, 2.3, t / 2 + 0.08, x, y, z, dreh);
-    K.form(dachForm(), 0x5b4a44, x, y + h, z, dreh, 0, 0, b + 1, t * 0.5, t + 1.2);
+    satteldach(K, x, y + h, z, dreh, b, t * 0.5, t, 0x7a4a3c, holz, 1.4);
+    [-1, 1].forEach(function (u) { K.form(kastenForm, 0xf4f1e8, x + u * 1.02 * Math.cos(dreh) + (t / 2 + 0.15) * Math.sin(dreh), y + 2.35, z - u * 1.02 * Math.sin(dreh) + (t / 2 + 0.15) * Math.cos(dreh), dreh, 0, u * 0.42, 0.16, 4.9, 0.06); });      // Kreuz auf dem Tor
+    K.kasten(0.12, 4.6, 0.16, 0xf4f1e8, 0, 2.35, t / 2 + 0.09, x, y, z, dreh);
+    [-1, 1].forEach(function (u) { K.kasten(0.1, 1.5, 1.5, 0xf4f1e8, u * (b / 2 + 0.02), h - 1, 0, x, y, z, dreh); K.kasten(0.12, 1.25, 1.25, 0x3a2418, u * (b / 2 + 0.03), h - 1, 0, x, y, z, dreh); });
   }
   function silo(K, x, y, z) {
     K.form(walzenForm, 0xc9ccd2, x, y + 6, z, 0, 0, 0, 2.6, 12, 2.6);
@@ -786,9 +848,15 @@ var LAND = (function () {
 
     // ----- Dörfer -----
     // Dörfer und Bauernhöfe: jedes für sich (so wird ein Dorf hinter dem Horizont nicht gemalt)
-    DOERFER.forEach(function (D) { var KD = Kleber(); baueDorf(KD, D, sperre); var md = KD.netz(dorfMat()); G.add(md); md.userData.licht = lichtKreise(dorfPlan(D).laternen); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
+    DOERFER.forEach(function (D) { var KD = Kleber(); KD.gruen = neuesGruen(D.x); baueDorf(KD, D, sperre); var md = KD.netz(dorfMat()); G.add(md); gruenFertig(KD.gruen, D.x, D.z, D.r + 30); md.userData.licht = lichtKreise(dorfPlan(D).laternen); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
+    // Hecken, Blumen und Bäume eines Dorfs: eigene Formen, die nur aus der Nähe gemalt werden
+    function neuesGruen(x) { return { B: NATUR.bewuchs(61 + Math.abs(Math.round(x))), baeume: [] }; }
+    function gruenFertig(gr, x, z, r) {
+      var g1 = new THREE.Group(), R1 = { x0: x - r, x1: x + r, z0: z - r, z1: z + r }; gr.B.fertig(g1); G.add(g1); G.userData.stuecke.push({ g: g1, R: R1, nah: 70 });
+      var g2 = BAEUME.wald(gr.baeume, { fern: true, schatten: false }); G.add(g2); G.userData.stuecke.push({ g: g2, R: R1, nah: 420 });
+    }
     // ----- Bauernhöfe -----
-    HOEFE.forEach(function (Hf) { var KH = Kleber(); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(dorfMat()); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
+    HOEFE.forEach(function (Hf) { var KH = Kleber(); KH.gruen = neuesGruen(Hf.x); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(dorfMat()); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
     // ----- das Gestüt Sonnenwiese von außen (in js/fahrt.js gibt es es mit allen Einzelheiten: o.gestuet = false) -----
     if (o.gestuet !== false) baueGestuetKulisse(G, sperre);
     // ----- Windmühle nördlich vom Hof (im Hof baut sie js/hoftag.js mit drehenden Flügeln) -----
@@ -1110,18 +1178,22 @@ var LAND = (function () {
     K.form(walzenForm, 0xf4f1e8, px - 4, py + 9, pz - 2, 0, 0, 0, 0.2, 18, 0.2);
     K.form(new THREE.TorusGeometry(1.4, 0.25, 6, 14), 0x2f7d3a, px - 4, py + 15.5, pz - 2, 0, Math.PI / 2, 0);
     [0xe8413c, 0x2a6fd6, 0xf5c518, 0xffffff].forEach(function (f, n) { var w = n * 1.57; K.form(kastenForm, f, px - 4 + Math.cos(w) * 1.0, py + 13.5, pz - 2 + Math.sin(w) * 1.0, w, 0, 0.25, 0.08, 4, 0.25); });
-    K.form(walzenForm, 0x6b4a2a, px + 1, py + 1.6, pz - 7, 0, 0, 0, 0.5, 3.2, 0.5);
-    K.form(kugelForm, 0x4a9c40, px + 1, py + 5.6, pz - 7, 0, 0, 0, 3.6, 3.2, 3.6);
+    K.gruen.baeume.push([px + 1, py - 0.1, pz - 7, 1.75, 0, 1]); K.form(walzenForm, 0x9a9488, px + 1, py + 0.2, pz - 7, 0, 0, 0, 1.6, 0.4, 1.6); K.form(walzenForm, 0x5f8f3f, px + 1, py + 0.24, pz - 7, 0, 0, 0, 1.4, 0.4, 1.4);      // die Dorflinde
     [[3, 6, 0], [-3, 6, 0], [7, -3, 1.57]].forEach(function (bk) { K.kasten(1.8, 0.1, 0.45, 0x9a6b3f, 0, 0.45, 0, px + bk[0], py, pz + bk[1], bk[2]); K.kasten(1.8, 0.45, 0.08, 0x9a6b3f, 0, 0.75, -0.2, px + bk[0], py, pz + bk[1], bk[2]); });
     sperre(px + 5, pz + 3, 1.8); sperre(px - 4, pz - 2, 0.4); sperre(px + 1, pz - 7, 0.7);
     // Kirche
     if (P.kirche) {
       var kx = P.kirche.x, kz = P.kirche.z, kd = P.kirche.dreh, ky = hoeheOhne(kx, kz), weiss = 0xf3ead8;
       K.kasten(10, 8, 20, weiss, 0, 4, 0, kx, ky, kz, kd);
-      K.form(dachForm(), 0x8a3324, kx, ky + 8, kz, kd + Math.PI / 2, 0, 0, 21, 5, 11);
-      for (var f = -3; f <= 3; f += 2) [-1, 1].forEach(function (s) { K.kasten(0.12, 3.2, 1.1, 0x2f4a66, s * 5.03, 4.6, f * 2.4, kx, ky, kz, kd); });
+      satteldach(K, kx, ky + 8, kz, kd + Math.PI / 2, 20, 6.4, 10, 0x9a3f2c, weiss, 1.2);
+      K.kasten(10.4, 0.8, 20.4, 0xa9a294, 0, 0.4, 0, kx, ky, kz, kd); K.kasten(6.5, 1.2, 6.5, 0xa9a294, 0, 0.6, -12.8, kx, ky, kz, kd);
+      [-9.6, -4.8, 0, 4.8, 9.6].forEach(function (f2) { [-1, 1].forEach(function (s) { K.kasten(0.7, 6.4, 0.7, 0xe2d8c4, s * 5.2, 3.2, f2, kx, ky, kz, kd); }); });      // Strebepfeiler
+      K.kasten(6.7, 0.4, 6.7, 0xe2d8c4, 0, 14, -12.8, kx, ky, kz, kd); K.kasten(6.9, 0.5, 6.9, 0xe2d8c4, 0, 21.9, -12.8, kx, ky, kz, kd);
+      [[0, -15.84, 1, 0.1], [0, -9.76, 1, 0.1], [3.04, -12.8, 0.1, 1], [-3.04, -12.8, 0.1, 1]].forEach(function (f2) { [-0.75, 0.75].forEach(function (o2) { K.kasten(f2[2] === 1 ? 0.8 : 0.1, 1.7, f2[2] === 1 ? 0.1 : 0.8, 0x3a3f4a, f2[0] + (f2[2] === 1 ? o2 : 0), 20.2, f2[1] + (f2[2] === 1 ? 0 : o2), kx, ky, kz, kd); }); });      // Schallfenster der Glocken
+      for (var f = -3; f <= 3; f += 2) [-1, 1].forEach(function (s) { K.kasten(0.1, 3.6, 1.5, 0xe2d8c4, s * 5.02, 4.6, f * 2.4, kx, ky, kz, kd); K.kasten(0.12, 3.2, 1.1, 0x2f4a66, s * 5.03, 4.6, f * 2.4, kx, ky, kz, kd); K.kasten(0.14, 3.2, 0.08, 0xe2d8c4, s * 5.04, 4.6, f * 2.4, kx, ky, kz, kd); K.kasten(0.14, 0.08, 1.1, 0xe2d8c4, s * 5.04, 5.2, f * 2.4, kx, ky, kz, kd); });
       K.kasten(6, 22, 6, weiss, 0, 11, -12.8, kx, ky, kz, kd);
-      K.kasten(2.4, 2.4, 0.1, 0xffffff, 0, 17, -15.85, kx, ky, kz, kd); K.kasten(1.9, 1.9, 0.12, 0x1f2a44, 0, 17, -15.86, kx, ky, kz, kd);
+      K.kasten(2.4, 2.4, 0.1, 0xffffff, 0, 17, -15.85, kx, ky, kz, kd); K.kasten(1.9, 1.9, 0.12, 0x1f2a44, 0, 17, -15.86, kx, ky, kz, kd); K.kasten(0.1, 0.8, 0.14, 0xe9c65a, 0, 17.35, -15.88, kx, ky, kz, kd); K.kasten(0.6, 0.1, 0.14, 0xe9c65a, -0.28, 17, -15.88, kx, ky, kz, kd);
+      K.kasten(2.3, 3.7, 0.12, 0xe2d8c4, 0, 1.85, -15.83, kx, ky, kz, kd); K.kasten(3.2, 0.3, 1.4, 0xb3aca0, 0, 0.15, -16.4, kx, ky, kz, kd);
       K.kasten(1.6, 3.2, 0.14, 0x6b3f22, 0, 1.6, -15.85, kx, ky, kz, kd);
       var cs = Math.cos(kd), sn = Math.sin(kd), tx = kx + (-12.8) * sn, tz = kz + (-12.8) * cs;
       K.form(new THREE.ConeGeometry(4.6, 10, 4), 0x5b6f8f, tx, ky + 27, tz, kd + Math.PI / 4);
@@ -1136,15 +1208,21 @@ var LAND = (function () {
       else {       sperre(hx, hz, rr * 0.75); sperre(hx + Math.cos(dreh) * M.b * 0.32, hz - Math.sin(dreh) * M.b * 0.32, rr * 0.6); sperre(hx - Math.cos(dreh) * M.b * 0.32, hz + Math.sin(dreh) * M.b * 0.32, rr * 0.6); }
       // Vorgarten mit Zaun oder Hecke
       var vor = M.t / 2 + 2.6, zaunF = zuf() < 0.5 ? 0xf4f1e8 : 0x8a5a33, hecke = zuf() < 0.4;
+      function da(lx, lz) { return [hx + lx * Math.cos(dreh) + lz * Math.sin(dreh), hz - lx * Math.sin(dreh) + lz * Math.cos(dreh)]; }
       [-1, 1].forEach(function (s2) {
         var lx = s2 * (M.b / 4 + 1.2);
-        if (hecke) K.kasten(M.b / 2 - 1.6, 0.9, 0.7, 0x3f7f35, lx, 0.45, vor, hx, hy + 0.15, hz, dreh);
+        if (hecke) for (var hk = 0, hl = M.b / 2 - 1.6, hn = Math.max(2, Math.round(hl / 0.75)); hk < hn; hk++) { var hp = da(lx - hl / 2 + (hk + 0.5) * hl / hn, vor); K.gruen.B.busch(hp[0], hp[1], 0.95, hy + 0.1); }
         else { K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.75, vor, hx, hy + 0.15, hz, dreh); K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.35, vor, hx, hy + 0.15, hz, dreh); for (var p2 = 0; p2 < 5; p2++) K.kasten(0.1, 0.95, 0.06, zaunF, lx - (M.b / 4 - 0.8) + p2 * (M.b / 2 - 1.6) / 4, 0.47, vor, hx, hy + 0.15, hz, dreh); }
       });
       // Gartenweg von der Haustür zur Straße, Blumen im Vorgarten, manchmal ein Apfelbaum hinter dem Haus
       K.kasten(1.3, 0.06, 4.4, 0xc9bfa8, 0, 0.2, M.t / 2 + 2.2, hx, hy, hz, dreh);
-      for (var bl = 0; bl < 6; bl++) K.kasten(0.35, 0.3, 0.35, [0xe8413c, 0xf5c518, 0xe84393, 0xffffff, 0x9b59b6][bl % 5], (bl % 2 ? 1 : -1) * (1.3 + zuf() * (M.b / 2 - 2)), 0.15, M.t / 2 + 0.6 + zuf() * 1.4, hx, hy + 0.15, hz, dreh);
-      if (zuf() < 0.5) { var ax = hx - Math.sin(dreh) * (M.t / 2 + 2.6), az = hz - Math.cos(dreh) * (M.t / 2 + 2.6); K.form(walzenForm, 0x6b4a2a, ax, hy + 1.1, az, 0, 0, 0, 0.22, 2.2, 0.22); K.form(kugelForm, 0x5aa648, ax, hy + 3.0, az, 0, 0, 0, 1.8, 1.5, 1.8); for (var ap = 0; ap < 5; ap++) K.form(kugelForm, 0xd6302a, ax + (zuf() - 0.5) * 2.6, hy + 2.6 + zuf() * 1.2, az + (zuf() - 0.5) * 2.6, 0, 0, 0, 0.14, 0.14, 0.14); sperre(ax, az, 0.4); }
+      for (var bl = 0; bl < 6; bl++) {
+        var bf = [0xe8413c, 0xf5c518, 0xe84393, 0xffffff, 0x9b59b6][bl % 5], bp = da((bl % 2 ? 1 : -1) * (1.3 + zuf() * (M.b / 2 - 2)), M.t / 2 + 0.6 + zuf() * 1.4);
+        for (var b3 = 0; b3 < 4; b3++) K.gruen.B.blume(bp[0] + Math.cos(b3 * 1.7) * 0.2, bp[1] + Math.sin(b3 * 1.7) * 0.2, bf, 1.5, hy + 0.14);
+        K.gruen.B.halme(bp[0], bp[1], 0.9, null, hy + 0.14);
+      }
+      [[-1, -1], [1, -1], [1, 1]].forEach(function (e3, n3) { var gp = da(e3[0] * (M.b / 2 + 0.55), e3[1] * (M.t / 2 + 0.3)); if (n3 % 2) K.gruen.B.busch(gp[0], gp[1], 1.0, hy + 0.1); else for (var g3 = 0; g3 < 3; g3++) K.gruen.B.halme(gp[0] + g3 * 0.25, gp[1] - g3 * 0.2, 1.2, null, hy + 0.12); });
+      if (zuf() < 0.5) { var ax = hx - Math.sin(dreh) * (M.t / 2 + 2.6), az = hz - Math.cos(dreh) * (M.t / 2 + 2.6); K.gruen.baeume.push([ax, hy, az, 1.0, 6, dreh]); for (var ap = 0; ap < 15; ap++) zuf(); sperre(ax, az, 0.4); }      // (15-mal würfeln wie früher für die Äpfel, damit der Wald dahinter gleich bleibt)
     });
     // Laternen an der Straße
     P.laternen.forEach(function (q) {
@@ -1167,6 +1245,20 @@ var LAND = (function () {
     return [{ name: 'Wohnhaus', art: 'haus', R: R(-10, -8, 12, 9) }, { name: 'Scheune', art: 'haus', R: R(12, -6, 16, 11, Math.PI / 2) }, { name: 'Stall', art: 'haus', R: R(0, 12, 22, 8) },
       { name: 'Silos', art: 'haus', R: R(24, 6, 10, 10) }, { name: 'Weide', art: 'weide', R: R(0, 41, 56, 38) }];
   }
+  // eine Kuh aus runden Formen; frisst = Kopf unten im Gras
+  function kuh(K, x, y, z, w, fell, frisst) {
+    var hell = fell === 0xf4f1e8, fleck = hell ? 0x2e2a28 : 0xf4f1e8, cs = Math.cos(w), sn = Math.sin(w), ky = frisst ? 0.42 : 1.55, kz = frisst ? 1.45 : 1.5;
+    function k(form, f, lx, ly, lz, a, b, c, rx) { K.form(form, f, x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs, w, 0, 0, a, b, c); }
+    k(kugelForm, fell, 0, 1.12, 0, 0.47, 0.48, 1.02); k(kugelForm, fell, 0, 1.2, 0.55, 0.42, 0.44, 0.55); k(kugelForm, fell, 0, 1.2, -0.65, 0.42, 0.4, 0.45);
+    k(kugelForm, fleck, 0.1, 1.2, 0.12, 0.42, 0.42, 0.4); k(kugelForm, fleck, -0.12, 1.24, -0.55, 0.36, 0.38, 0.32);
+    k(kugelForm, fell, 0, (1.35 + ky) / 2, (0.95 + kz) / 2, 0.21, frisst ? 0.5 : 0.28, 0.36);                          // Hals
+    k(kugelForm, fleck, 0, ky, kz, 0.19, 0.21, 0.32); k(kugelForm, 0xe8b8a4, 0, ky - 0.07, kz + 0.25, 0.14, 0.12, 0.13);   // Kopf und Maul
+    [-1, 1].forEach(function (s) {
+      k(kugelForm, fell, s * 0.27, ky + 0.09, kz - 0.14, 0.13, 0.06, 0.05); k(kastenForm, 0xe9e0c8, s * 0.12, ky + 0.25, kz - 0.12, 0.05, 0.16, 0.05);
+      [0.62, -0.68].forEach(function (lz) { k(walzenForm, fell, s * 0.27, 0.48, lz, 0.095, 0.8, 0.095); k(walzenForm, 0x3a2a1c, s * 0.27, 0.06, lz, 0.105, 0.12, 0.105); });
+    });
+    k(kugelForm, 0xe8b8a4, 0, 0.72, -0.42, 0.2, 0.15, 0.2); k(kastenForm, fell, 0, 0.95, -1.08, 0.05, 0.75, 0.05); k(kugelForm, fleck, 0, 0.55, -1.08, 0.07, 0.13, 0.07);
+  }
   function baueBauernhof(K, Hf, sperre, G) {
     var x = Hf.x, z = Hf.z, d = Hf.dreh, y = hoeheOhne(x, z) - 0.15, cs = Math.cos(d), sn = Math.sin(d);
     function welt(lx, lz) { return [x + lx * cs + lz * sn, z - lx * sn + lz * cs]; }
@@ -1176,7 +1268,10 @@ var LAND = (function () {
     [[12, -12], [12, -6], [12, 0]].forEach(function (p) { var q = welt(p[0], p[1]); sperre(q[0], q[1], 6); });
     var st = welt(0, 12); K.kasten(22, 3.6, 8, 0xf4ecdc, 0, 1.8, 0, st[0], y, st[1], d);
     for (var i = 0; i < 7; i++) K.kasten(1.0, 0.6, 0.1, 0x2f4a66, -9 + i * 3, 2.6, -4.03, st[0], y, st[1], d);
-    K.form(dachForm(), 0x8a3324, st[0], y + 3.6, st[1], d, 0, 0, 23, 2.6, 9);
+    satteldach(K, st[0], y + 3.6, st[1], d, 22, 3.2, 8, 0x9a3f2c, 0xf4ecdc, 1.2);
+    for (i = 0; i <= 11; i++) [-1, 1].forEach(function (u) { K.kasten(0.2, 3.6, 0.08, 0x5a3a22, -11 + i * 2, 1.8, u * 4.03, st[0], y, st[1], d); });
+    [-1, 1].forEach(function (u) { K.kasten(22.1, 0.2, 0.08, 0x5a3a22, 0, 3.5, u * 4.03, st[0], y, st[1], d); K.kasten(22.1, 0.2, 0.08, 0x5a3a22, 0, 0.5, u * 4.03, st[0], y, st[1], d); });
+    [-4, 4].forEach(function (u) { K.kasten(1.9, 2.4, 0.16, 0x6b3f22, u, 1.2, -4.04, st[0], y, st[1], d); K.kasten(1.9, 0.1, 0.18, 0xf4f1e8, u, 1.25, -4.05, st[0], y, st[1], d); });
     [-8, -3, 3, 8].forEach(function (lx) { var q = welt(lx, 12); sperre(q[0], q[1], 4.5); });
     [[22, 8], [26, 4]].forEach(function (p) { var q = welt(p[0], p[1]); silo(K, q[0], y, q[1]); sperre(q[0], q[1], 3); });
     // Misthaufen, Heustapel, Holzstapel, Zaun der Weide
@@ -1197,10 +1292,7 @@ var LAND = (function () {
     // Kühe auf der Weide (einfache Formen)
     for (i = 0; i < 6; i++) {
       var kq = welt(-20 + zuf() * 40, 28 + zuf() * 26), ky = hoeheOhne(kq[0], kq[1]), kr = zuf() * 6.28, fell = zuf() < 0.5 ? 0xf4f1e8 : 0x6b4a2a;
-      K.form(kastenForm, fell, kq[0], ky + 1.1, kq[1], kr, 0, 0, 0.9, 0.8, 1.9);
-      K.form(kastenForm, 0x2a2a2a, kq[0] + Math.sin(kr) * 0.2, ky + 1.35, kq[1] + Math.cos(kr) * 0.2, kr, 0, 0, 0.92, 0.3, 0.7);
-      K.form(kastenForm, fell === 0xf4f1e8 ? 0x2a2a2a : 0xf4f1e8, kq[0] + Math.sin(kr) * 1.15, ky + 1.3, kq[1] + Math.cos(kr) * 1.15, kr, 0, 0, 0.45, 0.45, 0.6);
-      for (var b = 0; b < 4; b++) K.form(kastenForm, 0x3a2a1c, kq[0] + Math.sin(kr) * (b < 2 ? 0.7 : -0.7) + Math.cos(kr) * (b % 2 ? 0.3 : -0.3), ky + 0.35, kq[1] + Math.cos(kr) * (b < 2 ? 0.7 : -0.7) - Math.sin(kr) * (b % 2 ? 0.3 : -0.3), kr, 0, 0, 0.16, 0.7, 0.16);
+      kuh(K, kq[0], ky, kq[1], kr, fell, i % 3 === 0);
       sperre(kq[0], kq[1], 1.2);
     }
     // Hofschild an der Einfahrt
