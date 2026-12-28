@@ -213,54 +213,36 @@ WELTEN.hof = (function () {
   }
 
   function baueStall() {
-    var HOLZ = 0x9a6b3f, HOLZ_D = 0x7a4a2a, WAND = 0xe9dcc3, H = 2.9;
-    var g = STALL.gang;
+    // Wie der Stall aussieht, steht in js/stall.js. Hier steht, wo man nicht durchkann, und alles, was sich im Spiel ändert (Hafer, Heu, Stroh).
+    var g = STALL.gang, H = STALLHAUS.baue(szene, STALL);
+    dach = H.dach; suedWand = H.sued;
+    function sperre(x0, z0, x1, z1) { waende.push([Math.min(x0, x1) - 0.09, Math.min(z0, z1) - 0.09, Math.max(x0, x1) + 0.09, Math.max(z0, z1) + 0.09]); }
     // Aussenwaende
-    wand(STALL.x0, STALL.z0, STALL.x1, STALL.z0, H, WAND);
-    wand(STALL.x0, STALL.z1, STALL.x1, STALL.z1, 1.2, WAND);
-    suedWand = wand(STALL.x0, STALL.z1, STALL.x1, STALL.z1, H - 1.2, WAND, null, true);
-    suedWand.position.y = 1.2 + (H - 1.2) / 2;
-    [STALL.x0, STALL.x1].forEach(function (x) {
-      wand(x, STALL.z0, x, -g, H, WAND); wand(x, g, x, STALL.z1, H, WAND);
-      BAU.kasten(0.3, 0.3, 2 * g + 0.4, HOLZ_D, szene, x, H - 0.15, 0);       // Sturz ueber dem Tor
-    });
+    sperre(STALL.x0, STALL.z0, STALL.x1, STALL.z0); sperre(STALL.x0, STALL.z1, STALL.x1, STALL.z1);
+    [STALL.x0, STALL.x1].forEach(function (x) { sperre(x, STALL.z0, x, -g); sperre(x, g, x, STALL.z1); });
     // Boxen: 3 im Norden, 3 im Sueden
     for (var i = 0; i < 6; i++) {
       var nord = i < 3, xc = -10 + 4 * (i % 3), v = nord ? -1 : 1;
       var zVorn = v * g, zHinten = nord ? STALL.z0 : STALL.z1;
-      var front = new THREE.Group(); szene.add(front);      // wird beim Pflegen ausgeblendet
-      wand(xc - 2, zVorn, xc - 0.8, zVorn, 1.4, HOLZ, front);
-      wand(xc + 0.8, zVorn, xc + 2, zVorn, 1.4, HOLZ, front);
-      // Gitter oben
-      for (var s = 0; s < 2; s++) {
-        var gx0 = s ? xc + 0.8 : xc - 2;
-        for (var k = 0; k < 5; k++) BAU.walze(0.02, 0.02, 0.7, 0x555555, front, gx0 + 0.12 + k * 0.24, 1.75, zVorn, 6);
-        BAU.kasten(1.2, 0.06, 0.08, HOLZ_D, front, gx0 + 0.6, 2.12, zVorn);
-      }
-      if (i % 3 < 2) wand(xc + 2, zVorn, xc + 2, zHinten, 1.7, HOLZ);
-      // Trog (links hinten) und Heuraufe (rechts hinten)
+      sperre(xc - 2, zVorn, xc - 0.8, zVorn); sperre(xc + 0.8, zVorn, xc + 2, zVorn);
+      if (i % 3 < 2) sperre(xc + 2, zVorn, xc + 2, zHinten);
+      // Hafer im Trog (links hinten) und Heu in der Raufe (rechts hinten): zu sehen, wenn etwas drin ist
       var zt = zHinten - v * 0.55;
-      var trog = new THREE.Group(); trog.position.set(xc - 1.4, 0, zt); szene.add(trog);
-      BAU.kasten(0.9, 0.3, 0.5, 0x6b6f76, trog, 0, 0.75, 0);
-      BAU.kasten(0.1, 0.6, 0.1, 0x55595f, trog, -0.35, 0.3, 0); BAU.kasten(0.1, 0.6, 0.1, 0x55595f, trog, 0.35, 0.3, 0);
-      var hafer = BAU.kasten(0.78, 0.06, 0.4, 0xd9b96a, trog, 0, 0.9, 0); hafer.visible = false;
-      var raufe = new THREE.Group(); raufe.position.set(xc + 1.4, 0, zHinten - v * 0.3); szene.add(raufe);
-      for (var st = 0; st < 6; st++) { var stange = BAU.walze(0.02, 0.02, 0.9, 0x55595f, raufe, -0.4 + st * 0.16, 1.5, -v * 0.18, 6); stange.rotation.x = v * 0.35; }
-      BAU.kasten(0.95, 0.05, 0.05, 0x55595f, raufe, 0, 1.92, -v * 0.33);
-      var heu = BAU.netz(new THREE.DodecahedronGeometry(0.42, 0), 0xcdb65a, raufe, 0, 1.55, -v * 0.05); heu.scale.set(1.05, 0.9, 0.5); heu.visible = false;
+      var hafer = BAU.kasten(0.68, 0.06, 0.32, 0xd9b96a, szene, xc - 1.4, 1.0, zt); hafer.visible = false;
+      var HK = FORMEN.Kleber(), hz = FORMEN.zufall(i + 3);
+      HK.farbe(0xd3bd62).knubbel(0.4, 0, 0, 0, 0.35, 1, 0.8, i);
+      for (var hh = 0; hh < 34; hh++) { var hw = hz() * 6.28, hr = 0.2 + hz() * 0.2, hy = hz() * 0.5 - 0.28; HK.farbe([0xe6d27c, 0xc4ae55, 0xb9b45c][hh % 3]).stab([Math.cos(hw) * hr, hy, Math.sin(hw) * hr], [Math.cos(hw) * (hr + 0.2), hy + hz() * 0.24 - 0.14, Math.sin(hw) * (hr + 0.2)], 0.008, 3); }
+      var heu = HK.netz(null, false); heu.position.set(xc + 1.4, 1.68, zHinten - v * 0.36); heu.scale.set(1.05, 1, 0.55); szene.add(heu); heu.visible = false;
       // Einstreu: ein welliges Strohbett mit vielen losen Halmen (js/streu.js), frisch dick und golden, alt platt und braun
       var stroh = STREU.einstreu(szene, xc, (zVorn + zHinten) / 2, 3.7, 4.7);
-      boxen.push({ nr: i, xc: xc, v: v, zVorn: zVorn, zHinten: zHinten, zc: (zVorn + zHinten) / 2, pferd: null, front: front, hafer: hafer, heu: heu, stroh: stroh, mist: [],
+      boxen.push({ nr: i, xc: xc, v: v, zVorn: zVorn, zHinten: zHinten, zc: (zVorn + zHinten) / 2, pferd: null, front: H.fronten[i], hafer: hafer, heu: heu, stroh: stroh, mist: [],
         trog: [xc - 1.4, zt], raufe: [xc + 1.4, zHinten - v * 0.5] });
     }
     // Trennwand zu den Raeumen und die Raeume selbst
-    wand(0, STALL.z0, 0, -g, H, WAND); wand(0, g, 0, STALL.z1, H, WAND);
-    [-1, 1].forEach(function (v) {
-      wand(0, v * g, 3.1, v * g, H, WAND); wand(4.9, v * g, STALL.x1, v * g, H, WAND);
-      BAU.kasten(1.8, 0.5, 0.2, WAND, szene, 4, H - 0.25, v * g);
-    });
-    var t1 = BAU.tafel('Vorratsraum', 0.38, { farbe: '#7a3b12' }); t1.position.set(4, 2.3, -g + 0.12); szene.add(t1);
-    var t2 = BAU.tafel('Reitladen', 0.38, { farbe: '#7a3b12' }); t2.position.set(4, 2.3, g - 0.12); t2.rotation.y = Math.PI; szene.add(t2);
+    sperre(0, STALL.z0, 0, -g); sperre(0, g, 0, STALL.z1);
+    [-1, 1].forEach(function (v) { sperre(0, v * g, 3.1, v * g); sperre(4.9, v * g, STALL.x1, v * g); });
+    var t1 = BAU.tafel('Vorratsraum', 0.38, { farbe: '#7a3b12' }); t1.position.set(4, 2.68, -g + 0.16); szene.add(t1);
+    var t2 = BAU.tafel('Reitladen', 0.38, { farbe: '#7a3b12' }); t2.position.set(4, 2.68, g - 0.16); t2.rotation.y = Math.PI; szene.add(t2);
     // Vorratsraum: Hafersaecke, Heuballen, Moehrenkiste
     var F = ORT.futter;
     for (var sa = 0; sa < 3; sa++) { var sack = BAU.netz(new THREE.CapsuleGeometry(0.28, 0.4, 4, 8), 0xd8c08a, szene, F.hafer[0] - 0.35 + sa * 0.38, 0.45 + (sa === 1 ? 0.05 : 0), F.hafer[1] - 0.2); sack.rotation.z = (sa - 1) * 0.12; }
@@ -280,29 +262,8 @@ WELTEN.hof = (function () {
     });
     STUBEN.baue(szene, waende, kreise);          // Einrichtung für Vorratsraum und Reitladen (js/stuben.js)
     MODELLE3D.setze('theke', szene, { x: 4, z: 5.78, dreh: Math.PI / 2, masse: [1.3, 2.3, 4.3], statt: thekeAlt, schatten: false });
-    // Dach (wird ausgeblendet, wenn man im Stall ist)
-    dach = new THREE.Group(); szene.add(dach);
-    var breit = STALL.x1 - STALL.x0 + 1.2, tief = (STALL.z1 - STALL.z0) / 2 + 0.7, hoch = 2.4;
-    var schraeg = Math.hypot(tief, hoch);
-    [-1, 1].forEach(function (v) {
-      var d = BAU.kasten(breit, 0.14, schraeg, 0xa9432f, dach, (STALL.x0 + STALL.x1) / 2, H + hoch / 2, v * tief / 2);
-      d.rotation.x = v * Math.atan2(hoch, tief);
-    });
-    [STALL.x0, STALL.x1].forEach(function (x) {
-      var giebel = new THREE.Shape(); giebel.moveTo(-tief + 0.6, 0); giebel.lineTo(tief - 0.6, 0); giebel.lineTo(0, hoch - 0.2); giebel.closePath();
-      var gm = BAU.netz(new THREE.ShapeGeometry(giebel), new THREE.MeshStandardMaterial({ color: WAND, side: THREE.DoubleSide, roughness: 0.9 }), dach, x, H, 0);
-      gm.rotation.y = Math.PI / 2;
-    });
-    var dachAlt = dach.children.slice();
-    var schild = BAU.tafel('🐴 Stall', 0.7, { farbe: '#7a3b12' }); schild.position.set(STALL.x1 + 0.12, 3.6, 0); schild.rotation.y = Math.PI / 2; dach.add(schild);
-    // Stall von aussen als 3D-Modell (nur sichtbar, solange man draussen ist)
-    MODELLE3D.setze('stall', dach, { x: (STALL.x0 + STALL.x1) / 2, z: 0, masse: [21.8, 6.8, 16.4], statt: dachAlt, fertig: function (gr, k) {
-      schild.position.set(STALL.x1 + 0.9, 4.3, 0);
-      // Das Modell hat nur an einer Seite ein Tor: die Osthälfte gespiegelt noch einmal als Westhälfte nehmen
-      var mitte = (STALL.x0 + STALL.x1) / 2, k2 = k.clone(); k2.scale.x = -k.scale.x; gr.add(k2);
-      function halb(o, ebene) { o.traverse(function (t) { if (t.isMesh) { t.material = t.material.clone(); t.material.clippingPlanes = [ebene]; t.material.clipShadows = true; } }); }
-      halb(k, new THREE.Plane(new THREE.Vector3(1, 0, 0), -mitte)); halb(k2, new THREE.Plane(new THREE.Vector3(-1, 0, 0), mitte));
-    } });
+    // Schilder über den beiden Toren (gehören zum Dach und verschwinden mit ihm)
+    [[STALL.x1 + 0.35, Math.PI / 2], [STALL.x0 - 0.35, -Math.PI / 2]].forEach(function (e) { var schild = BAU.tafel('🐴 Pferdestall', 0.62, { farbe: '#7a3b12' }); schild.position.set(e[0], 3.12, 0); schild.rotation.y = e[1]; dach.add(schild); });
     waende.push([STALL.x0, STALL.z0 - 0.75, STALL.x1, STALL.z0], [STALL.x0, STALL.z1, STALL.x1, STALL.z1 + 0.75]);
   }
 
