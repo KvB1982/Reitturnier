@@ -137,15 +137,21 @@ function klebeStange(K, farben, laenge) {
 }
 
 // Baut ein Hindernis. Die Gruppe schaut mit +Z in Reitrichtung (rechts vom Reiter ist also -X).
-// Rueckgabe: { gruppe, fallTeile: [...], hoehe, tiefe, blass() }   blass = halb durchsichtig (nach einer Verweigerung)
-function baueHindernis(art, hoehe, nr) {
+// Rueckgabe: { gruppe, fallTeile: [...], hoehe, tiefe, blass() }   (schlank: fallTeile ist leer)   blass = halb durchsichtig (nach einer Verweigerung)
+// schlank = true: weniger Dreiecke, für den Hof (dort sieht man die Hindernisse meist von weitem und nie beim Springen selbst)
+function baueHindernis(art, hoehe, nr, schlank) {
   var name = art === 'mauer' ? 'burg' : THEMEN.reihe[(nr - 1) % THEMEN.reihe.length], T = THEMEN[name];
-  var gruppe = new THREE.Group(), netze = [], fallTeile = [], K = FORMEN.Kleber(), zf = FORMEN.zufall(nr * 131 + 7);
+  var gruppe = new THREE.Group(), netze = [], fallTeile = [], K = FORMEN.Kleber(schlank), zf = FORMEN.zufall(nr * 131 + 7);
   var halb = STANGEN_LAENGE / 2, farbig = T.stange, umgekehrt = [T.stange[1], T.stange[0]];
 
   function dazu(k) { var m = k.netz(); gruppe.add(m); netze.push(m); return m; }
-  // ein Teil, das herunterfallen kann (eigene Form, damit es sich bewegen kann)
-  function faellt(k, x, y, z, neigung) { var m = dazu(k); m.position.set(x, y, z); m.rotation.z = neigung || 0; m.userData.ruheZ = 0; fallTeile.push(m); }
+  // ein Teil, das herunterfallen kann (eigene Form, damit es sich bewegen kann). bau(Kleber) baut es.
+  // Auf dem Hof fällt nichts herunter: Dort wird es gleich mit festgeklebt und spart einen Zeichenaufruf.
+  function faellt(bau, x, y, z, neigung) {
+    if (schlank) { K.an({ x: x, y: y, z: z, dz: neigung || 0 }, bau); return; }
+    var k = FORMEN.Kleber(); bau(k); var m = dazu(k); m.position.set(x, y, z); m.rotation.z = neigung || 0; m.userData.ruheZ = 0; fallTeile.push(m);
+  }
+  function stangeLose(bunt) { return function (k) { klebeStange(k, bunt); }; }
   // Ständer mit Lochschiene, Fuß und Auflagen für die Stangen
   function staender(z, h, hoehen, mitFang) {
     [-1, 1].forEach(function (s) {
@@ -177,7 +183,7 @@ function baueHindernis(art, hoehe, nr) {
   function stangeFest(y, z, bunt) { K.an({ y: y, z: z }, function () { klebeStange(K, bunt); }); }
   function steilsprung(z, h, mitFang, kastenZ) {
     var hoehen = [h], y = h - 0.27, p = Math.max(1.55, h + 0.5);
-    faellt(klebeStange(FORMEN.Kleber(), farbig), 0, h, z);
+    faellt(stangeLose(farbig), 0, h, z);
     if (y > 0.36) { stangeFest(y, z, umgekehrt); hoehen.push(y); y -= 0.27; }
     if (y > 0.4) planke(y, z, 0.2);
     staender(z, mitFang ? p + 0.15 : Math.max(1.1, h + 0.3), hoehen, mitFang);
@@ -188,8 +194,8 @@ function baueHindernis(art, hoehe, nr) {
   var tiefe = 0.2, oben;
   if (art === 'kreuz') {
     var n = Math.atan2(hoehe + 0.25 - 0.15, STANGEN_LAENGE), m = (hoehe + 0.4) / 2;
-    faellt(klebeStange(FORMEN.Kleber(), farbig), 0, m, -0.056, n);
-    faellt(klebeStange(FORMEN.Kleber(), umgekehrt), 0, m, 0.056, -n);
+    faellt(stangeLose(farbig), 0, m, -0.056, n);
+    faellt(stangeLose(umgekehrt), 0, m, 0.056, -n);
     staender(0, 1.7, [hoehe + 0.2, 0.22], true); oben = 1.73;
     stangeFest(0.055, -0.5, umgekehrt);
     [-1, 1].forEach(function (s) { FORMEN.blumenkasten(K, 0.7, s * 1.08, 0, 0.32, T.kasten, T.blumen, zf); });
@@ -207,9 +213,8 @@ function baueHindernis(art, hoehe, nr) {
       K.farbe([0xb5523a, 0xa84a35, 0xc06245, 0x9c4430][Math.floor(zf() * 4)], 0.9 + zf() * 0.2).kasten(x1 - x0 - 0.018, rh - 0.018, 0.47, (x0 + x1) / 2, rh * (r + 0.5), 0);
     }
     for (k = 0; k < 5; k++) {        // die Decksteine liegen lose obenauf
-      var D = FORMEN.Kleber(), b = B / 5 - 0.02;
-      D.farbe(0xf3ead6, 0.96 + zf() * 0.06).kasten(b, 0.07, 0.56, 0, -0.025, 0, 0.018).an({ x: -b / 2 + 0.01, dz: -Math.PI / 2, sx: 0.42 }, function () { D.dreh([[0, 0], [0.2, 0], [0.225, 0.02], [0.225, b - 0.04], [0.2, b - 0.02], [0, b - 0.02]], 14); });
-      faellt(D, -B / 2 + (k + 0.5) * B / 5, hoehe - 0.05, 0);
+      var b = B / 5 - 0.02, hell = 0.96 + zf() * 0.06;
+      faellt(function (D) { D.farbe(0xf3ead6, hell).kasten(b, 0.07, 0.56, 0, -0.025, 0, 0.018).an({ x: -b / 2 + 0.01, dz: -Math.PI / 2, sx: 0.42 }, function () { D.dreh([[0, 0], [0.2, 0], [0.225, 0.02], [0.225, b - 0.04], [0.2, b - 0.02], [0, b - 0.02]], 14); }); }, -B / 2 + (k + 0.5) * B / 5, hoehe - 0.05, 0);
     }
     staender(0, 1.55, [], true); oben = 1.6;
     [-1, 1].forEach(function (s) { FORMEN.blumenkasten(K, 0.8, s * 1.0, 0, -0.42, T.kasten, T.blumen, zf); });

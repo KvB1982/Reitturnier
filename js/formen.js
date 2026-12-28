@@ -69,7 +69,8 @@ var FORMEN = (function () {
   var KNUBBEL = {};
   function knubbelForm(fein) { if (!KNUBBEL[fein]) KNUBBEL[fein] = new THREE.IcosahedronGeometry(1, fein).attributes.position.array; return KNUBBEL[fein]; }
 
-  function Kleber() {
+  // schlank = true: weniger Dreiecke (scharfe Kanten, Rundes etwas eckiger) für Sachen, die man meist von weitem sieht
+  function Kleber(schlank) {
     var ort = [], nor = [], far = [], uv = [], ind = [], n = 0;
     var M = new THREE.Matrix4(), NM = new THREE.Matrix3(), spiegel = false, F = new THREE.Color(1, 1, 1);
     var v = new THREE.Vector3(), q = new THREE.Vector3(), eul = new THREE.Euler(), quat = new THREE.Quaternion(), A = new THREE.Matrix4();
@@ -100,7 +101,7 @@ var FORMEN = (function () {
     // Kasten mit abgerundeten Kanten. rund = Breite der Rundung (0 = scharfe Kante, spart Dreiecke)
     K.kasten = function (b, h, t, x, y, z, rund) {
       b /= 2; h /= 2; t /= 2; x = x || 0; y = y || 0; z = z || 0;
-      var f = rund === undefined ? Math.min(0.014, Math.min(b, h, t) * 0.45) : rund, E = [[], [], []], i, j, k, a, s;
+      var f = schlank ? 0 : rund === undefined ? Math.min(0.014, Math.min(b, h, t) * 0.45) : rund, E = [[], [], []], i, j, k, a, s;
       for (i = 0; i < 8; i++) {
         var X = i & 1 ? 1 : -1, Y = i & 2 ? 1 : -1, Z = i & 4 ? 1 : -1;
         E[0][i] = ecke(x + X * b, y + Y * (h - f), z + Z * (t - f), X, 0, 0);
@@ -131,6 +132,7 @@ var FORMEN = (function () {
     // Gedrehte Form (wie auf der Töpferscheibe): profil = [[Halbmesser, Höhe], …] von unten nach oben.
     K.dreh = function (profil, seg, x, y, z, eckig) {
       x = x || 0; y = y || 0; z = z || 0; seg = seg || 10;
+      if (schlank) seg = Math.min(seg, Math.max(6, Math.round(seg * 0.7)));
       var i, k, reihe = [], P = profil, m = P.length;
       function norm(i0, i1) { var dr = P[i1][0] - P[i0][0], dy = P[i1][1] - P[i0][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; }
       if (eckig) {
