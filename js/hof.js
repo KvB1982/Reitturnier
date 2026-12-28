@@ -804,7 +804,7 @@ WELTEN.hof = (function () {
       var art = P.ort === 'kind' ? P.kindArt : P.ort, Z = P.ort === 'kind' ? P.kind : S;
       if (art === 'box') {
         P.frisst = Math.max(0, P.frisst - dt);
-        var tief = P.frisst > 0 ? 0.85 + Math.sin(zeit * 6) * 0.08 : P.st.krank ? 0.5 : 0;
+        var tief = P.frisst > 0 ? (GANGART.an ? 0.56 : 0.85) + Math.sin(zeit * 6) * 0.06 : P.st.krank ? 0.5 : 0;
         P.blick += (tief - P.blick) * Math.min(1, dt * 3);
         t.setzeKopfTief(P.blick);
         P.gang = 'steh';

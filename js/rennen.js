@@ -179,7 +179,7 @@ WELTEN.rennen = (function () {
     w.position.set(p.x, 0, p.z);
     w.rotation.y = p.kurs;
     var st = Math.min(1, h.v / 9);
-    h.tier.koerper.position.y = Math.abs(Math.sin(h.phase * 0.5)) * 0.07 * st;
+    h.tier.koerper.position.y = GANGART.an ? 0 : Math.abs(Math.sin(h.phase * 0.5)) * 0.07 * st;
     if (h.ki) h.tier.bewege(h.v > 0.3 ? 'galopp' : 'steh', h.phase, st, -1, tick);
     else { h.tier.setzeGang('galopp'); h.tier.koerper.rotation.x = 0; h.tier.koerper.rotation.z = 0; h.tier.bewege(h.phase, st, -1, zeit); }
   }
