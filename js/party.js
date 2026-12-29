@@ -470,7 +470,7 @@ var PARTY = (function () {
     return null;
   }
   function aktionen(vor, S, P) {
-    if (S.reitet || P || !HAEUSER.offen('bauer') || !HAEUSER.stock() || d.stunde < AB || d.stunde >= BIS) return;
+    if (S.reitet || P || !HAEUSER.offen('bauer') || HAEUSER.stock() !== 1 || d.stunde < AB || d.stunde >= BIS) return;
     var s = sperre(); vor(48.4, -21.4, 2.3, s ? null : '🛏️ Bei Lotte übernachten', s ? null : starte, s || undefined);
   }
 

@@ -23,31 +23,19 @@ var DORF = (function () {
   var GEH_TEMPO = 1.25;         // Meter pro Sekunde
 
   // ---------- Die Stände ----------
-  // wer = Name der Stimme in REDEN.SAETZE; dach = die zwei Farben der Markise; kiste = Farben der Ware auf dem Tisch
-  // waren: was = was beim Kauf passiert (siehe kaufe() unten)
+  // wer = Name der Stimme in REDEN.SAETZE; dach = die zwei Farben der Markise
+  // Was es dort zu kaufen gibt, steht in js/marktstand.js (AUSLAGE)
   var STAENDE = {
-    baecker: { schild: '🥨 Bäckerei', wer: 'baeckerin', person: 'Bäckerin Frau Krüger', dach: [0xd9483b, 0xfff6e0], kiste: [0xc98a3c, 0xe0b060, 0x9a5a2a],
-      outfit: { jacke: '#ffffff', hose: '#5a6a8a', stiefel: '#2a1c12', haare: '#8a5a2a', frisur: 'dutt', art: 'frau' },
-      waren: [
-        { id: 'brezel', bild: '🥨', name: 'Eine frische Brezel', text: 'für dich, gleich zum Essen', preis: 2, was: 'essen' },
-        { id: 'kuchen', bild: '🍰', name: 'Ein Blech Streuselkuchen für den Hof', text: 'Alle Hofkinder freuen sich (einmal am Tag)', preis: 8, was: 'kuchen' }] },
-    gemuese: { schild: '🥕 Obst und Gemüse', wer: 'bauer', person: 'Bauer Henning', dach: [0x3f8f3a, 0xfff6e0], kiste: [0xe8742c, 0xd6302a, 0x7ab648],
-      outfit: { jacke: '#4a7a3a', hose: '#3d4046', stiefel: '#2a1c12', haare: '#7a4a2a', frisur: 'kurz', art: 'mann' },
-      waren: [
-        { id: 'moehren', bild: '🥕', name: 'Ein Bund Möhren', text: 'für dein Pferd, es wird gleich satt', preis: 3, was: 'moehren' },
-        { id: 'korb', bild: '🧺', name: 'Ein großer Futterkorb', text: 'Äpfel und Möhren für alle Pferde im Stall', preis: 10, was: 'korb' }] },
-    blumen: { schild: '💐 Blumen', wer: 'blumenfrau', person: 'Blumenfrau Rosi', dach: [0xe84393, 0xfff6e0], kiste: [0xe8413c, 0xf5c518, 0x9b59b6, 0xffffff],
-      outfit: { jacke: '#c2185b', hose: '#4a4a5a', stiefel: '#5a3a1e', haare: '#d9a55a', frisur: 'zopf', art: 'frau' },
-      waren: [
-        { id: 'strauss', bild: '💐', name: 'Ein Blumenstrauß zum Verschenken', text: 'Such aus, wer ihn bekommt. Das gibt Freundschaft!', preis: 5, was: 'strauss' }] },
-    sattler: { schild: '🧵 Sattlerei', wer: 'sattlerin', person: 'Sattlerin Frau Wolter', dach: [0x7a4a2a, 0xe9d8b0], kiste: [0x6b3f22, 0x1abc9c, 0xd11f3a],
-      outfit: { jacke: '#7a5a3a', hose: '#2f3a4a', stiefel: '#2a1c12', haare: '#3a2a1c', frisur: 'zopf', art: 'frau' },
-      waren: [{ laden: 'sattlerei' }] },
-    imker: { schild: '🍯 Honig', wer: 'imker', person: 'Imker Herr Baumann', dach: [0xf1c40f, 0xfff6e0], kiste: [0xe0a020, 0xf5c518, 0xc98a3c],
-      outfit: { jacke: '#f1e9c9', hose: '#8a8f6a', stiefel: '#2a1c12', haare: '#bdbdbd', frisur: 'kurz', art: 'mann' },
-      waren: [
-        { id: 'honigbrot', bild: '🍯', name: 'Ein Honigbrot', text: 'für dich, gleich zum Essen', preis: 2, was: 'essen' },
-        { id: 'leckerli', bild: '🍬', name: 'Honig-Leckerli fürs Pferd', text: 'Dein Pferd wird satt und richtig fit', preis: 6, was: 'leckerli' }] }
+    baecker: { schild: '🥨 Bäckerei', wer: 'baeckerin', person: 'Bäckerin Frau Krüger', dach: [0xd9483b, 0xfff6e0],
+      outfit: { jacke: '#ffffff', hose: '#5a6a8a', stiefel: '#2a1c12', haare: '#8a5a2a', frisur: 'dutt', art: 'frau' } },
+    gemuese: { schild: '🥕 Obst und Gemüse', wer: 'bauer', person: 'Bauer Henning', dach: [0x3f8f3a, 0xfff6e0],
+      outfit: { jacke: '#4a7a3a', hose: '#3d4046', stiefel: '#2a1c12', haare: '#7a4a2a', frisur: 'kurz', art: 'mann' } },
+    blumen: { schild: '💐 Blumen', wer: 'blumenfrau', person: 'Blumenfrau Rosi', dach: [0xe84393, 0xfff6e0],
+      outfit: { jacke: '#c2185b', hose: '#4a4a5a', stiefel: '#5a3a1e', haare: '#d9a55a', frisur: 'zopf', art: 'frau' } },
+    sattler: { schild: '🧵 Sattlerei', wer: 'sattlerin', person: 'Sattlerin Frau Wolter', dach: [0x7a4a2a, 0xe9d8b0],
+      outfit: { jacke: '#7a5a3a', hose: '#2f3a4a', stiefel: '#2a1c12', haare: '#3a2a1c', frisur: 'zopf', art: 'frau' } },
+    imker: { schild: '🍯 Honig', wer: 'imker', person: 'Imker Herr Baumann', dach: [0xf1c40f, 0xfff6e0],
+      outfit: { jacke: '#f1e9c9', hose: '#8a8f6a', stiefel: '#2a1c12', haare: '#bdbdbd', frisur: 'kurz', art: 'mann' } }
   };
   // welches Dorf welche Stände hat (der dritte ist die Besonderheit des Dorfs)
   var MARKT = { 'Lindenau': ['baecker', 'gemuese', 'blumen'], 'Mühlbach': ['gemuese', 'baecker', 'imker'], 'Eichfelde': ['baecker', 'blumen', 'sattler'] };
@@ -165,28 +153,6 @@ var DORF = (function () {
 
   // ---------- Bauen ----------
   var C = null, doerfer = [], leute = [], tiere = [], zeitJetzt = 0, aktiv = null, paket = null, gebaut = false;
-  function stand3d(G, St, hoch) {
-    var g = new THREE.Group(), F = St.def, K = BAU.kasten, HOLZ = 0x9a6b3f, n;
-    g.position.set(St.x, hoch, St.z); g.rotation.y = St.kurs;
-    K(2.8, 0.12, 1.0, 0xc9a26a, g, 0, 0.95, 0); K(2.7, 0.85, 0.06, HOLZ, g, 0, 0.46, 0.46); K(0.06, 0.85, 0.9, HOLZ, g, -1.35, 0.46, 0); K(0.06, 0.85, 0.9, HOLZ, g, 1.35, 0.46, 0);
-    [[-1.4, 0.55], [1.4, 0.55], [-1.4, -0.95], [1.4, -0.95]].forEach(function (q) { K(0.09, 2.5, 0.09, HOLZ, g, q[0], 1.25, q[1]); });
-    // Markise in Streifen, vorn tiefer, mit Zacken
-    for (n = 0; n < 6; n++) {
-      var st = K(0.5, 0.05, 2.1, F.dach[n % 2], g, -1.25 + n * 0.5, 2.5, -0.1); st.rotation.x = 0.2;
-      K(0.5, 0.22, 0.04, F.dach[(n + 1) % 2], g, -1.25 + n * 0.5, 2.2, 0.93);
-    }
-    // Kisten mit Ware auf dem Tisch
-    for (n = 0; n < 4; n++) {
-      var kx = -1.02 + n * 0.68, farbe = F.kiste[n % F.kiste.length];
-      var ki = K(0.56, 0.16, 0.6, 0x8a5a33, g, kx, 1.09, 0.02); ki.rotation.x = 0.12;
-      for (var w = 0; w < 6; w++) K(0.15, 0.13, 0.15, farbe, g, kx - 0.17 + (w % 3) * 0.17, 1.22 + (w > 2 ? 0.03 : 0), -0.1 + Math.floor(w / 3) * 0.26);
-    }
-    K(0.7, 0.5, 0.5, 0x8a5a33, g, -1.9, 0.25, -0.3); K(0.6, 0.4, 0.45, 0xb9895a, g, 1.95, 0.2, -0.5);         // Kisten neben dem Stand
-    var t = BAU.tafel(F.schild, 0.42, { farbe: '#3a2a1c' }); t.position.set(0, 2.95, 0.95); t.material.side = THREE.FrontSide; g.add(t);
-    G.add(g);
-    C.sperre(St.x, St.z, 1.5);
-    C.sperre(St.x + Math.cos(St.kurs) * 1.1, St.z - Math.sin(St.kurs) * 1.1, 1.0); C.sperre(St.x - Math.cos(St.kurs) * 1.1, St.z + Math.sin(St.kurs) * 1.1, 1.0);
-  }
   function kugel(r, farbe, g, x, y, z, platt) { var k = BAU.walze(1, 1, 1, farbe, g, x, y, z, 3); k.geometry.dispose(); k.geometry = new THREE.SphereGeometry(r, 9, 6); k.scale.y = platt || 1; return k; }
   function schmuck(G, M, hoch) {
     var K = BAU.kasten, px = M.px, pz = M.pz, n, FARBEN = [0xe8413c, 0xf5c518, 0x2a6fd6, 0x3f8f3a, 0xe84393, 0xffffff];
@@ -243,9 +209,9 @@ var DORF = (function () {
     LAND.DOERFER.forEach(function (D) {
       var M = plan(D), hoch = c.hoehe(M.px, M.pz) + (D.altstadt ? 0 : 0.1), G = new THREE.Group(), lebt = new THREE.Group();
       M.hoch = hoch;
-      M.staende.forEach(function (St) { stand3d(G, St, hoch); });
       schmuck(G, M, hoch);
       c.szene.add(G); c.klebe(G);
+      MARKTSTAND.baue(lebt, M, c.sperre);                                  // die Stände mit ihrer Auslage (js/marktstand.js)
       // die Verkäuferinnen und Verkäufer stehen hinter ihrem Stand
       M.staende.forEach(function (St) {
         var f = baueFigur(St.def.outfit, { helm: false });
@@ -279,7 +245,7 @@ var DORF = (function () {
     if (E.lage === 'drin' || w < 0.6) {
       // zum Markt: an einen Stand, auf eine Bank oder an den Brunnen
       var wahl = Math.random();
-      if (wahl < 0.5 && M.staende.length) { var St = M.staende[Math.floor(Math.random() * M.staende.length)]; E.ziel = { art: 'stand', x: St.kunde[0] + (Math.random() - 0.5) * 1.2, z: St.kunde[1] + (Math.random() - 0.5) * 0.6, kurs: St.kurs + Math.PI, dauer: 6 + Math.random() * 8 }; }
+      if (wahl < 0.5 && M.staende.length) { var St = M.staende[Math.floor(Math.random() * M.staende.length)]; E.ziel = { art: 'stand', x: St.kunde[0] + Math.cos(St.kurs) * 2.1, z: St.kunde[1] - Math.sin(St.kurs) * 2.1, kurs: St.kurs + Math.PI + 0.6, dauer: 6 + Math.random() * 8 }; }
       else if (wahl < 0.8) {
         var frei = BAENKE.filter(function (b, i) { return !leute.some(function (o) { return o !== E && o.M === M && o.bank === i; }); });
         if (frei.length) { var B = frei[Math.floor(Math.random() * frei.length)]; E.bankZiel = BAENKE.indexOf(B); E.ziel = { art: 'bank', x: M.px + B[0], z: M.pz + B[1] + (B[2] ? 0 : 0.25), kurs: B[2], dauer: 12 + Math.random() * 14 }; }
@@ -339,7 +305,7 @@ var DORF = (function () {
     // niemand steht im Brunnen: wer hineingerät, wird an den Rand geschoben
     var bx = E.x - (E.M.px + 5), bz = E.z - (E.M.pz + 3), bw = Math.hypot(bx, bz);
     if (bw < 2.2) { if (bw < 0.01) { bx = -1; bz = 0; bw = 1; } E.x = E.M.px + 5 + bx / bw * 2.2; E.z = E.M.pz + 3 + bz / bw * 2.2; }
-    f.wurzel.position.set(E.x, C.hoehe(E.x, E.z), E.z); f.wurzel.rotation.y = E.kurs;
+    f.wurzel.position.set(E.x, C.hoehe(E.x, E.z), E.z); f.wurzel.rotation.y = E.kurs; f.wurzel.visible = !MARKTSTAND.nah(E.x, E.z);      // beim Einkaufen steht niemand vor der Kamera
     f.bewege(dt);
   }
   function ankommen(E) {
@@ -428,77 +394,40 @@ var DORF = (function () {
     else if (C.tipp) C.tipp('Auf dem ' + Z.name + ' freut man sich: „Vielen Dank fürs Bringen!“', 5);
   }
 
-  // ---------- Einkaufen ----------
-  function kaufe(St, W, neu) {
+  // ---------- Einkaufen: Das macht js/marktstand.js, hier steht, was besondere Waren bewirken ----------
+  function wirkung(was) {
     var S = STAND.daten;
-    if (W.was === 'kuchen' && d().tag.kuchen === heute()) { KERN.meldung('Heute hast du schon Kuchen mitgebracht.', 'knapp'); return; }
-    if (W.was === 'strauss') { waehleBeschenkte(St, W); return; }
-    if ((W.was === 'moehren' || W.was === 'leckerli') && !C.pferd()) { KERN.meldung('Das ist für dein Pferd. Komm mit einem Pferd wieder!', 'knapp'); return; }
-    if (!STAND.zahle(W.preis)) { KERN.meldung('Das kostet ' + W.preis + ' 🪙. So viele Münzen hast du nicht.', 'knapp'); return; }
-    KERN.klang('perfekt'); TERMINE.erlebt('markt');
-    if (W.was === 'essen') { C.zu(); C.iss(); KERN.meldung(W.bild + ' Mmmh, lecker!', 'perfekt'); sprich(St.def.wer, 'danke'); return; }
-    if (W.was === 'moehren' || W.was === 'leckerli') {
-      var p = STAND.pferd(C.pferd().id); p.hunger = Math.max(0, p.hunger - (W.was === 'leckerli' ? 0.45 : 0.3)); if (W.was === 'leckerli') p.fit = Math.min(1, (p.fit || 0) + 0.08);
-      STAND.speichere(); C.frisst(); KERN.meldung(W.bild + ' ' + C.pferd().name + ' kaut zufrieden.', 'perfekt');
-    }
-    if (W.was === 'korb') { PFERDE.mitFluegel().forEach(function (def) { var q = STAND.pferd(def.id); q.hunger = Math.max(0, q.hunger - 0.3); }); STAND.speichere(); KERN.meldung('🧺 Der Korb wird zum Hof gebracht. Alle Pferde bekommen etwas!', 'perfekt'); }
-    if (W.was === 'kuchen') {
-      d().tag.kuchen = heute();
-      PERSONEN.STECKBRIEFE.forEach(function (b) { if (!b.gast) PERSONEN.freund(b.id, 2); });
-      KERN.meldung('🍰 Der Kuchen kommt heute Nachmittag auf den Hof. Alle freuen sich!', 'perfekt');
-    }
-    sprich(St.def.wer, 'danke');
-    zeigeStand(St, true);
+    if (was === 'leckerli' && C.pferd()) { var p = STAND.pferd(C.pferd().id); p.hunger = Math.max(0, p.hunger - 0.45); p.fit = Math.min(1, (p.fit || 0) + 0.08); STAND.speichere(); C.frisst(); return '🍬 ' + C.pferd().name + ' kaut zufrieden.'; }
+    if (was === 'futter') { PFERDE.mitFluegel().forEach(function (def) { var q = STAND.pferd(def.id); q.hunger = Math.max(0, q.hunger - 0.3); }); STAND.speichere(); return '🧺 Der Futterkorb wird zum Hof gebracht. Alle Pferde bekommen etwas!'; }
+    if (was === 'kuchen') { d().tag.kuchen = heute(); PERSONEN.STECKBRIEFE.forEach(function (b) { if (!b.gast) PERSONEN.freund(b.id, 2); }); STAND.speichere(); return '🍰 Der Kuchen kommt heute Nachmittag auf den Hof. Alle freuen sich!'; }
+    return S && '';
   }
-  function waehleBeschenkte(St, W) {
+  // Der Strauß ist schon bezahlt: Wer bekommt ihn?
+  function waehleBeschenkte(St) {
     var knoepfe = PERSONEN.STECKBRIEFE.filter(function (b) { return !b.gast; }).slice(0, 8).map(function (b) {
       var schon = d().tag['strauss_' + b.id] === heute();
       return { text: (schon ? '✔ ' : '💐 ') + b.name + ' ' + PERSONEN.herzText(b.id), klasse: 'zweit', aktion: function () {
         if (schon) { KERN.meldung(b.name + ' hat heute schon Blumen bekommen.', 'knapp'); return; }
-        if (!STAND.zahle(W.preis)) { KERN.meldung('Der Strauß kostet ' + W.preis + ' 🪙.', 'knapp'); return; }
-        d().tag['strauss_' + b.id] = heute();
+        d().tag['strauss_' + b.id] = heute(); C.zu();
         var neuesHerz = PERSONEN.freund(b.id, 6);
         KERN.klang('perfekt'); KERN.meldung('💐 ' + b.name + ' bekommt die Blumen und freut sich riesig!' + (neuesHerz ? ' Ein neues ❤️!' : ''), 'perfekt');
-        sprich(St.def.wer, 'danke'); zeigeStand(St, true);
       } };
     });
-    knoepfe.push({ text: 'Zurück', aktion: function () { zeigeStand(St, true); } });
     C.karte('<h2>💐 Für wen ist der Strauß?</h2><div class="details">Blumen machen Freude. Jede Person bekommt höchstens einen Strauß am Tag.</div>', knoepfe);
   }
-  function zeigeStand(St, wieder) {
-    var F = St.def, S = STAND.daten, dd = d(), erst = !dd.getan['hallo_' + F.wer];
-    var gesagt = wieder ? '' : sprich(F.wer, erst ? 'hallo' : 'wieder');
-    if (!wieder) { dd.getan['hallo_' + F.wer] = true; }
-    var auftrag = dd.bote ? null : boteFuer(St), traegt = dd.bote ? boteDef(dd.bote.id) : null;
-    var html = '<div class="klein">' + esc(St.dorf) + ' · Markt</div><h2>' + esc(F.schild) + '</h2><div class="grossPunkte">🪙 ' + S.muenzen + ' Münzen</div>' +
-      (gesagt ? '<div class="details" style="font-size:1.05em">' + esc(F.person) + ': „' + esc(gesagt) + '“</div>' : '') + '<div class="liste" id="dorfListe"></div>' +
-      (traegt ? '<div class="details"><small>📦 Du bist gerade unterwegs mit: ' + esc(traegt.was) + ' für ' + esc(zielVon(dd.bote).name) + '.</small></div>' : '');
-    var knoepfe = [];
-    if (auftrag) knoepfe.push({ text: '📦 Botengang: ' + auftrag.was + ' bringen (+' + auftrag.lohn + ' 🪙)', klasse: 'zweit', aktion: function () {
-      dd.bote = { id: auftrag.id, tag: heute() }; STAND.speichere(); C.zu();
-      var Z = zielVon(dd.bote), t = sprich(F.wer, 'bote_bitte');
-      KERN.meldung('📦 Bring ' + auftrag.was + ' zu: ' + Z.name + '. Über dem Ziel schwebt ein Paket, auf der Karte steht 📦.', 'gut');
-      if (t && C.tipp) C.tipp(F.person + ': „' + t + '“', 5);
-    } });
-    knoepfe.push({ text: 'Tschüss!', aktion: function () { if (typeof REDEN !== 'undefined') REDEN.liesVor('', '', F.wer); C.zu(); } });
-    C.karte(html, knoepfe);
-    var liste = document.getElementById('dorfListe'); if (!liste) return;
-    var waren = [];
-    F.waren.forEach(function (W) { if (W.laden) LADEN.forEach(function (w) { if (w.ort === W.laden) waren.push({ laden: w }); }); else waren.push(W); });
-    waren.forEach(function (W) {
-      var z = document.createElement('div'), b = document.createElement('button'), w = W.laden;
-      z.className = 'eintrag'; b.type = 'button';
-      if (w) {
-        z.innerHTML = '<div class="bild">🐴</div><div class="text"><span class="farbtupfer" style="background:' + w.farbe + '"></span>' + esc(w.name) + '<br><small>gibt es nur hier. Anziehen: in der Box unter „Schmücken“</small></div>';
-        if (S.besitz[w.id]) { b.textContent = '✔ gekauft'; b.disabled = true; }
-        else { b.textContent = w.preis + ' 🪙'; b.className = 'kauf'; b.disabled = S.muenzen < w.preis; b.addEventListener('click', function () { if (!STAND.zahle(w.preis)) return; S.besitz[w.id] = true; STAND.speichere(); KERN.klang('perfekt'); sprich(F.wer, 'danke'); zeigeStand(St, true); }); }
-      } else {
-        z.innerHTML = '<div class="bild">' + W.bild + '</div><div class="text">' + esc(W.name) + '<br><small>' + esc(W.text) + '</small></div>';
-        b.textContent = W.preis + ' 🪙'; b.className = 'kauf'; b.disabled = S.muenzen < W.preis;
-        b.addEventListener('click', function () { kaufe(St, W); });
-      }
-      z.appendChild(b); liste.appendChild(z);
-    });
+  // Botengang: Der Stand gibt ein Paket mit
+  function auftrag(St) { return d().bote ? null : boteFuer(St); }
+  function zeigeAuftrag(St) {
+    var auf = auftrag(St), F = St.def; if (!auf) return; var Z = zielVon({ id: auf.id });
+    C.karte('<div class="klein">' + esc(F.person) + '</div><h2>📦 Ein Botengang</h2><div class="text">Kannst du ' + esc(auf.was) + ' zu ' + esc(Z.name) + ' bringen? Dafür bekommst du ' + auf.lohn + ' 🪙.</div>', [
+      { text: 'Ja, mache ich!', aktion: function () {
+        d().bote = { id: auf.id, tag: heute() }; STAND.speichere(); C.zu(); var t = sprich(F.wer, 'bote_bitte');
+        KERN.meldung('📦 Bring ' + auf.was + ' zu: ' + Z.name + '. Über dem Ziel schwebt ein Paket, auf der Karte steht 📦.', 'gut'); if (t && C.tipp) C.tipp(F.person + ': „' + t + '“', 5);
+      } }, { text: 'Heute nicht', klasse: 'zweit', aktion: function () { C.zu(); } }]);
+  }
+  function zeigeStand(St) {
+    var F = St.def, dd = d(), erst = !dd.getan['hallo_' + F.wer]; dd.getan['hallo_' + F.wer] = true;
+    MARKTSTAND.starte(St, sprich(F.wer, erst ? 'hallo' : 'wieder'));
   }
 
   // Was kann man hier gerade tun? Gibt { text, tun } zurück oder null. fuss = man ist zu Fuß unterwegs.
@@ -509,7 +438,7 @@ var DORF = (function () {
     if (!aktiv) return null;
     for (var i = 0; i < aktiv.staende.length; i++) {
       var St = aktiv.staende[i];
-      if (Math.hypot(x - St.kunde[0], z - St.kunde[1]) < (fuss ? 2.6 : 4.2)) return { text: St.def.schild + ': einkaufen', tun: (function (s) { return function () { zeigeStand(s); }; })(St) };
+      if (Math.hypot(x - St.kunde[0], z - St.kunde[1]) < (fuss ? 2.6 : 4.2)) return { text: St.def.schild + (fuss ? ': einkaufen' : ': absteigen und einkaufen'), tun: (function (s) { return function () { if (!fuss) C.steigeAb(); zeigeStand(s); }; })(St) };
     }
     var K = aktiv.katze;
     if (fuss && Math.hypot(x - K.x, z - K.z) < 1.8) return { text: '🐈 Die Katze streicheln', tun: function () { K.schnurrt = 6.5; C.streichle(); KERN.meldung('🐈 Schnurrrr! Die Katze reibt ihren Kopf an deiner Hand.', 'gut'); KERN.ton(140, 0.5, 'sawtooth', 0.03); } };
@@ -522,5 +451,6 @@ var DORF = (function () {
   function maerkte() { return LAND.DOERFER.map(function (D) { var M = plan(D); return { x: M.px, z: M.pz, name: D.name }; }); }
 
   return { route: route, wegPunkte: wegPunkte, baue: baue, schritt: schritt, aktion: aktion, boteZiel: boteZiel, maerkte: maerkte, plan: plan, STAENDE: STAENDE, BOTEN: BOTEN, LEUTE: LEUTE, MARKT: MARKT,
-    zustand: function () { return { leute: leute, doerfer: doerfer, aktiv: aktiv, tiere: tiere }; }, zeigeStand: zeigeStand };
+    zustand: function () { return { leute: leute, doerfer: doerfer, aktiv: aktiv, tiere: tiere }; }, zeigeStand: zeigeStand,
+    wirkung: wirkung, verschenke: waehleBeschenkte, auftrag: auftrag, zeigeAuftrag: zeigeAuftrag, danke: function (St) { sprich(St.def.wer, 'danke'); }, stand: d };
 })();
