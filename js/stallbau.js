@@ -422,12 +422,8 @@ var STALLBAU = (function () {
     if (!fam) return;
     var f = familie(fam);
     gespann = new THREE.Group(); H.szene.add(gespann);
-    function faerbe(g) { g.traverse(function (o) { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(f.farbe)).multiplyScalar(1.6); } }); }
     var w = new THREE.Group(); w.position.set(GESPANN.x, 0, GESPANN.z); w.rotation.y = Math.PI; gespann.add(w);
-    MODELLE3D.setze('gelaendewagen', w, { vordreh: -Math.PI / 2, masse: [2.0, 2.2, 4.4], statt: [BAU.kasten(1.9, 1.6, 4.3, f.farbe, w, 0, 1.0, 0)], fertig: faerbe });
-    var a = new THREE.Group(); a.position.set(GESPANN.x, 0, GESPANN.z + 4.55); a.rotation.y = Math.PI; gespann.add(a);
-    MODELLE3D.setze('anhaenger', a, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, a, 0, 1.45, -0.5)] });
-    var r = BAU.kasten(1.56, 1.5, 0.07, 0x8a8f96, a, 0, 0.8, -2.33); r.rotation.x = -1.0;
+    WAGEN.geparkt(w, f.farbe);            // Auto und Anhänger in der Farbe der Familie (js/wagen.js)
     var t = BAU.tafel(f.bild + ' ' + f.wer, 0.34, { grund: '#ffffff', farbe: '#333333' }); t.position.set(GESPANN.x - 1.3, 2.3, GESPANN.z + 1); t.rotation.y = -Math.PI / 2; gespann.add(t);
   }
   function heck() { return { x: GESPANN.x, z: GESPANN.z + 4.55 + 2.9 }; }

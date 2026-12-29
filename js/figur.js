@@ -64,6 +64,8 @@ var FIGUR_POSEN = {
   jubel: { armR: [0, 0, -2.7], armL: [0, 0, 2.7] },
   sitzen: { beinL: [-1.45, 0, 0.14], beinR: [-1.45, 0, -0.14], knieL: [0.3, 0, 0], knieR: [0.3, 0, 0], armL: [0.4, 0, 0.3], armR: [0.4, 0, -0.3], rumpf: [-0.1, 0, 0], hoch: 0.22 },
   bank: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.3, 0, 0.1], armR: [-0.3, 0, -0.1], hoch: 0.66 },
+  // am Steuer vom Geländewagen (js/fahrt.js): beide Hände am Lenkrad
+  lenken: { beinL: [-1.35, 0, 0.1], beinR: [-1.35, 0, -0.1], knieL: [1.0, 0, 0], knieR: [1.0, 0, 0], armL: [-0.95, 0, 0.02], armR: [-0.95, 0, -0.02], ellL: [-0.55, 0, 0], ellR: [-0.55, 0, 0], rumpf: [-0.08, 0, 0], hoch: 0.9 },
   // auf einem Baumstamm sitzen (Zeltplatz): höher als am Boden, die Füße stehen vorn auf der Erde
   // am Tisch (js/tisch.js): Unterarme auf der Tischkante, zum Mund führen, nach vorn greifen, beim Erzählen die Hand heben
   tischSitz: { beinL: [-1.5, 0, 0.08], beinR: [-1.5, 0, -0.08], knieL: [1.5, 0, 0], knieR: [1.5, 0, 0], armL: [-0.55, 0, 0.16], armR: [-0.55, 0, -0.16], ellL: [-1.05, 0, 0], ellR: [-1.05, 0, 0], rumpf: [0.06, 0, 0], hoch: 0.62 },
