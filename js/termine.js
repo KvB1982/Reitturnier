@@ -40,6 +40,8 @@ var TERMINE = (function () {
     var v = KRANKENWAGEN.termin(tag); if (v) liste.push(v);
     // Sonntags reitet Lotte beim Turnier (js/lotteturnier.js)
     var lt = LOTTETURNIER.termin(tag); if (lt) liste.push(lt);
+    // Feste in der Altstadt (js/feste.js)
+    var fe = FESTE.termin(tag); if (fe) liste.push(fe);
     // Fohlen
     var z = ZUCHT.zustand();
     if (z.phase === 'traechtig' && z.geburtsTag) {
