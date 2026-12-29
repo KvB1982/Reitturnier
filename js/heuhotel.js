@@ -286,7 +286,7 @@ var HEUHOTEL = (function () {
   // ================= Die Nacht im Heu =================
   var SITZ = { beinL: [-1.45, 0, 0.06], beinR: [-1.45, 0, -0.06], knieL: [0.05, 0, 0], knieR: [0.05, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.06, 0, 0], hoch: 0.12 };
   var LAUSCHT = { beinL: SITZ.beinL, beinR: SITZ.beinR, knieL: SITZ.knieL, knieR: SITZ.knieR, armL: SITZ.armL, ellL: SITZ.ellL, armR: [-1.0, 0, -0.5], ellR: [-2.1, 0, 0], rumpf: [0.06, 0, 0], kopf: [0, 0, -0.2], hoch: 0.12 };
-  var KNIET = { beinL: [-0.9, 0, 0.1], beinR: [-0.9, 0, -0.1], knieL: [2.3, 0, 0], knieR: [2.3, 0, 0], armL: [-1.1, 0, 0.1], armR: [-1.1, 0, -0.1], rumpf: [0.5, 0, 0], hoch: 0.5 };
+  var KNIET = { beinL: [-0.25, 0, 0.1], beinR: [-0.25, 0, -0.1], knieL: [1.75, 0, 0], knieR: [1.75, 0, 0], armL: [-1.1, 0, 0.1], armR: [-1.1, 0, -0.1], rumpf: [0.5, 0, 0], hoch: 0.46 };
   var LIEG = { ganz: [-1.5, 0, 0], armL: [0, 0, 0.12], armR: [0, 0, -0.12], hoch: 0.8 };
   // Nachtgeräusche: [Ton, Lautstärke, Bild, Name, das sagt Lotte dazu]
   var TOENE = [['eule', 0.8, '🦉', 'Eine Eule', 'Eine Eule! Die wohnt in der alten Eiche hinter dem Hof.'], ['schnauben1', 0.8, '🐴', 'Ein Pferd', 'Das ist ein Pferd, direkt unter uns. Es schnaubt, weil es zufrieden ist.'],
