@@ -45,8 +45,8 @@ var FAHRT = (function () {
   };
   var RUHE_ERHOLT = 0.006;           // so viel Ruhe kommt je Sekunde ruhiger Fahrt zurück
   var MUT_SCHWELLE = 0.45;           // unter so viel Angst geht das Pferd einen Schritt
-  var SCHRITTE = [6.4, 5.0, 3.6, 2.2, 0.8, -2.1];    // Abstand des Pferdes hinter dem Anhänger (negativ = drinnen)
-  var RAMPE_LANG = 1.6, RAMPE_HOCH = 0.45;
+  var SCHRITTE = [6.4, 5.0, 3.6, 2.2, 0.8, -1.95];    // Abstand des Pferdes hinter dem Anhänger (negativ = drinnen)
+  var RAMPE_LANG = 1.4, RAMPE_HOCH = 0.45;
 
   // Die Hengste des Gestüts (Teil 2 sucht hier den Vater für das Fohlen aus)
   var HENGSTE = [
@@ -76,8 +76,8 @@ var FAHRT = (function () {
   var baeume = [], baumGitter = {};                 // Hindernisse für das Auto: [x, z, r] (Orte hier)
   var hofGespann = [];                              // Wagen und Anhänger, die auf dem Hof parken (unsichtbar, solange man damit fährt)
   var landG = null, strassen = [], navi = null, route = null, routeZeit = 0, ans = null;
-  var kamArt = 'hinten', cockpit, huelle, lenkrad, tacho;
-  var wagen, anhaenger, rampe, pferd, ich;
+  var kamArt = 'hinten', cockpit, auto, kasten, tacho;
+  var wagen, anhaenger, pferd, ich, rampeAuf = 0;
   var C = { x: 0, z: 0, y: 0, kurs: 0, v: 0, lenk: 0, neben: 0, art: 'strasse', name: '', steig: 0, wiege: 0, nick: 0, a: 0 };   // lenk: -1 … 1, plus = links
   var kamKurs = 0, spurPfeile = null, abbiegePfeil = null, naviZeit = 0, FOV = 55;
   var T = { kurs: 0, wackel: 0 };
@@ -182,44 +182,23 @@ var FAHRT = (function () {
   // ---------- Geländewagen und Anhänger ----------
   function baueGespann() {
     wagen = new THREE.Group(); wagen.rotation.order = 'YXZ'; szene.add(wagen);
-    huelle = new THREE.Group(); wagen.add(huelle);
-    var wAlt = [BAU.kasten(1.9, 1.0, 4.3, 0x2f5a3a, huelle, 0, 0.9, 0), BAU.kasten(1.7, 0.75, 2.2, 0x2f5a3a, huelle, 0, 1.75, -0.4), BAU.kasten(1.6, 0.5, 0.05, 0x7fb6d9, huelle, 0, 1.8, 0.72)];
-    [[-0.95, 1.35], [0.95, 1.35], [-0.95, -1.35], [0.95, -1.35]].forEach(function (r) { var rad = BAU.walze(0.4, 0.4, 0.3, 0x222222, huelle, r[0], 0.4, r[1], 12); rad.rotation.z = Math.PI / 2; wAlt.push(rad); });
-    MODELLE3D.setze('gelaendewagen', huelle, { vordreh: -Math.PI / 2, masse: [2.0, 2.2, 4.4], statt: wAlt });
+    auto = WAGEN.auto(wagen);              // Karosserie mit Fenstern, Sitzen, Rädern und Lenkrad (js/wagen.js)
     baueCockpit();
     anhaenger = new THREE.Group(); szene.add(anhaenger);
-    var aAlt = [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, anhaenger, 0, 1.45, -0.5), BAU.kasten(0.12, 0.12, 1.2, 0x555555, anhaenger, 0, 0.45, 1.7)];
-    MODELLE3D.setze('anhaenger', anhaenger, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: aAlt });
-    // Rampe aus Formen: dreht sich um die untere Kante am Heck
-    rampe = new THREE.Group(); rampe.position.set(0, RAMPE_HOCH, -2.3); anhaenger.add(rampe);
-    BAU.kasten(1.56, 0.07, RAMPE_LANG, 0x8a8f96, rampe, 0, 0, -RAMPE_LANG / 2);
-    for (var l = 0; l < 6; l++) BAU.kasten(1.5, 0.04, 0.05, 0x5a5f66, rampe, 0, 0.05, -0.15 - l * 0.26);
-    rampe.userData.auf = 0;
+    kasten = WAGEN.anhaenger(anhaenger);  // mit Rampe, Klappe, Trennwand und Heunetz
+    stelleRampe(0);
     pferd = HERDE.bauePferd({ fell: 'brauner', saat: 3 });
     pferd.setzeZaum(true, false); pferd.setzeSattel(false);
     szene.add(pferd.wurzel);
   }
-  // Das Cockpit (nur in der Kamera „im Auto“ zu sehen): Motorhaube, Armaturenbrett mit Tacho, Lenkrad, Fensterrahmen.
-  // Vorn ist +z, links +x; die Fahrerin sitzt links (x = 0,4).
+  // Aus dem Auto heraus sieht man den echten Innenraum vom Modell. Dazu kommt nur der Tacho, oben auf dem Armaturenbrett.
   function baueCockpit() {
     cockpit = new THREE.Group(); cockpit.visible = false; wagen.add(cockpit);
-    var lack = 0x2f5a3a, dunkel = 0x2b2b2b;
-    BAU.kasten(1.9, 0.12, 1.9, lack, cockpit, 0, 1.08, 1.6);                     // Motorhaube
-    BAU.kasten(1.8, 0.32, 0.55, dunkel, cockpit, 0, 1.12, 0.78);                 // Armaturenbrett
-    BAU.kasten(1.8, 0.06, 0.6, 0x3a3a3a, cockpit, 0, 1.3, 0.8);
-    [[-0.86, 1], [0.86, 1]].forEach(function (s) { var p = BAU.kasten(0.045, 0.95, 0.045, lack, cockpit, s[0] * 1.1, 1.75, 1.0); p.rotation.x = -0.45; });   // Fenstersäulen
-    BAU.kasten(1.8, 0.12, 0.5, lack, cockpit, 0, 2.2, 0.45);                     // Dachkante
-    BAU.kasten(0.12, 0.5, 2.0, lack, cockpit, 0.95, 1.05, -0.2); BAU.kasten(0.12, 0.5, 2.0, lack, cockpit, -0.95, 1.05, -0.2);   // Türen
-    BAU.kasten(0.2, 0.07, 0.02, 0x8fa9bd, cockpit, 0, 2.06, 0.8);              // Innenspiegel
-    lenkrad = new THREE.Group(); lenkrad.position.set(0.4, 1.36, 0.58); lenkrad.rotation.x = -0.35; cockpit.add(lenkrad);
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 8, 24), BAU.mat(0x1c1c1c)); lenkrad.add(ring);
-    BAU.kasten(0.36, 0.035, 0.03, 0x1c1c1c, lenkrad, 0, 0, 0); BAU.kasten(0.035, 0.18, 0.03, 0x1c1c1c, lenkrad, 0, -0.09, 0);
-    BAU.kasten(0.07, 0.07, 0.04, 0xd0021b, lenkrad, 0, 0, -0.01);
     // Tacho: eine kleine Malfläche, die das Tempo zeigt
     var c = document.createElement('canvas'); c.width = 128; c.height = 64;
     tacho = { c: c, g: c.getContext('2d'), tex: new THREE.CanvasTexture(c), alt: -1 };
-    var t = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), new THREE.MeshBasicMaterial({ map: tacho.tex }));
-    t.position.set(0.4, 1.47, 0.9); t.rotation.set(-0.2, Math.PI, 0); cockpit.add(t);
+    var t = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: tacho.tex }));
+    t.position.set(0.4, 1.25, 0.42); t.rotation.set(0.25, Math.PI, 0); cockpit.add(t);
   }
   function maleTacho(kmh) {
     if (!tacho || kmh === tacho.alt) return;
@@ -229,13 +208,12 @@ var FAHRT = (function () {
     g.font = '13px sans-serif'; g.fillStyle = '#9fb3c8'; g.fillText('km/h', 64, 54);
     tacho.tex.needsUpdate = true;
   }
-  // Rampe: 0 = zu (hoch), 1 = unten auf dem Boden
-  function stelleRampe(auf) {
-    rampe.userData.auf = auf;
-    var unten = Math.asin(RAMPE_HOCH / RAMPE_LANG);
-    // zu: senkrecht nach oben; offen: schräg nach unten zum Boden
-    rampe.rotation.x = (1 - auf) * (Math.PI / 2) - auf * unten;
-  }
+  // Rampe und Klappe: 0 = zu, 1 = offen (die Rampe liegt unten auf dem Boden, die Klappe steht oben hoch)
+  function stelleRampe(auf) { rampeAuf = auf; kasten.rampe(auf); }
+  // Fährt gerade ein Pferd mit? Dann steht es im Anhänger, und man sieht es durch die Fenster.
+  function pferdDrin() { return !!opt.pferd && !V && (modus === 'fahrt' || modus === 'karte' || modus === 'ankunft'); }
+  var IM_WAGEN = { x: 0.06, y: RAMPE_HOCH + 0.03, z: -0.35 }, STEUER = { x: 0.42, y: 0, z: -0.3 };
+  function setzeHinein(wurzel, wo, platz) { wo.updateMatrixWorld(true); wurzel.position.set(platz.x, platz.y, platz.z); wo.localToWorld(wurzel.position); wurzel.quaternion.copy(wo.quaternion); }
   function vorne(k) { return { x: Math.sin(k), z: Math.cos(k) }; }
   // Wagen und Anhänger hinstellen (der Anhänger hängt gerade dahinter)
   function stelleGespann(x, z, kurs) {
@@ -254,16 +232,18 @@ var FAHRT = (function () {
     anhaenger.rotation.order = 'YXZ';
     anhaenger.position.set(m.x, (av + ah) / 2, m.z); anhaenger.rotation.y = T.kurs; anhaenger.rotation.x = -Math.atan2(av - ah, 3.2);
     anhaenger.rotation.z = Math.sin(zeit * 23) * T.wackel * 0.025 + C.wiege * 0.6;
-    if (lenkrad) lenkrad.rotation.z = -C.lenk * 1.5;
+    auto.lenke(C.lenk);
+    if (modus === 'fahrt') setzeHinein(ich.wurzel, wagen, STEUER);
+    if (pferdDrin()) setzeHinein(pferd.wurzel, anhaenger, IM_WAGEN);
   }
-  // Kamera: hinter dem Gespann oder im Auto (wie im Rennspiel); Taste C oder 🎥
+  // Kamera: hinter dem Gespann, im Auto (wie im Rennspiel) oder beim Pferd im Anhänger; Taste C oder 🎥
   function kameraWechseln() {
-    kamArt = kamArt === 'hinten' ? 'cockpit' : 'hinten';
-    try { localStorage.setItem('reitturnier_autokam', kamArt); } catch (e) {}
+    kamArt = kamArt === 'hinten' ? 'cockpit' : kamArt === 'cockpit' && opt.pferd ? 'pferd' : 'hinten';
+    if (kamArt !== 'pferd') try { localStorage.setItem('reitturnier_autokam', kamArt); } catch (e) {}
     kamera.userData.sprung = true;
-    KERN.meldung(kamArt === 'cockpit' ? '🎥 Blick aus dem Auto' : '🎥 Blick von hinten', 'gut');
+    KERN.meldung(kamArt === 'cockpit' ? '🎥 Blick aus dem Auto' : kamArt === 'pferd' ? '🎥 Blick zu ' + name() + ' in den Anhänger' : '🎥 Blick von hinten', 'gut');
   }
-  function zeigeCockpit(an) { cockpit.visible = an; huelle.visible = !an; }
+  function zeigeCockpit(an) { cockpit.visible = an; if (modus === 'fahrt') ich.wurzel.visible = !an; }       // aus den eigenen Augen sieht man sich selbst nicht
   var kv = new THREE.Vector3(), kb = new THREE.Vector3();
   function setzeBlickwinkel(grad) { if (Math.abs(kamera.fov - grad) > 0.05) { kamera.fov = grad; kamera.updateProjectionMatrix(); } }
   function fahrtKamera(dt) {
@@ -274,13 +254,21 @@ var FAHRT = (function () {
     if (kamArt === 'cockpit' && modus === 'fahrt') {
       zeigeCockpit(true);
       wagen.updateMatrixWorld(true);
-      kv.set(0.4, 1.74, -0.32); wagen.localToWorld(kv);                     // das Auge sitzt so weit hinten, dass man Lenkrad und Tacho sieht
-      kb.set(0.4 + C.lenk * 2.2, 1.2, 25); wagen.localToWorld(kb);        // der Kopf schaut ein Stück in die Kurve
+      kv.set(0.42, 1.52, -0.36); wagen.localToWorld(kv);                     // das Auge sitzt so weit hinten, dass man Lenkrad und Tacho sieht
+      kb.set(0.42 + C.lenk * 2.2, -0.6, 25); wagen.localToWorld(kb);        // der Kopf schaut ein Stück in die Kurve
       kamera.position.copy(kv); kamera.lookAt(kb);
       kamera.userData.blick.copy(kb); kamZiel.copy(kv); hv.copy(kb); kamKurs = C.kurs;
       return;
     }
     zeigeCockpit(false);
+    if (kamArt === 'pferd' && modus === 'fahrt') {           // neben dem Pferd im Anhänger: Man sieht den Kopf, das Heunetz und durch die Fenster nach vorn
+      setzeBlickwinkel(72);
+      anhaenger.updateMatrixWorld(true);
+      kv.set(-0.72, 2.12, 0.05); anhaenger.localToWorld(kv); kb.set(0.15, 1.72, 0.95); anhaenger.localToWorld(kb);
+      kamera.position.copy(kv); kamera.lookAt(kb);
+      kamera.userData.blick.copy(kb); kamZiel.copy(kv); hv.copy(kb); kamKurs = C.kurs;
+      return;
+    }
     // Die Kamera hängt fest hinter dem Wagen (kein Nachziehen im Abstand), nur in Kurven schwenkt sie etwas später mit.
     if (kamera.userData.sprung) { kamKurs = C.kurs; kamera.userData.sprung = false; }
     kamKurs += winkel(C.kurs - kamKurs) * (1 - Math.exp(-FAHR.kamTraeg * dt));
@@ -361,6 +349,7 @@ var FAHRT = (function () {
     var angst = woher === 'hof' ? (g.verladen >= 3 ? 0.4 : 0.55) : 0.42;
     V = { woher: woher, schritt: 0, angst: angst, laeuft: 0, von: SCHRITTE[0], nach: SCHRITTE[0], gelobt: true, seit: 9, streichelZeit: 0, drueck: 0, zurueck: false, fertig: 0, schnauben: 2 };
     pferd.wurzel.visible = true; ich.wurzel.visible = true;
+    ich.setzePose('steh', true); ich.setzeHoehe(0.8, true);                  // vorher saß sie vielleicht am Steuer
     stellePferdHinten(SCHRITTE[0]);
     document.body.className = 'im-welt welt-fahrt';
     KERN.setzeAktion('🥕 Locken');
@@ -369,7 +358,7 @@ var FAHRT = (function () {
   }
   function stellePferdHinten(d) {
     var p = hinter(d);
-    pferd.wurzel.position.set(p.x, p.y, p.z); pferd.wurzel.rotation.y = T.kurs;
+    pferd.wurzel.position.set(p.x, p.y, p.z); pferd.wurzel.rotation.set(0, T.kurs, 0);
     pferd.koerper.rotation.x = d < 2.0 && d > -0.3 ? -0.12 : 0;           // auf der Rampe geht es bergauf
   }
   function locken() {
@@ -425,7 +414,7 @@ var FAHRT = (function () {
     }
     stellePferdHinten(d);
     // ängstliches Pferd: Kopf hoch, zappelt, schnaubt
-    pferd.setzeKopfTief(V.angst < 0.3 ? 0.15 : 0);
+    pferd.setzeKopfTief(d < 2.6 ? 0.5 : V.angst < 0.3 ? 0.15 : 0);          // unter dem Dach muss der Kopf herunter
     if (V.angst > 0.6) pferd.koerper.rotation.z = Math.sin(zeit * 11) * 0.02 * (V.angst - 0.5) * 2;
     else pferd.koerper.rotation.z = 0;
     V.schnauben -= dt;
@@ -436,11 +425,11 @@ var FAHRT = (function () {
     if (d < 0.5) kopf = hinter(-0.2);
     I.x = kopf.x + s.x * seite; I.z = kopf.z + s.z * seite; I.kurs = T.kurs + (d < 0.5 ? Math.PI : 0) * 0.5;
     ich.setzePose(V.fertig ? 'steh' : 'fuehren'); ich.bewege(dt);
-    ich.wurzel.position.set(I.x, d < 0.5 ? 0 : kopf.y * 0.6, I.z); ich.wurzel.rotation.y = d < 0.5 ? T.kurs + Math.PI * 0.5 : T.kurs;
+    ich.wurzel.position.set(I.x, d < 0.5 ? 0 : kopf.y * 0.6, I.z); ich.wurzel.rotation.set(0, d < 0.5 ? T.kurs + Math.PI * 0.5 : T.kurs, 0);
     // Rampe zuklappen, dann geht es los
     if (V.fertig) {
       V.fertig += dt;
-      if (V.fertig > 1.2) { stelleRampe(Math.max(0, 1 - (V.fertig - 1.2) / 1.2)); pferd.wurzel.visible = rampe.userData.auf > 0.6; }
+      if (V.fertig > 1.2) { stelleRampe(Math.max(0, 1 - (V.fertig - 1.2) / 1.6)); }
       if (V.fertig > 3) losfahren();
     } else {
       REITEN.zweit([{ text: '👍 Loben', tun: loben }, { text: '🤚 Streicheln', tun: streicheln }]);
@@ -467,7 +456,9 @@ var FAHRT = (function () {
   function losfahren() {
     modus = 'fahrt';
     V = null;
-    pferd.wurzel.visible = false; ich.wurzel.visible = false;
+    stelleRampe(0);                                                          // hinten ist alles zu
+    pferd.wurzel.visible = !!opt.pferd; pferd.koerper.rotation.set(0, 0, 0); pferd.setzeKopfTief(0.5);
+    ich.wurzel.visible = true; ich.setzePose('lenken', true);
     REITEN.zweit(null); KERN.setzeAktion(null);
     document.body.className = 'im-welt welt-fahrt mit-lenken mit-tempo';
     route = null; routeZeit = 0; ans = null; C.einfahrt = false;
@@ -487,6 +478,9 @@ var FAHRT = (function () {
     }
   }
   function fahrtSchritt(dt) {
+    auto.rolle(C.v * dt); kasten.rolle(C.v * dt);
+    ich.bewege(dt);
+    if (opt.pferd) pferd.bewege('steh', 0, 0, -1, dt);
     var gas = AUTO.gas(), lenk = AUTO.lenk();
     // einmal in der Einfahrt, rollt der Wagen von selbst weiter, bis er steht
     if (!C.einfahrt) C.einfahrt = richtung === 'hin' ? C.z > 700 && C.z < 760 && Math.abs(C.x - GH.x) < 26 : Math.hypot(C.x - HOF_EIN.x, C.z - HOF_EIN.z) < 7;
@@ -694,29 +688,23 @@ var FAHRT = (function () {
   }
 
   // ---------- Hof: Wagen und Anhänger stehen östlich der Zufahrt ----------
-  var HOF_ORT = null, hofRampe = null;
+  var HOF_ORT = null, hofAnh = null, hofOffen = null;
   // auf: 0 = Klappe zu, 1 = sie liegt als Rampe am Boden
-  function stelleHofRampe(auf) { if (hofRampe) hofRampe.rotation.x = (1 - auf) * (Math.PI / 2) - auf * Math.asin(RAMPE_HOCH / RAMPE_LANG); }
+  // Der geparkte Anhänger ist eine einzige feste Form. Solange die Rampe aufgeht, steht dort der mit den beweglichen Teilen (js/wagen.js).
+  function stelleHofRampe(auf) {
+    if (!hofAnh || auf <= 0 && !hofOffen) return;
+    if (!hofOffen) { hofOffen = new THREE.Group(); hofOffen.position.copy(hofAnh.position); hofAnh.parent.add(hofOffen); hofOffen.userData.k = WAGEN.anhaenger(hofOffen); }
+    hofOffen.visible = auf > 0; hofAnh.visible = auf <= 0; hofOffen.userData.k.rampe(auf);
+  }
   // Wo ist ein Pferd, das d Meter hinter dem Heck steht? (negativ = noch drinnen; y = wie hoch der Boden dort ist)
-  function hofHinter(d) { return { x: HOF_ORT.x, z: HOF_ORT.z - 1.4 + d, kurs: HOF_GESPANN.kurs, y: Math.max(0, Math.min(1, 1 - d / 1.5)) * RAMPE_HOCH }; }
+  function hofHinter(d) { return { x: HOF_ORT.x, z: HOF_ORT.z - 1.4 + d, kurs: HOF_GESPANN.kurs, y: Math.max(0, Math.min(1, 1 - d / RAMPE_LANG)) * (RAMPE_HOCH + 0.03) }; }
   function baueHof(ctx) {
     var s = ctx.szene, G = HOF_GESPANN, f = vorne(G.kurs);
     API.test.hof = ctx;
     var w = new THREE.Group(); w.position.set(G.x, 0, G.z); w.rotation.y = G.kurs; s.add(w);
-    var wAlt = [BAU.kasten(1.9, 1.6, 4.3, 0x2f5a3a, w, 0, 1.0, 0)];
-    MODELLE3D.setze('gelaendewagen', w, { vordreh: -Math.PI / 2, masse: [2.0, 2.2, 4.4], statt: wAlt });
+    hofAnh = WAGEN.geparkt(w);                       // Auto und Anhänger (js/wagen.js), hinten zu
     var ax = G.x - f.x * 4.55, az = G.z - f.z * 4.55;
-    var a = new THREE.Group(); a.position.set(ax, 0, az); a.rotation.y = G.kurs; s.add(a);
-    var aAlt = [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, a, 0, 1.45, -0.5)];
-    MODELLE3D.setze('anhaenger', a, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: aAlt });
-    hofGespann = [w, a];
-    // Die Klappe am Heck hängt unten an einem Scharnier. So geht sie auf, wenn das Papa-Pferd aussteigt (js/papa.js).
-    hofRampe = new THREE.Group(); hofRampe.position.set(0, RAMPE_HOCH, -2.3); a.add(hofRampe);
-    BAU.kasten(1.56, 0.07, RAMPE_LANG, 0x8a8f96, hofRampe, 0, 0, -RAMPE_LANG / 2).castShadow = true;
-    for (var l = 0; l < 6; l++) BAU.kasten(1.5, 0.04, 0.05, 0x5a5f66, hofRampe, 0, 0.05, -0.15 - l * 0.26);
-    // hinter der Klappe ist es dunkel: Dort drinnen steht das Pferd
-    BAU.kasten(1.46, 1.72, 0.03, 0x1d1a17, a, 0, RAMPE_HOCH + 0.86, -2.31);
-    stelleHofRampe(0);
+    hofGespann = [w];
     var hx = ax - f.x * 2.3, hz = az - f.z * 2.3;            // Heck
     HOF_ORT = { x: hx - f.x * 1.4, z: hz - f.z * 1.4 };
     ctx.waende.push([G.x - 1.1, G.z - 2.3, G.x + 1.1, hz + 0.05]);        // gilt so, weil das Gespann nach Norden schaut
@@ -788,7 +776,7 @@ var FAHRT = (function () {
     // aufs Land gesetzt: lx, lz = Land-Ort, kurs = Richtung
     setzeLand: function (lx, lz, kurs) { var q = hier(lx, lz); stelleGespann(q.x, q.z, kurs); route = null; },
     kamera: kameraWechseln, karte: zeigeKarte,
-    setzeAngst: function (a) { if (V) V.angst = a; }, locken: locken, loben: loben, losfahren: losfahren,
+    wagenOrt: function () { return wagen.position; }, setzeAngst: function (a) { if (V) V.angst = a; }, locken: locken, loben: loben, losfahren: losfahren,
     nachGestuet: function () { var q = hier(760, 200); stelleGespann(q.x, q.z, 0); losfahren(); KERN.schliesseKarte(); modus = 'fahrt'; AUTO.bedienung(true); },
     ausladen: function () { KERN.schliesseKarte(); stelleGespann(GH.x, GH.z, 0); ausladen(); },
     heim: heim

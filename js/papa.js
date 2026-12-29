@@ -82,7 +82,7 @@ var PAPA = (function () {
       var box = { gast: true, xc: 9999, zc: 9999, zVorn: 9999, v: -1, mist: [], stroh: { setze: leer }, hafer: {}, heu: {} };
       papa = { gast: true, tier: t, def: def, st: STAND.pferd(h.id), box: box, ort: 'papa', gang: 'steh', winkel: 0, frisst: 0, schildText: '', x: TORX, z: -20, kurs: 0, tempo: 0, phase: 0, blick: 0, ziel: null, warte: 2 };
       H.pferde.push(papa); H.zeigeZustand(papa, true);
-      if (p.wagen) { papa.ort = 'wagen'; var w = FAHRT.hofHinter(-2.1); papa.x = w.x; papa.z = w.z; papa.kurs = w.kurs; t.wurzel.visible = false; ausladen = null; }
+      if (p.wagen) { papa.ort = 'wagen'; var w = FAHRT.hofHinter(-1.95); papa.x = w.x; papa.z = w.z; papa.kurs = w.kurs; ausladen = null; }
       else if (p.offen) { papa.x = TORX - 6; papa.z = -7; }
     }
     torAuf = !!p.offen; torSeite = -1; stelleTor(torAuf, true); treffen = null; bis = 6;
@@ -149,6 +149,7 @@ var PAPA = (function () {
     torSchritt(p, dt);
     if (herzchen && herzchen.visible) { herzchen.userData.t += dt; herzchen.position.y = 2.7 + herzchen.userData.t * 0.4; if (herzchen.userData.t > 2.6) herzchen.visible = false; }
     if (ausladen) ausladeSchritt(dt);
+    else if (papa.ort === 'wagen') { var w = FAHRT.hofHinter(DRIN), t = papa.tier; t.wurzel.position.set(w.x, w.y, w.z); t.wurzel.rotation.y = w.kurs; t.setzeZaum(true, false); t.setzeKopfTief(0.5); t.bewege('steh', 0, 1, -1, dt); }      // er wartet drinnen, man sieht ihn durch die Fenster
     if (papa.ort !== 'papa') { treffen = null; bis = Math.max(bis, 5); return; }      // man führt oder reitet ihn gerade: Das macht js/hof.js wie bei jedem Pferd
     if (treffen) {
       treffen.t += dt;
@@ -206,7 +207,7 @@ var PAPA = (function () {
   function erreichbar(P) { return !!P.gast && P.ort === 'papa' && !fotoAn && inKoppel(H.S) === inKoppel(P); }
 
   // ---------- Aussteigen: Die Klappe geht auf, er geht rückwärts über die Rampe hinaus, dann hat man ihn am Strick ----------
-  var KLAPPE = 1.3, RAUS = 4.2, DRIN = -2.1, DRAUSSEN = 3.4;      // Sekunden für die Klappe und für den Weg, Meter hinter dem Heck
+  var KLAPPE = 1.3, RAUS = 4.2, DRIN = -1.95, DRAUSSEN = 3.4;      // Sekunden für die Klappe und für den Weg, Meter hinter dem Heck
   function ladeAus() {
     if (!papa || papa.ort !== 'wagen' || ausladen) return;
     var S = H.S, w = FAHRT.hofHinter(DRAUSSEN);
@@ -223,8 +224,8 @@ var PAPA = (function () {
       papa.weg = DRIN + (DRAUSSEN - DRIN) * weich;
       var vorn = FAHRT.hofHinter(papa.weg - 0.75), hin = FAHRT.hofHinter(papa.weg + 0.75), w = FAHRT.hofHinter(papa.weg), t = papa.tier;
       papa.x = w.x; papa.z = w.z; papa.kurs = w.kurs; papa.phase -= (papa.weg - alt) * Math.PI * 2 / 1.9;
-      t.wurzel.visible = A.t > KLAPPE * 0.5; t.wurzel.position.set(w.x, Math.max(0.014, (vorn.y + hin.y) / 2 + 0.04 * (vorn.y > 0)), w.z); t.wurzel.rotation.y = w.kurs;
-      t.koerper.rotation.x = -Math.atan2(vorn.y - hin.y, 1.5); t.setzeZaum(true, false); t.setzeKopfTief(papa.weg < 0.6 ? 0.55 : Math.max(0, 0.55 - (papa.weg - 0.6) * 0.5));      // drinnen duckt er den Kopf
+      t.wurzel.position.set(w.x, Math.max(0.014, (vorn.y + hin.y) / 2 + 0.04 * (vorn.y > 0)), w.z); t.wurzel.rotation.y = w.kurs;
+      t.koerper.rotation.x = -Math.atan2(vorn.y - hin.y, 1.5); t.setzeZaum(true, false); t.setzeKopfTief(papa.weg < 1.6 ? 0.5 : Math.max(0, 0.5 - (papa.weg - 1.6) * 0.5));      // drinnen duckt er den Kopf
       t.bewege(q > 0 && q < 1 ? 'schritt' : 'steh', papa.phase, 1, -1, dt);
       if (q >= 1) {
         papa.weg = undefined; t.koerper.rotation.x = 0; d().wagen = false; STAND.speichere(); A.t = 0;
