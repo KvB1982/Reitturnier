@@ -399,9 +399,15 @@ var NATUR = (function () {
       gr = gr || 1; y0 = y0 || 0;
       var h = y0 + gr * (0.22 + zuf() * 0.24), r = gr * (0.07 + zuf() * 0.04), R = ((f >> 16) & 255) / 255, G = ((f >> 8) & 255) / 255, Bl = (f & 255) / 255, i;
       ecke(x - 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x + 0.012, y0, z, 0.25, 0.5, 0.2); ecke(x, h, z, 0.3, 0.6, 0.24);
-      for (i = 0; i < 4; i++) {
-        var w0 = i * 1.5708, w1 = w0 + 1.5708;
-        ecke(x + Math.cos(w0) * r, h, z + Math.sin(w0) * r, R, G, Bl); ecke(x + Math.cos(w1) * r, h, z + Math.sin(w1) * r, R, G, Bl); ecke(x, h + r * 0.4, z, Math.min(1, R * 0.7 + 0.35), Math.min(1, G * 0.7 + 0.3), Math.min(1, Bl * 0.7 + 0.12));
+      // fünf Blütenblätter, die sich nach außen öffnen (vorne breiter, dazwischen Lücken), und eine gelbe Mitte
+      var dreh = x * 7.3 + z * 3.1, gelb = R > 0.85 && G > 0.75 && Bl < 0.5, d0 = r * 0.32;
+      for (i = 0; i < 5; i++) {
+        var w0 = dreh + i * 1.2566, w1 = w0 + 0.95, hell = i % 2 ? 1 : 0.9;
+        ecke(x, h - r * 0.12, z, R * 0.72, G * 0.72, Bl * 0.72); ecke(x + Math.cos(w1) * r, h + r * 0.2, z + Math.sin(w1) * r, R * hell, G * hell, Bl * hell); ecke(x + Math.cos(w0) * r, h + r * 0.2, z + Math.sin(w0) * r, R * hell, G * hell, Bl * hell);
+      }
+      for (i = 0; i < 3; i++) {
+        var m0 = dreh + i * 2.0944, m1 = m0 + 2.0944, M = gelb ? [0.85, 0.55, 0.12] : [0.98, 0.8, 0.2];
+        ecke(x, h + r * 0.3, z, M[0], M[1], M[2]); ecke(x + Math.cos(m1) * d0, h + r * 0.06, z + Math.sin(m1) * d0, M[0] * 0.85, M[1] * 0.8, M[2]); ecke(x + Math.cos(m0) * d0, h + r * 0.06, z + Math.sin(m0) * d0, M[0] * 0.85, M[1] * 0.8, M[2]);
       }
     }
     // ein Fleck im Gras (wildes dunkles Gras, Erde unter einem Baum): in der Mitte deckt er, zum Rand hin wird er durchsichtig

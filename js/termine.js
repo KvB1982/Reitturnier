@@ -42,6 +42,8 @@ var TERMINE = (function () {
     var lt = LOTTETURNIER.termin(tag); if (lt) liste.push(lt);
     // Feste in der Altstadt (js/feste.js)
     var fe = FESTE.termin(tag); if (fe) liste.push(fe);
+    // das verirrte Wildfohlen (js/inselgaeste.js)
+    var ig = INSELGAESTE.termin(tag); if (ig) liste.push(ig);
     // Fohlen
     var z = ZUCHT.zustand();
     if (z.phase === 'traechtig' && z.geburtsTag) {

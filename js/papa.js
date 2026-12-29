@@ -48,7 +48,7 @@ var PAPA = (function () {
     return null;
   }
   // Darf er heute mitkommen? (für das Gespräch mit Frau Hollmann)
-  function darfMit() { var F = familie(), p = d(); return F && !p.da && tag() >= (p.war === undefined ? -99 : p.war) + PAUSE ? F : null; }
+  function darfMit() { var F = familie(), p = d(); return F && !p.da && !INSELGAESTE.sommer() && tag() >= (p.war === undefined ? -99 : p.war) + PAUSE ? F : null; }
 
   // ============================================================
   //  BAUEN: Zaun, Tor, Schild, Trog, Heu. Steht nur da, solange er zu Besuch ist.
@@ -190,7 +190,7 @@ var PAPA = (function () {
     if (!p.da && papa) geht();
     if (p.da && tag() >= p.bis && KALENDER.stunde() >= 9 && KALENDER.stunde() < 20) { abschied(p); return; }
     // Der Tipp kommt einmal, wenn man beim Fohlen steht
-    if (!p.da && !p.tipp && F && !S.reitet && !S.fuehrt && PFERDE.alter(F.kind) >= 1) {
+    if (!p.da && !p.tipp && F && !INSELGAESTE.sommer() && !S.reitet && !S.fuehrt && PFERDE.alter(F.kind) >= 1) {
       var f = ZUCHT.zoegling() || pferd(F.kind);
       if (f && Math.hypot(f.x - S.x, f.z - S.z) < 4) {
         p.tipp = true; STAND.speichere();
@@ -261,7 +261,7 @@ var PAPA = (function () {
     // ---------- für das Gestüt (js/hengsthof.js) und die Fahrt (js/fahrt.js) ----------
     TAGE: TAGE, familie: familie, darfMit: darfMit,
     wuensche: function (id) { wunschId = id; }, wunsch: function () { return wunschId; },
-    fort: function (id) { return !!STAND.daten.papa && STAND.daten.papa.da === id; },                    // ist dieser Hengst gerade bei uns auf dem Hof?
+    fort: function (id) { return !!STAND.daten.papa && STAND.daten.papa.da === id || INSELGAESTE.hengstFort(id); },                    // ist dieser Hengst gerade bei uns auf dem Hof?
     angekommen: function (id) {
       var p = d(), F = familie(); wunschId = null;
       p.da = id; p.kind = F && F.kind; p.seit = tag(); p.bis = tag() + TAGE; p.nahe = 0; p.offen = false; p.foto = false; p.laenger = false; p.tipp = true; STAND.speichere();
