@@ -633,6 +633,7 @@ var FAHRT = (function () {
         [{ text: 'Aussteigen', aktion: function () { KERN.schliesseKarte(); ausladen(); } }]);
     } else {
       HOFTAG.vergeht(1);
+      if (opt.papa) { PAPA.angekommen(opt.papa); ruheText += '<br><br>💙 ' + esc(name()) + ' steht jetzt auf der <b>Papa-Koppel</b>, der abgezäunten Ecke der großen Koppel westlich vom Stall.'; }
       KERN.zeigeKarte('mitte', '<div class="klein">Wieder zu Hause</div><h2>🏡 Gut angekommen!</h2><div class="details">' + ruheText + '</div>' + lohn,
         [{ text: REITEN.heimText(opt), aktion: function () { var o = opt; modus = 'aus'; REITEN.heim(o, { art: 'fahrt', pferdId: o.pferd && o.pferd.id }); } }]);
     }
@@ -654,6 +655,7 @@ var FAHRT = (function () {
     opt = o || {};
     betreten();
     richtung = 'heim'; ruhe = 1; ruheTief = 1;
+    if (opt.papa) pferd.setzeFell(opt.pferd.fell);        // der Papa vom Fohlen fährt mit (js/papa.js)
     stelleGespann(GH.x, 716, Math.PI); zeigeCockpit(false);
     if (opt.pferd) beginneVerladen('gestuet'); else losfahren();
   }
