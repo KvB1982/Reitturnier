@@ -41,7 +41,10 @@ const GRENZE = {
   // Springen stand auf 240 bei gemessenen 235: Die Zahl hängt davon ab, was im Augenblick der Messung im Bild ist (bei GitHub einmal 249). Deshalb 270.
   insel: { aufrufe: 330, dreiecke: 0.75e6 },      // neu am 29.12.2026 (js/insel.js): am Steg mit Blick auf die Herde, eigenes Pferd dabei
   // nach allen Welten in einer Sitzung, zurück im Menü: so viel darf auf der Grafikkarte liegen bleiben
-  sitzung: { formen: 1550, bilder: 340 }      // 1500 → 1550 und 330 → 340 (05.12.2026): Hof und Ausritt sind ein Bild und bleiben beide liegen (js/verbund.js); gemessen 1476 bis 1523 und 321 bis 333
+  sitzung: { formen: 1550, bilder: 360 }      // 1500 → 1550 und 330 → 340 (05.12.2026): Hof und Ausritt sind ein Bild und bleiben beide liegen (js/verbund.js); gemessen 1476 bis 1523 und 321 bis 333
+  // Bilder 340 → 360 (29.12.2026, js/startbild.js): Im Menü ist jetzt der lebende Hof zu sehen. Kind, eigenes Pferd und Bello auf dem Startbild haben zusammen
+  // zwölf eigene Knochen-Tabellen (winzige Bilder, alle anderen teilen sie mit dem Hof). Nachgemessen: Sechsmal Menü und Hof im Wechsel, die Zahl pendelt sich ein
+  // (282 mit, 270 ohne lebendes Startbild), es bleibt also nichts liegen.
 };
 
 const wahl = process.argv.slice(2);
@@ -133,7 +136,9 @@ for (const w of welten) {
   const p = await neueSeite(browser);
   try {
     await starte(p, w);
-    await warte(p, 15000);                        // die Menschen-Modelle brauchen im Test-Browser lange
+    // Die Menschen-Modelle brauchen im Test-Browser lange, und auf dem Hof kommen noch Wagen, Tiere und Leute dazu. Misst man zu früh, fehlt ein Teil,
+    // und die Zahl ist zu klein oder hängt davon ab, wie schnell der Rechner lädt (gemessen am 29.12.2026: erst nach einer Minute ist alles da).
+    await warte(p, w === 'hof' ? 60000 : 15000);
     const r = await messeOft(p, w);
     zeile(w, r); pruefe(w, r, p);
     if (mitBildern) await p.screenshot({ path: join(ordner, 'tools', 'rauch', w + '.png') });
