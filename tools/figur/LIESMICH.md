@@ -45,3 +45,13 @@ Nicht `gltf-transform simplify` benutzen, das zerstört die kleinen Augen.
 - Hände greifen nicht (Finger bleiben locker), das Gesicht ist starr.
 - Kinderkleidung gibt es bei MakeHuman nicht: Die Kinder tragen Erwachsenen-Kleidung, die MakeHuman auf den Kinderkörper zieht.
 - Schmuck aus dem Reitladen (Umhang, Flügel, Kappen-Schmuck) sitzt an den alten Stellen und passt nur ungefähr.
+
+## Leichte Menschen für viele Leute (js/volk.js, seit 29.12.2026)
+
+`modelle/menschen/leicht.js` enthält fünf stark vereinfachte Menschen (etwa 2.200 statt 30.000 Dreiecke, ein gemaltes Gesicht). Sie entstehen aus den fertigen Menschen des Spiels:
+
+1. `node tools/figur/leicht/1_export.mjs <Arbeitsordner>` öffnet das Spiel im Test-Browser (braucht Playwright) und schreibt Körper, Kleidung und Gesichtsbild in den Arbeitsordner.
+2. `blender -b --factory-startup --python tools/figur/leicht/2_vereinfachen.py -- <Arbeitsordner>` macht daraus wenige Dreiecke.
+3. `node tools/figur/leicht/3_packen.mjs <Arbeitsordner> modelle/menschen/leicht.js` malt den Bilderbogen und packt alles in eine Datei.
+
+Ansehen: `tools/volk.html` (jeder Körper in jeder Bewegung, dazu alle Hüte und Dinge).
