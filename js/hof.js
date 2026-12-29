@@ -1950,12 +1950,12 @@ WELTEN.hof = (function () {
     }
     if (HEUHOTEL.oben() && !ZEIT.schnell()) zw = [];                    // oben im Heu gehören Pferde, Rad und Leute von unten nicht dazu
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || GASSI.hinweis() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || GEBURTSTAG.hinweis() || GASSI.hinweis() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     KALENDERSEITEN.chip();
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
-    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || REITSCHULE.marke() || KRANKENWAGEN.marke() || LOTTETURNIER.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || INSELGAESTE.marke() || PAPA.marke() || EREIGNISSE.marke() || REITSCHULE.leiseMarke() : null;
+    var EM = modus === 'frei' ? AUSREISSER.marke() || GEBURTSTAG.marke() || DIEBSTAHL.marke() || NACHT.marke() || REITSCHULE.marke() || KRANKENWAGEN.marke() || LOTTETURNIER.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || INSELGAESTE.marke() || PAPA.marke() || EREIGNISSE.marke() || REITSCHULE.leiseMarke() : null;
     if (EM && !marke) { marke = BAU.schwebeText('❗', 0.55, { schrift: 60, immerSichtbar: true }); marke.renderOrder = 6; szene.add(marke); }
     if (marke) { marke.visible = !!EM; if (EM) marke.position.set(EM.x, (EM.art === 'person' ? 2.75 : 1.1) + Math.sin(zeit * 4) * 0.12, EM.z); }
     orte.zeiger.visible = !!(aktion && aktion.text);
@@ -1988,7 +1988,8 @@ WELTEN.hof = (function () {
     { id: 'garten', bild: '🌱', titel: 'Garten, Keller und Marktstand', html: '• <b>Gemüsegarten:</b> Rechts neben dem Bauernhaus stehen sechs Beete. Pflanzen, jeden Tag gießen, ernten!<br>• <b>Apfelbäume:</b> Rund um dein Wohnhaus kannst du Äpfel pflücken und vom Baum schütteln.<br>' +
       '• <b>Markt:</b> An den Ständen siehst du jetzt die Auslage. Tippe an, was in den Korb soll, und bezahle mit Münzen.<br>• <b>Vorratskeller:</b> In der Küche vom Bauernhaus führt eine Luke nach unten. Dort räumst du deinen Korb ins große Regal. Mama hängt jeden Tag einen Zettel auf, was sie zum Kochen braucht.' },
     { id: 'heuhotel', bild: '🌾', titel: 'Heuhotel, Bello und Radweg', html: '• <b>Heuhotel:</b> Am Ende der Stallgasse steht eine Leiter. Oben kannst du ins Heu springen und abends mit Lotte dort schlafen.<br>' +
-      '• <b>Gassi mit Bello:</b> Stell dich neben Bello und nimm ihn an die Leine. Er mag Stöckchen!<br>• <b>Fuß- und Radweg:</b> Neben den großen Straßen gibt es jetzt einen eigenen Weg für Füße, Räder und Hufe.' }
+      '• <b>Gassi mit Bello:</b> Stell dich neben Bello und nimm ihn an die Leine. Er mag Stöckchen!<br>• <b>Fuß- und Radweg:</b> Neben den großen Straßen gibt es jetzt einen eigenen Weg für Füße, Räder und Hufe.' },
+    { id: 'geburtstag', bild: '🎂', titel: 'Dein Geburtstag', html: 'Lotte feiert mit dir, mit Torte, Kerzen, Geschenken und Topfschlagen! Frag Lotte, geh zum langen Tisch vor dem Bauernhaus oder such dir das Fest im Kalender aus. Trägst du deinen echten Geburtstag ein, denkt Lotte an dem Tag von selbst daran.' }
   ];
   function neuesKarte(nurMerken) {
     var g = STAND.daten.neues = STAND.daten.neues || {}, l = NEUES.filter(function (n) { return !g[n.id]; }); if (!l.length) return;
@@ -2130,7 +2131,7 @@ WELTEN.hof = (function () {
       if (modus === 'tisch') { buehne.abbruch(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); KELLER.abbruch(); GARTEN.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); KELLER.abbruch(); GARTEN.abbruch(); GEBURTSTAG.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // für die Uhr (js/zeit.js)
     // für den Wegweiser (js/wegweiser.js), in Land-Metern
     wegIch: function () { return S ? { x: S.x, z: S.z - LAND.DZ, y: 0, ritt: !!S.reitet, szene: szene, hoehe: function () { return 0; }, zeigen: modus === 'frei' } : null; },

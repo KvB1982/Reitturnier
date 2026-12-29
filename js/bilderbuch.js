@@ -137,6 +137,15 @@ var BILDERBUCH = (function () {
       pferd(g, 232, 122, 0.62, { fell: '#5a4632', maehne: '#5a4632' }); for (var k = 0; k < 11; k++) { kreis(g, 20 + k * 44, 16 + (k % 2) * 7, 5, ['#ffd76a', '#ff9ec4', '#9fdcff'][k % 3], 1.4); }
       kind(g, 132, 290, 1.25, mit(i.ich, { jacke: '#5a6fc0', hose: '#5a6fc0', stiefel: '#f1c40f' }), 'jubel'); kind(g, 348, 290, 1.25, mit(LOTTE, { jacke: '#f3a6c4', hose: '#f3a6c4', stiefel: '#ffffff' }), 'jubel');
       eck(g, 66, 280, 150, 30, 9, '#7f9fd6'); eck(g, 268, 280, 150, 30, 9, '#f1c0d9'); eck(g, 228, 262, 24, 30, 5, '#f1c40f'); katze(g, 434, 300, 0.7, '#e8a24a'); } },
+    { id: 'geburtstag', wenn: ['geburtstag'], frage: 'Mein Geburtstag', text: 'Alle haben gesungen, die Torte war rosa, und beim Auspusten hat Mats heimlich mitgepustet.', male: function (g, i) {
+      himmel(g, 'tag'); wiese(g, 'tag');
+      linie(g, [20, 70, 130, 104, 240, 112, 350, 104, 460, 70], TINTE, 2); ['#e84393', '#2e86c1', '#f1c40f', '#27ae60', '#e67e22', '#8e44ad', '#e84393', '#2e86c1'].forEach(function (f, k) { var x = 50 + k * 54, y = 72 + (1 - Math.pow((x - 240) / 220, 2)) * 40; vieleck(g, [[x - 13, y], [x + 13, y], [x, y + 26]], f); });
+      [[34, 170, '#e84393'], [66, 146, '#f1c40f'], [446, 168, '#2e86c1'], [414, 148, '#27ae60']].forEach(function (b) { linie(g, [b[0], b[1] + 20, b[0] + (b[0] < 200 ? 6 : -6), 262], TINTE, 1.4); oval(g, b[0], b[1], 17, 21, 0, b[2]); });
+      kind(g, 150, 282, 1.25, i.lotte, 'jubel'); kind(g, 330, 282, 1.25, i.ich, 'jubel'); vieleck(g, [[306, 142], [306, 122], [318, 132], [330, 116], [342, 132], [354, 122], [354, 142]], '#f1c40f'); vieleck(g, [[132, 142], [150, 102], [168, 142]], '#2e86c1');
+      eck(g, 84, 244, 312, 18, 6, '#fffaf0'); eck(g, 100, 262, 12, 44, 3, '#b98a55'); eck(g, 368, 262, 12, 44, 3, '#b98a55');
+      eck(g, 192, 204, 96, 40, 8, '#ffb6d0'); eck(g, 192, 198, 96, 14, 7, '#fff7ef'); [206, 223, 240, 257, 274].forEach(function (x) { linie(g, [x, 198, x, 180], '#2e86c1', 4); oval(g, x, 173, 3.4, 6, 0, '#ffc94d', 1); });
+      eck(g, 104, 220, 32, 24, 3, '#8e44ad'); linie(g, [120, 220, 120, 244], '#f1c40f', 4); eck(g, 344, 216, 34, 28, 3, '#27ae60'); linie(g, [361, 216, 361, 244], '#e84393', 4); herz(g, 240, 150, 0.9);
+    } },
     { id: 'schaum', wenn: [], frage: '', text: 'Beim Zähneputzen hatten wir so viel Schaum im Gesicht, dass wir aussahen wie zwei Weihnachtsmänner.', male: function (g, i) {
       g.fillStyle = '#cfe9ee'; g.fillRect(0, 0, B, H); for (var x = 0; x < 12; x++) for (var y = 0; y < 6; y++) eck(g, x * 42 - 8, y * 42 - 6, 38, 38, 4, (x + y) % 2 ? '#e4f4f6' : '#d6eef1', 0);
       eck(g, 78, 26, 324, 214, 26, '#fffaf0'); eck(g, 90, 38, 300, 190, 18, '#bfe0ea'); kind(g, 176, 292, 1.75, mit(i.ich, { jacke: '#5a6fc0', hose: '#5a6fc0' }), 'arbeitet'); kind(g, 306, 292, 1.75, mit(LOTTE, { jacke: '#f3a6c4', hose: '#f3a6c4' }), 'arbeitet');

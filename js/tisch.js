@@ -181,7 +181,7 @@ var TISCH = (function () {
   // Der gedeckte Tisch von weitem: erst bauen, wenn er zum ersten Mal gebraucht wird
   // leer = schon gedeckt, aber das Essen kommt erst noch (js/mithelfen.js)
   function zeigeFern(ort, zeit, leer) {
-    var name = zeit && !A && !(MITHELFEN.offen()) ? karteVon(zeit, ort) + (leer ? '_leer' : '') : null;
+    var name = zeit && !A && !(MITHELFEN.offen() || GEBURTSTAG.offen()) ? karteVon(zeit, ort) + (leer ? '_leer' : '') : null;
     if (name && !fern[name]) { var S = new STUBEN.Sammler(), T = TISCHE[ort]; S.ort(0, 0, 0); decken(S, T.mitte, T.lang, zeit, ort, !leer); fern[name] = S.fertig(C.szene, mat()); fern[name].castShadow = false; }
     for (var k in fern) fern[k].visible = k === name;
   }

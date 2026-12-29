@@ -213,6 +213,8 @@ var REDEN = (function () {
       // Kommt jeden Tag einmal zuerst, bis man auf der Insel war oder den Weg kennt (wo der Hafen liegt: js/hafen.js)
       { id: 'lotte_hafen', wenn: { abTag: 2, ohneInsel: true, ohneMerker: 'hafenweg' }, text: 'Kennst du schon den Hafen? Von dort fährt eine Fähre zur Insel der Wildpferde!', antworten: [
         { text: 'Wie komme ich da hin?', herz: 1, merker: 'hafenweg', dann: 'Aus dem Südtor raus, an der Landstraße nach rechts und über die Brücke. Dahinter der erste Feldweg links. Auf der Landkarte ist es die ⛴️.', tun: function () { HAFEN.fuehre(); } }, { text: 'Später vielleicht.', merker: 'hafenweg', dann: 'Am Südtor steht ein Schild. Da kannst du jederzeit nachsehen.' }] },
+      { id: 'lotte_geburtstag', wenn: { abTag: 2, bisStunde: 18, ohneMerker: 'gebfrage' }, text: 'Sag mal, {ich}, wann hast du eigentlich Geburtstag? Ich möchte mit dir feiern, mit Torte und Topfschlagen!', antworten: [
+        { text: '🎂 Au ja, feiern wir!', herz: 1, merker: 'gebfrage', dann: 'Super! Dann sag mir, wie viele Kerzen auf die Torte kommen.', tun: function () { GEBURTSTAG.fragen(); } }, { text: 'Das verrate ich später.', merker: 'gebfrage', dann: 'Na gut. Am langen Tisch vor unserem Haus kannst du dein Fest jederzeit planen.' }] },
       { id: 'lotte_mo', wenn: { wochentag: 'Montag', bisStunde: 18 }, text: 'Montags ist Markttag in den Dörfern! In Lindenau gibt es Kuchen, in Eichfelde die Sattlerei. Bringst du uns etwas mit?', antworten: [
         { text: 'Mache ich!', herz: 1, dann: 'Super! Die Märkte findest du auf der Landkarte, da ist ein kleiner Korb.' }, { text: 'Mal sehen.', dann: 'Kein Stress. Der Markt läuft ja nicht weg.' }] },
       { id: 'lotte_di', wenn: { wochentag: 'Dienstag', bisStunde: 17 }, text: 'Dienstag ist Backtag! Heute Nachmittag macht Mama Kekse. Wenn du hilfst, darfst du die schönsten verzieren.', antworten: [
@@ -602,7 +604,7 @@ var REDEN = (function () {
     opt = opt || {};
     wer = PERSONEN.kennung(wer);
     if (laeuft) ende();
-    var g = opt.gespraech || (typeof EREIGNISSE !== 'undefined' ? EREIGNISSE.redeFuer(wer) : null) || (typeof DIEBSTAHL !== 'undefined' ? DIEBSTAHL.redeFuer(wer) : null) || (typeof NACHT !== 'undefined' ? NACHT.redeFuer(wer) : null) || (typeof STALLBAU !== 'undefined' ? STALLBAU.redeFuer(wer) : null), ausGeschichte = !!g && !opt.gespraech;
+    var g = opt.gespraech || (typeof EREIGNISSE !== 'undefined' ? EREIGNISSE.redeFuer(wer) : null) || (typeof DIEBSTAHL !== 'undefined' ? DIEBSTAHL.redeFuer(wer) : null) || (typeof NACHT !== 'undefined' ? NACHT.redeFuer(wer) : null) || (typeof STALLBAU !== 'undefined' ? STALLBAU.redeFuer(wer) : null) || (typeof GEBURTSTAG !== 'undefined' ? GEBURTSTAG.redeFuer(wer) : null), ausGeschichte = !!g && !opt.gespraech;
     if (!g) g = waehle(wer);
     if (!g) return false;
     var s = PERSONEN.stand(wer);

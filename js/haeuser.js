@@ -939,7 +939,7 @@ var HAEUSER = (function () {
     baueHof(s);
     TISCH.baue(ctx, { hof: { mitte: HOFTISCH, lang: 3.2, eltern: s }, kueche: { mitte: KUECHENTISCH, lang: 2.8, eltern: teile.bauer.stock[0] } });
     baueLicht(s);
-    FAMILIE.baue(ctx); MITHELFEN.baue(ctx); PARTY.baue(ctx); KELLER.start(ctx); GARTEN.baue(ctx);
+    FAMILIE.baue(ctx); MITHELFEN.baue(ctx); PARTY.baue(ctx); KELLER.start(ctx); GARTEN.baue(ctx); GEBURTSTAG.baue(ctx);
     ['bauer', 'gast'].forEach(function (id) { hind[id][0].forEach(function (w) { C.waende.push(w); }); });
     // eine warme Lampe für drinnen: Sie brennt nur abends und nur, wenn man in einem der Häuser ist
     lampe = new THREE.PointLight(0xffc27a, 0, 16, 1.4); lampe.visible = false; s.add(lampe);
@@ -967,7 +967,7 @@ var HAEUSER = (function () {
     licht.visible = dunkel && h < 23 && !innenDa;          // drinnen sieht man die Fenster von außen nicht
     if (!essenszeit() && FAMILIE.mittag()) TISCH.schritt(dt, 'kueche', 'abend');        // mittags isst die Familie in der Küche
     else TISCH.schritt(dt, essOrt(), essenszeit());
-    MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); KELLER.schritt(dt); GARTEN.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
+    MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); KELLER.schritt(dt); GARTEN.schritt(dt); GEBURTSTAG.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
     var hh = HEUHOTEL.lampe(); if (hh && !innenDa) { lampe.visible = true; lampe.position.set(hh[0], hh[1], hh[2]); lampe.intensity = hh[3]; return; }      // oben im Heuhotel
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
@@ -991,7 +991,7 @@ var HAEUSER = (function () {
   function zettel(kopf, text, knopf) { C.karte('<h2>' + kopf + '</h2><div class="text">' + text + '</div>', [{ text: knopf || 'Schön!', aktion: function () { C.frei(); } }], true); }
   function aktionen(vor, S, P) {
     if (essenszeit() && !(essOrt() === 'kueche' && stock())) TISCH.aktionen(vor, S, essOrt(), essenszeit());      // Frühstück und Abendbrot (js/tisch.js)
-    MITHELFEN.aktionen(vor, S, P); PARTY.aktionen(vor, S, P); GARTEN.aktionen(vor, S, P);
+    MITHELFEN.aktionen(vor, S, P); PARTY.aktionen(vor, S, P); GARTEN.aktionen(vor, S, P); GEBURTSTAG.aktionen(vor, S, P);
     var wo = imHaus(S.x, S.z); if (!wo || S.reitet || P) return;
     var oben = stockVon[wo] === 1, Tr = TREPPE[wo], h = d.stunde;
     if (stockVon[wo] === 2) { vor(Tr.keller.unten[0], Tr.keller.unten[1], 1.3, '🪜 Nach oben in die Küche', function () { steige(wo, 0); }); KELLER.aktionen(vor); return; }
