@@ -239,6 +239,17 @@ Kristian: „Im Spiel ist bei den Ferienkindern die Rede vom Übernachten im Heu
 - **Ferienkinder** schlafen in ihrer zweiten Nacht wirklich dort (`kinderNacht`, `heuNacht` in `js/ferienkinder.js`): Sie klettern hinauf, liegen in den Schlafsäcken, die Gute-Nacht-Geschichte liest man oben vor, morgens kommen sie an der Leiter herunter. Bei Nachtwanderung an diesem Abend legen sie sich danach ins Heu.
 - Ausprobieren: `HEUHOTEL.steige(true)`, `HEUHOTEL.test`. Geprüft im Test-Browser über die Knöpfe und als Standbilder: hinauf und hinunter, springen, Luke, ganze Nacht (iPad quer und hoch), Nacht und Morgen der Ferienkinder, `tools/zeit.mjs`, `tools/rauch.mjs`. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, Klang der Tierstimmen. Alle Sätze nur als Text. Zahlen geschätzt.
 
+## Geburtstag mit Lotte (seit 29.12.2026, `js/geburtstag.js`, `GEBURTSTAG`)
+
+Kristian: „Eigenen Geburtstag mit Lotte feiern mit Kuchen und Feier am Tisch“.
+
+- Geplant wird mit „🎂 Meinen Geburtstag planen“ am langen Tisch, im Gespräch mit Lotte (`lotte_geburtstag`) oder im Kalender (`TERMINE.neu`, id `geburtstag`). Wer mag, trägt den echten Geburtstag ein (Tag und Monat, bleibt auf dem Gerät: `STAND.daten.geburtstag`): An dem Tag steht das Fest von selbst im Kalender (`taeglich`).
+- Einmal am Spieltag zwischen 13 und 18.3 Uhr, bei Sonne am Hoftisch, bei Regen in der Küche. Modus `'tisch'`, Ablauf in `A.teil`: `lied` → `wunsch` → `kerzen` → `torte` und `essen` → `gaben` → `topf` (Topfschlagen) → `schluss` (Foto, Malbuch-Bild `geburtstag`).
+- **Ein neues Geschenk ist ein Eintrag in `geschenkeSuchen`** (`wer`, `satz`, `was`, `bau`, `gib`). Das Geschenk der Eltern ist immer etwas aus dem Reitladen, das man noch nicht hat. Richtige Geschenke gibt es alle `GESCHENK_PAUSE` 28 Spieltage oder am echten Geburtstag, dazwischen nur Kleinigkeiten.
+- Ferienkinder, die da sind, sitzen mit am Tisch (`FERIEN.anFest`, `nachFest`), Lottes Familie über `FAMILIE.halteFest`. Hüte und Krone hängen am Kopf-Gelenk und werden in `aufraeumen` wieder abgenommen.
+- Das Topfschlagen in der Küche liegt neben dem Tisch, weil südlich davon die Kellerluke ist. Wer dort Möbel hinstellt, prüft `A.feld`.
+- Geprüft im Test-Browser über die Knöpfe, vom Planen bis zum Foto: Hof mit und ohne Ferienkinder, Küche bei Regen, iPad quer, iPhone quer und hochkant. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, das Lied hat niemand angehört. Alle Sätze nur als Text, Zahlen geschätzt.
+
 ## Testen
 
 **Vor jedem Pull Request: `node tools/rauch.mjs`** (etwa 7 Minuten). Startet jede Welt einzeln und danach alle hintereinander in einer Sitzung, spult vor und meldet Fehler, Einträge im Fehler-Protokoll und zu hohe Zahlen (Obergrenzen `GRENZE` oben in der Datei – wer sie anhebt, begründet das im Pull Request). Der Hof wird seit 28.12.2026 fünfmal gemessen und die mittlere Zahl zählt (`UMTRIEB`), weil sie je nach Kindern und Pferden im Bild stark schwankt. `node tools/rauch.mjs hof ausritt` prüft nur diese Welten, `bilder` legt Bildschirmfotos nach `tools/rauch/` (nicht im Repository). Auf GitHub läuft der Test bei jedem Pull Request von selbst (`.github/workflows/rauchtest.yml`). Der Test-Browser hat keine Grafikkarte: Wie flüssig es läuft, zeigt nur die Messanzeige auf dem echten Gerät.

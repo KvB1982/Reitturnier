@@ -263,6 +263,15 @@ var FERIEN = (function () {
       G.figur.wurzel.visible = true; return true;
     });
   }
+  // Geburtstagsfest (js/geburtstag.js): Wer gerade auf dem Hof ist, setzt sich sofort dazu. plaetze = Stühle [x, z, Blick x, Blick z]
+  function anFest(plaetze, kueche) {
+    var da = kinder.filter(function (G) { return G && G.da && !G.heu && (G.modus === 'tag' || G.modus === 'regen'); });
+    da.forEach(function (G, i) {
+      var O = plaetze[i]; nimmPlan(G, [['sitz', O[2], O[3], O[0], O[1] + (O[1] < O[3] ? -0.8 : 0.8)]]); G.x = O[0]; G.z = O[1]; G.knoten = kueche ? 'bauer' : 'hofOst'; G.zuKnoten = null; G.halt = 0; G.ort = null; G.gruss = 0; G.still = true; G.amFest = true; G.figur.wurzel.visible = true;
+    });
+    return da;
+  }
+  function nachFest(liste) { liste.forEach(function (G) { G.still = G.amFest = false; if (G.modus === 'regen') G.modus = null; else nimmPlan(G, [['geh', 'hofOst']]); G.spruch = 'Das war ein tolles Fest!'; }); }
   // Ins Gästehaus und ab ins eigene Stockbett
   // (in der zweiten Nacht: die Leiter hinauf ins Heuhotel über dem Stall, js/heuhotel.js)
   function heuNacht() { return HEUHOTEL.kinderNacht(); }
@@ -457,9 +466,9 @@ var FERIEN = (function () {
         if (G.laeuft === 0 && !G.traegt) f.setzePose('winken');
       }
       if (G.blase) { G.blasZeit -= dt; G.blase.visible = G.blasZeit > 0 && !G.still; }
-      if (G.still && !G.amTisch) G.still = false;
+      if (G.still && !G.amTisch && !G.amFest) G.still = false;
       G.schild.visible = !G.still;                  // bei der Tischszene reden alle in Sprechblasen, da stören die Schilder
-      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.heu ? HEUHOTEL.LIEG : G.liegt ? 'liegen' : G.amTisch ? (TISCH.redet(G) ? 'tischRedet' : TISCH.sitzPose(G.platz + 4, G.t)) : 'bank'); }
+      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.heu ? HEUHOTEL.LIEG : G.liegt ? 'liegen' : G.amTisch ? GEBURTSTAG.kindPose(G) || (TISCH.redet(G) ? 'tischRedet' : TISCH.sitzPose(G.platz + 4, G.t)) : 'bank'); }
       else if (G.gruss <= 0) f.setzePose(G.traegt && G.wer.gepaeck === 'koffer' ? 'tragen' : 'steh');
       f.gehe(G.phase, G.laeuft);
       f.bewege(dt);
@@ -546,7 +555,7 @@ var FERIEN = (function () {
   }
 
   return {
-    GAESTE: GAESTE, sag: sag, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
+    GAESTE: GAESTE, sag: sag, anTisch: anTisch, anFest: anFest, nachFest: nachFest, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
     imHeu: function () { var l = [false, false, false]; gruppe().forEach(function (G) { if (G && G.da && G.heu) l[G.platz] = true; }); return l; },
     BLEIBEN: BLEIBEN, besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,

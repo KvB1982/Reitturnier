@@ -377,7 +377,7 @@ var FAMILIE = (function () {
     var f = P.f; f.wurzel.visible = true; f.gehe(0, 0); f.setzePose(F.pose || 'steh', F.neu); if (!F.pose) f.setzeHoehe(0.8); F.neu = false; nimmDing(P, F.ding || null); f.bewege(dt);
     var y = F.sitz ? hoehe(P.id, { sitz: F.sitz }) : F.y || 0; f.wurzel.position.set(F.x, y, F.z); f.wurzel.rotation.set(0, F.kurs, 0);
   }
-  function halteFest(liste) { fest = liste; if (!liste) aktiv = false; else IDS.forEach(function (id) { if (liste[id]) { holen(id); liste[id].neu = true; } }); }
+  function halteFest(liste) { fest = liste; spricht = null; if (blase) blase.className = ''; if (!liste) aktiv = false; else IDS.forEach(function (id) { if (liste[id]) { holen(id); liste[id].neu = true; } }); }
 
   // ---------- Anmelden ----------
   function baue(ctx) {
