@@ -182,7 +182,7 @@ var DORF = (function () {
       for (var w = 0; w < 6; w++) K(0.15, 0.13, 0.15, farbe, g, kx - 0.17 + (w % 3) * 0.17, 1.22 + (w > 2 ? 0.03 : 0), -0.1 + Math.floor(w / 3) * 0.26);
     }
     K(0.7, 0.5, 0.5, 0x8a5a33, g, -1.9, 0.25, -0.3); K(0.6, 0.4, 0.45, 0xb9895a, g, 1.95, 0.2, -0.5);         // Kisten neben dem Stand
-    var t = BAU.tafel(F.schild, 0.42, { farbe: '#3a2a1c' }); t.position.set(0, 2.95, 0.95); g.add(t);
+    var t = BAU.tafel(F.schild, 0.42, { farbe: '#3a2a1c' }); t.position.set(0, 2.95, 0.95); t.material.side = THREE.FrontSide; g.add(t);
     G.add(g);
     C.sperre(St.x, St.z, 1.5);
     C.sperre(St.x + Math.cos(St.kurs) * 1.1, St.z - Math.sin(St.kurs) * 1.1, 1.0); C.sperre(St.x - Math.cos(St.kurs) * 1.1, St.z + Math.sin(St.kurs) * 1.1, 1.0);

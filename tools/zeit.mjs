@@ -97,7 +97,7 @@ n = await ev(() => { ZEIT.starte(19.75, ''); schnellBisHalt(); vor(120, () => FE
 pruefe('zur Gute-Nacht-Geschichte liegen alle im Bett', n[0] === 3 && n[1] < 20.6, n);
 
 // Dritter Tag: Abreise
-n = await ev(() => { HOFTAG.neuerTag(); WETTER.setze(13, 'sonne'); STAND.daten.wetterRest = 9999; vor(3); weg(); const h = ZEIT.naechster(); ZEIT.starte(h.ab, h.text); schnellBisHalt(); const halt = +STAND.daten.stunde.toFixed(2); vor(400, () => FERIEN.lage() === 'fort'); return [h.bild, halt, FERIEN.lage(), +STAND.daten.stunde.toFixed(2)]; });
+n = await ev(() => { HOFTAG.neuerTag(); WETTER.setze(13, 'sonne'); STAND.daten.wetterRest = 9999; vor(3); weg(); let h; for (let i = 0; i < 3 && (!h || h.bild !== '🚌'); i++) { h = ZEIT.naechster(); ZEIT.starte(h.ab, h.text); schnellBisHalt(); weg(); }      /* an diesem Tag beginnt um 14 Uhr auch das Sommerfest (js/feste.js), dort hält die Uhr zuerst */ const halt = +STAND.daten.stunde.toFixed(2); vor(400, () => FERIEN.lage() === 'fort'); return [h.bild, halt, FERIEN.lage(), +STAND.daten.stunde.toFixed(2)]; });
 pruefe('hält vor der Abreise, danach fährt der Bus ab', n[0] === '🚌' && n[1] < 15.3 && n[2] === 'fort', n);
 // Gewitter
 n = await ev(() => { WETTER.setze(null, 'gewitter'); const g = ZEIT.geradeNicht(); STAND.daten.wetterRest = 2; STAND.daten.stunde = 17; S.traegt = 'hafer'; vor(4); S.traegt = null; return [g, WETTER.gewitter()]; });

@@ -183,6 +183,7 @@ var ALTSTADT = (function () {
     }
     // Fenster
     var n = Math.max(2, Math.round(b / 2.5)), tuer = rathaus ? 2 : Math.floor(w() * n), blumen = w() < 0.65, klapp = !fach || w() < 0.4;
+    H.tuerX = L ? 0 : -b / 2 + (tuer + 0.5) * b / n;                 // wo die Haustür ist (an Halloween klingelt man dort, js/feste.js)
     function fenster(lx, ly, vorn, seite, gross) {
       var lz = vorn ? vorn : -t / 2, s = vorn ? 1 : -1, br = gross ? 1.3 : 0.92, ho = 1.35;
       k(br + 0.24, ho + 0.24, 0.08, fach ? BALKEN : 0xffffff, lx, ly, lz + s * 0.03);
@@ -241,7 +242,7 @@ var ALTSTADT = (function () {
         } else fenster(fx, 1.85, t / 2, 0, mitLaden);
       }
       // ein Blumentopf neben der Tür
-      if (w() < 0.6) { var tx = -b / 2 + (tuer + 0.5) * b / n + (tuer ? -0.95 : 0.95); kreis(form.walze, 0xb5651d, tx, 0.24, t / 2 + 0.42, 0.24, 0.46, 0.24); kreis(form.kugel, 0x4d8a3c, tx, 0.68, t / 2 + 0.42, 0.34, 0.36, 0.34); [0, 2.1, 4.2].forEach(function (q) { kreis(form.kugel, BLUETEN[(H.farbe + 1) % 5], tx + Math.cos(q) * 0.2, 0.86, t / 2 + 0.42 + Math.sin(q) * 0.2, 0.1, 0.1, 0.1); }); }
+      if (w() < 0.6) { H.topf = tuer ? -1 : 1; var tx = -b / 2 + (tuer + 0.5) * b / n + (tuer ? -0.95 : 0.95); kreis(form.walze, 0xb5651d, tx, 0.24, t / 2 + 0.42, 0.24, 0.46, 0.24); kreis(form.kugel, 0x4d8a3c, tx, 0.68, t / 2 + 0.42, 0.34, 0.36, 0.34); [0, 2.1, 4.2].forEach(function (q) { kreis(form.kugel, BLUETEN[(H.farbe + 1) % 5], tx + Math.cos(q) * 0.2, 0.86, t / 2 + 0.42 + Math.sin(q) * 0.2, 0.1, 0.1, 0.1); }); }
     }
     // Dach
     var dh, vx = kragt * (stock - 1), mz = vx / 2, tt = t + vx;

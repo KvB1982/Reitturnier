@@ -2582,7 +2582,7 @@ WELTEN.ausritt = (function () {
       STADT.start({ kamera: kamera, ich: ich, I: I, B: B, tipp: function (t, sek) { tipp(t, sek, true); }, lohn: lohn, pose: pose, fuehre: fuehre,
         zu: function () { KERN.schliesseKarte(); modus = 'fuss'; }, api: API,
         karte: function (text, knoepfe) { modus = 'karte'; I.tempo = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
-        mitLotte: function () { return mitFreundin && !nacht; }, freundin: freundin, fuehrt: function () { return fuehrt; }, zuFuss: function () { return modus === 'fuss' || (modus !== 'ritt' && warFuss); } });
+        mitLotte: function () { return mitFreundin && !nacht; }, freundin: freundin, fuehrt: function () { return fuehrt; }, mitPferd: function () { return mitPferd; }, zuFuss: function () { return modus === 'fuss' || (modus !== 'ritt' && warFuss); } });
       if (WETTER.gewitter() && !AUSREISSER.jagd()) WETTER.setze(null, 'wolken');       // bei der Jagd nach dem Gewitter-Ausreißer bleibt das Unwetter
       // ein Gewitter unterwegs kommt nur ab und zu (seit 01.12.2026 seltener: 15 % statt 40 % der Ausritte, nicht kurz nach dem letzten)
       sturmLauf = null; sturmIn = nacht || AUSREISSER.jagd() || !WETTER.gewitterErlaubt() ? 1e9 : Math.random() < 0.15 ? 110 + Math.random() * 200 : 1e9;
@@ -2637,7 +2637,7 @@ WELTEN.ausritt = (function () {
     // zu Fuß ist es dieselbe Kamera wie auf dem Hof: zwei Finger, rechte Maustaste, Mausrad
     zeiger: function (typ, e) { if (HENGSTHOF.pflegt()) PFLEGE.zeiger(typ, e); else if (modus === 'fuss' || wieHof || typ === 'ende') WELTEN.hof.kamZeiger(typ, e, API); },
     rad: function (delta) { if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },
-    schritt: schritt, mitNacht: false, uhr: function () { return HENGSTHOF.uhr(); },
+    schritt: schritt, mitNacht: false, musik: function () { return FESTE.eigeneMusik() ? null : 'ausritt'; }, uhr: function () { return HENGSTHOF.uhr(); },
     aktion: function () { if ((modus === 'ritt' || modus === 'fuss') && aktuell) aktuell.tun(); }, tipp: function () {},
     zurueck: function () { if (modus === 'fuss' && (HENGSTHOF.beende() || STADT.beende())) return; if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
     verlaesst: function () { raeumeAuf(); },

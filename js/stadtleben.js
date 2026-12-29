@@ -139,6 +139,9 @@ var STADT = (function () {
     else if (form === 'schnecke') { S.W(0.075 * m, 0.08 * m, 0.045 * m, 0xc98a4a, x, y, z, null, 14).R(0.045 * m, 0.009 * m, 0xfffaf0, x, y + 0.026 * m, z, { rx: Math.PI / 2 }).R(0.018 * m, 0.009 * m, 0xfffaf0, x, y + 0.026 * m, z, { rx: Math.PI / 2 }); }
     else if (form === 'keks') { S.R(0.05 * m, 0.016 * m, 0xe0b070, x, y, z, { rx: Math.PI / 2 }).K(0.036 * m, 0.036 * m, 0.036 * m, 0x5a3420, x - 0.03 * m, y, z + 0.045 * m).K(0.036 * m, 0.036 * m, 0.036 * m, 0x5a3420, x + 0.03 * m, y, z + 0.045 * m); }
     else if (form === 'brot') { S.Ku(0.13 * m, 0xb5733a, x, y + 0.03 * m, z, { sy: 0.62, sz: 1.35 }).K(0.02 * m, 0.01, 0.16 * m, 0xe6bf88, x - 0.04 * m, y + 0.105 * m, z, { ry: 0.5 }).K(0.02 * m, 0.01, 0.16 * m, 0xe6bf88, x + 0.04 * m, y + 0.105 * m, z, { ry: 0.5 }); }
+    else if (form === 'apfel') S.Ku(0.055 * m, 0xc4161c, x, y + 0.045, z).W(0.007, 0.007, 0.16, 0xe8d8b0, x, y - 0.04, z, null, 5);
+    else if (form === 'watte') { S.W(0.007, 0.007, 0.24, 0xffffff, x, y - 0.02, z, null, 5).Ku(0.09 * m, 0xffd0e4, x, y + 0.14, z, { sy: 1.15 }).Ku(0.065 * m, 0xffc0da, x + 0.05 * m, y + 0.11, z).Ku(0.065 * m, 0xffdcec, x - 0.05 * m, y + 0.16, z); }
+    else if (form === 'herz') { [-1, 1].forEach(function (s) { S.W(0.05 * m, 0.05 * m, 0.02, 0x8a4a22, x + s * 0.035 * m, y + 0.09, z, { rx: Math.PI / 2 }, 14).K(0.1 * m, 0.1 * m, 0.02, 0x8a4a22, x + s * 0.004, y + 0.055, z, { rz: Math.PI / 4 }); }); S.K(0.09 * m, 0.014, 0.024, 0xfffaf0, x, y + 0.085, z).Ku(0.012, 0xe84393, x, y + 0.045, z + 0.012); }
     else if (form === 'stange') S.W(0.035 * m, 0.035 * m, 0.55 * m, 0xc98a4a, x, y, z, { rx: 0.18 }, 8);
   }
   var EINRICHTEN = {
@@ -436,7 +439,7 @@ var STADT = (function () {
   }
   function kamera() { return R ? kam : FESTE.kamera(); }
   function hud() { return FESTE.hud(); }
-  function bodenY(x, z) { if (!R) return 0; var q = innen(R, x, z); return Math.abs(q[0]) < R.b / 2 + 0.2 && Math.abs(q[1]) < R.t / 2 + 0.2 ? R.y - C.hoehe(x, z) : 0; }
+  function bodenY(x, z) { if (!R) return FESTE.boden(x, z); var q = innen(R, x, z); return Math.abs(q[0]) < R.b / 2 + 0.2 && Math.abs(q[1]) < R.t / 2 + 0.2 ? R.y - C.hoehe(x, z) : 0; }
 
   // Wände: Von draußen kommt man nur durch die Tür hinein, drinnen halten einen Wände und Möbel auf
   function schieb(q, r, rad) {

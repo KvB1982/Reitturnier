@@ -79,8 +79,11 @@ async function messe(p, mal = 6) {
 }
 // Auf dem Hof laufen Kinder und Pferde umher. Je nachdem, wer gerade im Bild ist, liegt dieselbe Fassung des Spiels
 // einmal bei 0,75 und einmal bei 1,12 Millionen Dreiecken (ein Kind allein zählt mit Schatten über 40.000).
-// Ein einzelner Blick ist deshalb Glückssache: Wir schauen fünfmal hin und nehmen die mittlere Zahl (Median).
-const UMTRIEB = { hof: 5 };
+// Ein einzelner Blick ist deshalb Glückssache: Wir schauen neunmal hin und nehmen die mittlere Zahl (Median).
+// (Bis 29.12.2026 fünfmal: Zwischen zwei Blicken vergehen nur 20 Sekunden, da stehen oft noch dieselben Kinder im Bild. Dieselbe
+// Fassung lag so einmal bei 0,94 und einmal bei 1,11 Mio. Die Obergrenze ist gleich geblieben.
+// Ein Teil davon war aber echt: Die Altstadt Lindenau lag vom Hof aus mit rund 70.000 Dreiecken zu viel im Bild, siehe K.fein in js/land.js.)
+const UMTRIEB = { hof: 9 };
 async function messeOft(p, w) {
   const r = await messe(p), alle = [r];
   while (alle.length < (UMTRIEB[w] || 1)) alle.push(await messe(p, 2));

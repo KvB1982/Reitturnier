@@ -425,6 +425,11 @@ var LAND = (function () {
       dreiecke: function () { return pos.length / 9; },
       // geo an Ort (x,y,z) mit Drehung ry (und rx, rz) einkleben
       form: function (geo, farbe, x, y, z, ry, rx, rz, sx, sy, sz, folge) {       // folge 'YXZ' = erst kippen (rx, rz), dann mit dem Haus drehen (ry)
+        if (K.fein) {                                        // Kleinkram (Fensterkreuze, Blüten, Türklinken …) kommt in eine eigene Form: Die wird nur aus der Nähe gemalt
+          if (!geo.boundingBox) geo.computeBoundingBox();
+          var bb = geo.boundingBox, mass = [(bb.max.x - bb.min.x) * (sx || 1), (bb.max.y - bb.min.y) * (sy || sx || 1), (bb.max.z - bb.min.z) * (sz || sx || 1)].sort(function (i1, i2) { return i1 - i2; });
+          if (mass[1] < 0.15 || mass[2] < 0.75) return K.fein.form(geo, farbe, x, y, z, ry, rx, rz, sx, sy, sz, folge);
+        }
         var g = geo.index ? geo.toNonIndexed() : geo.clone();
         e.set(rx || 0, ry || 0, rz || 0, folge || 'XYZ'); q.setFromEuler(e); s.set(sx || 1, sy || sx || 1, sz || sx || 1); v.set(x, y, z);
         m.compose(v, q, s); g.applyMatrix4(m);
@@ -860,8 +865,9 @@ var LAND = (function () {
 
     // ----- Dörfer -----
     // Dörfer und Bauernhöfe: jedes für sich (so wird ein Dorf hinter dem Horizont nicht gemalt)
-    DOERFER.forEach(function (D) { var KD = Kleber(); KD.gruen = neuesGruen(D.x); KD.huellen = {}; baueDorf(KD, D, sperre); if (D.altstadt) zf = 1468129464; /* so stand der Würfel hier vor dem Umbau: Dann wächst der Wald dahinter wie früher */ var md = KD.netz(dorfMat()); if (D.altstadt) {
+    DOERFER.forEach(function (D) { var KD = Kleber(); KD.gruen = neuesGruen(D.x); KD.huellen = {}; if (D.altstadt) KD.fein = Kleber(); baueDorf(KD, D, sperre); if (D.altstadt) zf = 1468129464; /* so stand der Würfel hier vor dem Umbau: Dann wächst der Wald dahinter wie früher */ var md = KD.netz(dorfMat()); if (D.altstadt) {
       md.castShadow = true; md.name = 'altstadt'; md.add(ALTSTADT.schilder(dorfPlan(D), hoeheOhne(dorfPlan(D).platz.x, dorfPlan(D).platz.z)));
+      var kram = KD.fein.netz(dorfMat()); kram.castShadow = true; kram.name = 'altstadt-kleinkram'; G.add(kram); G.userData.stuecke.push({ g: kram, R: { x0: D.x - D.r, x1: D.x + D.r, z0: D.z - D.r, z1: D.z + D.r }, nah: 45 });      // vom Hof aus sieht man das nicht mehr
       G.userData.stadtHuellen = {}; Object.keys(KD.huellen).forEach(function (a) { var hm = KD.huellen[a].netz(dorfMat()); hm.castShadow = true; hm.add(ALTSTADT.schilder(dorfPlan(D), hoeheOhne(dorfPlan(D).platz.x, dorfPlan(D).platz.z), a)); md.add(hm); G.userData.stadtHuellen[a] = hm; });      // Häuser, in die man hineingehen kann (js/stadtleben.js)
     } G.add(md); gruenFertig(KD.gruen, D.x, D.z, D.r + 30); md.userData.licht = lichtKreise(dorfPlan(D).laternen.concat(dorfPlan(D).wandlampen || [])); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
     // Hecken, Blumen und Bäume eines Dorfs: eigene Formen, die nur aus der Nähe gemalt werden
