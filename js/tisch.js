@@ -397,7 +397,9 @@ var TISCH = (function () {
     var zeit = A.zeit, wer = A.leute, S = C.S;
     aufraeumen();
     PERSONEN.freund('lotte', 1); wer.forEach(function (L) { if (L.kind) PERSONEN.freund(L.id, 1); });
-    d.gegessen = d.gegessen || {}; d.gegessen[zeit] = KALENDER.tag(); STAND.speichere();
+    d.gegessen = d.gegessen || {}; d.gegessen[zeit] = KALENDER.tag();
+    d.stunde = Math.max(d.stunde, zeit === 'frueh' ? HAEUSER.FRUEH_ENDE : HAEUSER.ABEND_ENDE);      // fertig ist fertig: Der Tag geht weiter
+    STAND.speichere();
     S.figur.setzePose('steh', true);
     C.frei();
     KERN.meldung((zeit === 'frueh' ? '🥐 Gestärkt in den Tag!' : '🍲 Satt und glücklich!') + '  ❤️ Lotte' + (wer.some(function (L) { return L.kind; }) ? ' und die Ferienkinder' : ''), 'perfekt');

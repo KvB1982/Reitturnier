@@ -56,7 +56,7 @@ var ZEIT = (function () {
     var liste = [], tag = KALENDER.tag(), bt = FERIEN.besuchsTag();
     function dazu(ab, bild, text) { liste.push({ ab: ab, bild: bild, text: text }); }
     TERMINE.fuer(tag).forEach(function (t) {
-      if (t.fertig || t.tipp || t.uhr > SCHLUSS) return;      // Lottes Tipp ist nur ein Vorschlag, dafür hält die Uhr nicht an
+      if (t.fertig || t.leise || t.uhr > SCHLUSS) return;     // nur, was im Kalender steht (js/termine.js)
       // zum Bus und zum Treffpunkt ein bisschen früher, damit man noch hinlaufen kann (am Abreisetag packen die Kinder vorher ihre Koffer)
       var frueher = t.bild === '🚌' ? (bt === 3 ? 0.35 : 0.15) : t.bild === '🏮' ? 0.25 : 0;
       dazu(t.uhr - frueher, t.bild, t.text);
@@ -98,8 +98,18 @@ var ZEIT = (function () {
     if (text) KERN.meldung(text, 'knapp');
     STAND.speichere();
   }
-  // Die Karte zum Knopf ⏩
-  function zeige() {
+  // Was kommt zwischen jetzt und der gewählten Uhrzeit? (steht auf der Karte, damit man nichts aus Versehen verpasst)
+  function unterwegs(ziel) {
+    var l = halte().filter(function (h) { return h.ab > d.stunde + 0.03 && h.ab < ziel - 0.01; });
+    return l.length ? 'Unterwegs kommt: ' + l.map(function (h) { return TERMINE.uhr(h.ab) + ' Uhr ' + h.bild; }).join(' · ') : 'Unterwegs steht nichts im Kalender.';
+  }
+  // Der Bus der Ferienkinder: Dort hält die Uhr immer an, die Kinder sollen ja nicht an der Straße stehen
+  function bisBus(ziel) {
+    var b = halte().filter(function (h) { return h.bild === '🚌' && h.ab > d.stunde + 0.03 && h.ab < ziel; })[0];
+    return b || null;
+  }
+  // Die Karte zum Knopf ⏩. wahl = Uhrzeit, die man mit − und ＋ eingestellt hat
+  function zeige(wahl) {
     if (lauf) return halt('');
     var nein = geradeNicht(), n = nein ? null : naechster(), kn = [];
     function los(ziel, text) { return function () { C().frei(); starte(ziel, text); }; }
@@ -107,9 +117,17 @@ var ZEIT = (function () {
       if (n.ab > d.stunde + 1.1) kn.push({ text: '⏩ Eine Stunde (bis ' + TERMINE.uhr(d.stunde + 1) + ' Uhr)', aktion: los(d.stunde + 1, '🕐 Eine Stunde ist vergangen.') });
       kn.push({ text: '⏩ Bis ' + TERMINE.uhr(n.ab) + ' Uhr: ' + n.bild, aktion: los(n.ab, n.bild + ' ' + ohneFett(n.text)) });
     }
+    // selbst einstellen: halbe Stunden bis 21 Uhr
+    var erste = Math.floor(d.stunde * 2 + 1.2) / 2, wunsch = nein ? 0 : Math.max(erste, Math.min(SCHLUSS, typeof wahl === 'number' ? wahl : Math.ceil((d.stunde + 0.75) * 2) / 2));
+    if (wunsch) kn.unshift({ text: '⏩ Bis ' + TERMINE.uhr(wunsch) + ' Uhr', aktion: function () {
+      var b = bisBus(wunsch); C().frei(); if (b) starte(b.ab, b.bild + ' ' + ohneFett(b.text)); else starte(wunsch, '🕐 Es ist ' + TERMINE.uhr(wunsch) + ' Uhr.');
+    } });
+    var steller = wunsch ? '<div class="uhrwahl"><button data-um="-0.5"' + (wunsch <= erste ? ' disabled' : '') + ' aria-label="früher">−</button><b>' + TERMINE.uhr(wunsch) + ' Uhr</b><button data-um="0.5"' + (wunsch >= SCHLUSS ? ' disabled' : '') +
+      ' aria-label="später">＋</button></div><small>' + unterwegs(wunsch) + (bisBus(wunsch) ? '<br>🚌 Beim Bus hält die Uhr trotzdem kurz an.' : '') + '</small>' : '';
     C().karte('<h2>⏩ Zeit vergehen lassen</h2><div class="details">Es ist <b>' + TERMINE.uhr(d.stunde) + ' Uhr</b>.' +
-      (nein ? '<br>' + nein : '<br>Als Nächstes kommt:<br><b>' + n.bild + ' ' + n.text + '</b>' +
-        '<br><small>Die Uhr hält von selbst an, bevor du etwas verpasst. Willst du früher anhalten, lauf einfach los.<br>☕ Beim Pflegen, Füttern, Reden und Essen und bei den Ferienkindern steht die Uhr fast still. Lass dir ruhig Zeit!</small>') + '</div>', kn);
+      (nein ? '<br>' + nein : ' Bis wann soll die Zeit vergehen?' + steller + (n ? '<br>Als Nächstes kommt:<br><b>' + n.bild + ' ' + n.text + '</b>' : '') +
+        '<br><small>Willst du früher anhalten, lauf einfach los.<br>☕ Beim Pflegen, Füttern, Reden und Essen und bei den Ferienkindern steht die Uhr fast still. Lass dir ruhig Zeit!</small>') + '</div>', kn);
+    Array.prototype.forEach.call(document.querySelectorAll('#karte [data-um]'), function (b) { b.onclick = function (e) { e.stopPropagation(); KERN.klang('klick'); zeige(wunsch + parseFloat(b.dataset.um)); }; });
   }
   function C() { return WELTEN.hof.fuerZeit; }
   function ohneFett(t) { return t.replace(/<[^>]+>/g, ''); }
