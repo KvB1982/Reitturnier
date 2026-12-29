@@ -636,7 +636,7 @@ var FAHRT = (function () {
         [{ text: 'Aussteigen', aktion: function () { KERN.schliesseKarte(); ausladen(); } }]);
     } else {
       HOFTAG.vergeht(1);
-      if (opt.papa) { PAPA.angekommen(opt.papa); ruheText += '<br><br>💙 ' + esc(name()) + ' steht jetzt auf der <b>Papa-Koppel</b>, der abgezäunten Ecke der großen Koppel westlich vom Stall.'; }
+      if (opt.papa) { PAPA.angekommen(opt.papa); ruheText += '<br><br>💙 ' + esc(name()) + ' steht noch im Anhänger. <b>Führ ihn gleich hinaus.</b>'; }
       KERN.zeigeKarte('mitte', '<div class="klein">Wieder zu Hause</div><h2>🏡 Gut angekommen!</h2><div class="details">' + ruheText + '</div>' + lohn,
         [{ text: REITEN.heimText(opt), aktion: function () { var o = opt; modus = 'aus'; REITEN.heim(o, { art: 'fahrt', pferdId: o.pferd && o.pferd.id }); } }]);
     }
@@ -694,7 +694,11 @@ var FAHRT = (function () {
   }
 
   // ---------- Hof: Wagen und Anhänger stehen östlich der Zufahrt ----------
-  var HOF_ORT = null;
+  var HOF_ORT = null, hofRampe = null;
+  // auf: 0 = Klappe zu, 1 = sie liegt als Rampe am Boden
+  function stelleHofRampe(auf) { if (hofRampe) hofRampe.rotation.x = (1 - auf) * (Math.PI / 2) - auf * Math.asin(RAMPE_HOCH / RAMPE_LANG); }
+  // Wo ist ein Pferd, das d Meter hinter dem Heck steht? (negativ = noch drinnen; y = wie hoch der Boden dort ist)
+  function hofHinter(d) { return { x: HOF_ORT.x, z: HOF_ORT.z - 1.4 + d, kurs: HOF_GESPANN.kurs, y: Math.max(0, Math.min(1, 1 - d / 1.5)) * RAMPE_HOCH }; }
   function baueHof(ctx) {
     var s = ctx.szene, G = HOF_GESPANN, f = vorne(G.kurs);
     API.test.hof = ctx;
@@ -706,8 +710,13 @@ var FAHRT = (function () {
     var aAlt = [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, a, 0, 1.45, -0.5)];
     MODELLE3D.setze('anhaenger', a, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: aAlt });
     hofGespann = [w, a];
-    var r = BAU.kasten(1.56, RAMPE_LANG, 0.07, 0x8a8f96, a, 0, RAMPE_HOCH + RAMPE_LANG / 2, -2.33);
-    r.castShadow = true;
+    // Die Klappe am Heck hängt unten an einem Scharnier. So geht sie auf, wenn das Papa-Pferd aussteigt (js/papa.js).
+    hofRampe = new THREE.Group(); hofRampe.position.set(0, RAMPE_HOCH, -2.3); a.add(hofRampe);
+    BAU.kasten(1.56, 0.07, RAMPE_LANG, 0x8a8f96, hofRampe, 0, 0, -RAMPE_LANG / 2).castShadow = true;
+    for (var l = 0; l < 6; l++) BAU.kasten(1.5, 0.04, 0.05, 0x5a5f66, hofRampe, 0, 0.05, -0.15 - l * 0.26);
+    // hinter der Klappe ist es dunkel: Dort drinnen steht das Pferd
+    BAU.kasten(1.46, 1.72, 0.03, 0x1d1a17, a, 0, RAMPE_HOCH + 0.86, -2.31);
+    stelleHofRampe(0);
     var hx = ax - f.x * 2.3, hz = az - f.z * 2.3;            // Heck
     HOF_ORT = { x: hx - f.x * 1.4, z: hz - f.z * 1.4 };
     ctx.waende.push([G.x - 1.1, G.z - 2.3, G.x + 1.1, hz + 0.05]);        // gilt so, weil das Gespann nach Norden schaut
@@ -718,7 +727,9 @@ var FAHRT = (function () {
   function aktionen(vor, S, P, starte, starteAllein) {
     if (!HOF_ORT || S.reitet) return;
     var x = HOF_ORT.x, z = HOF_ORT.z, r = 3;
-    if (Math.hypot(S.x - x, S.z - z) > r) return;
+    if (Math.hypot(S.x - x, S.z - z) > r || PAPA.imWagen()) return;      // erst steigt das Papa-Pferd aus
+    if (P && P.gast && PAPA.neu()) return;
+    if (P && P.gast) { vor(x, z, r, null, null, P.def.name + ' ist noch zu Besuch. ' + PAPA.abholText()); return; }
     var std = KALENDER.stunde();
     if (WETTER.gewitter()) vor(x, z, r, null, null, 'Bei Gewitter fährt niemand mit dem Anhänger los.');
     else if (std < 8 || std >= 19) vor(x, z, r, null, null, 'Das Gestüt hat von 8 bis 19 Uhr geöffnet. Morgen wieder!');
@@ -784,5 +795,5 @@ var FAHRT = (function () {
   };
 
   WELTEN.fahrt = API;
-  return { HENGSTE: HENGSTE, GESTUET: GESTUET, hengstKarte: hengstKarte, baueHof: baueHof, aktionen: aktionen, zeigeHofGespann: zeigeHofGespann, welt: API };
+  return { HENGSTE: HENGSTE, GESTUET: GESTUET, hengstKarte: hengstKarte, baueHof: baueHof, hofRampe: stelleHofRampe, hofHinter: hofHinter, aktionen: aktionen, zeigeHofGespann: zeigeHofGespann, welt: API };
 })();
