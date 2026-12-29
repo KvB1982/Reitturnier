@@ -738,6 +738,7 @@
     var titel = ['Weiter üben!', 'Geschafft!', 'Toll geritten!', 'Super Ritt!'][sterne];
     letztesErgebnis = { art: 'training', sterne: sterne, punkte: e.punkte };
     STAND.merke('springen', Math.round(anteil * 100));
+    if (rueckkehr) TERMINE.erlebt('training');            // vom Hof aus geübt: im Kalender abhaken
     var lohn = STAND.belohne(sterne * 2, 'Training');
     var schluessel = PARCOURS[parcoursNr].name;
     var alt = bestwerte[schluessel], rekord = '';
@@ -889,6 +890,7 @@
     letztesErgebnis = { art: 'turnier', platz: platzNr + 1, sieg: !sieger.ki };
     if (platzNr >= 0 && rang.length > 1) STAND.merke('springTurnier', platzNr + 1, true);
     var lohn = STAND.belohne([30, 15, 8][platzNr] || 3, 'Springturnier');
+    if (rueckkehr) TERMINE.erlebt('training');
     zurueckSetzen();
     pferd.setzeOutfit(sieger.outfit);
     pferd.setzeAuszeichnung(true);

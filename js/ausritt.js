@@ -1609,8 +1609,16 @@ WELTEN.ausritt = (function () {
     KERN.ton(v > 0 ? 700 + gang * 60 : 520, 0.08, 'triangle', 0.12);
     KERN.meldung(GANG_NAME[gang] + (gang === 3 ? '! Juhu!' : ''), gang === 3 ? 'perfekt' : 'gut');
   }
+  // Ausreiten im Kalender: Nach RITT_ZEIT Sekunden im Sattel (zusammen an einem Tag, Stehen zählt nicht) ist der Termin abgehakt
+  var RITT_ZEIT = 60, rittZeit = 0, rittTag = 0;
+  function zaehleRitt(dt) {
+    if (!opt.hof || M.tempo < 0.5) return;
+    if (rittTag !== KALENDER.tag()) { rittTag = KALENDER.tag(); rittZeit = 0; }
+    var vorher = rittZeit; rittZeit += dt;
+    if (vorher < RITT_ZEIT && rittZeit >= RITT_ZEIT) TERMINE.erlebt('ausritt');
+  }
   function reite(dt) {
-    dauer += dt;
+    dauer += dt; zaehleRitt(dt);
     var lenk = REITEN.lenkung();
     if (wieHof) {
       // wie auf dem Hof: Der Finger (oder die Pfeiltasten) zeigt, wohin es geht, die Gangart bestimmt das Tempo

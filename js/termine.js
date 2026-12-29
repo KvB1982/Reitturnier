@@ -73,6 +73,10 @@ var TERMINE = (function () {
       weg: 'Der Hafen liegt links unten vom Hof am Fluss. Geh durch das Südtor und halte dich links.', start: 'Sprich am Kai mit Fährmann Hinnerk. Die Überfahrt kostet 5 Münzen.' },
     { id: 'kanu', bild: '🛶', name: 'Kanu fahren', text: 'Kanu fahren auf dem Lindensee', frei: true, uhr: 8, bis: 19, um: 13, ort: 'Zeltplatz am Lindensee', karte: [505, -115],
       weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Lindensee.', start: 'Das Kanu liegt am Ufer beim Zeltplatz. Geh zu Fuß hin und drücke „🛶 Ins Kanu steigen“.' },
+    { id: 'ausritt', bild: '🌳', name: 'Ausreiten', text: 'Mit dem Pferd ausreiten', frei: true, uhr: 8, bis: 19, um: 16, ort: 'Tor im Süden', hof: [0, 43.5],
+      weg: 'Das Südtor ist ganz unten auf dem Hof.', start: 'Hol dir ein Pferd aus dem Stall, steig auf und reite durch das Südtor hinaus. Wohin es geht, entscheidest du. Nach einer Minute im Sattel ist der Ausritt abgehakt.' },
+    { id: 'training', bild: '🏇', name: 'Reiten üben', text: 'Springen oder Dressur üben', frei: true, uhr: 8, bis: 19, um: 11, ort: 'Trainingsplatz', hof: [-20.5, 22],
+      weg: 'Der Trainingsplatz liegt auf dem Hof, links unterhalb vom Stall.', start: 'Führe oder reite ein Pferd zum Tor vom Trainingsplatz und drücke „🏇 Auf den Trainingsplatz“. Dann wählst du Springen oder Dressur. Ein Turnier auf dem Turnierplatz zählt auch.' },
     { id: 'zelt', bild: '⛺', name: 'Draußen übernachten', text: 'Im Zelt am Lindensee übernachten', uhr: 18, bis: 22, um: 18, ort: 'Zeltplatz am Lindensee', karte: [522, -110],
       weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Zeltplatz.', start: 'Zünde das Lagerfeuer an und geh dann zu einem Zelt. Dort kannst du übernachten.',
       waehle: function (tag) { streiche('nacht', tag); streiche('party', tag); streiche('heuhotel', tag); } }

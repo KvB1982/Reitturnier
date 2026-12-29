@@ -682,6 +682,7 @@ WELTEN.dressur = (function () {
     var schluss = K.gruss < 0 ? 2 : K.gruss;
     var gesamt = harmonie * 0.45 + choreo * 0.35 + schluss * 0.2;
     STAND.merke('kuer', gesamt);
+    if (opt.hof) TERMINE.erlebt('training');
     function z(text, n) { return '<tr><td class="links">' + text + '</td><td><b>' + note(n) + '</b></td></tr>'; }
     var html = '<div class="klein">Kür mit Musik</div><h2>' + (gesamt >= 8 ? 'Zauberhaft!' : gesamt >= 6.5 ? 'Eine schöne Kür!' : 'Weiter üben!') + '</h2><div class="note">' + gesamt.toFixed(1).replace('.', ',') + '</div>';
     var platz = 0, lohn = '';
@@ -916,6 +917,7 @@ WELTEN.dressur = (function () {
     }
     var html = '<div class="klein">' + aufgabe.name + ' · ' + aufgabe.stufe + '</div><h2>' + (prozent >= 75 ? 'Wunderschön geritten!' : prozent >= 60 ? 'Gut geritten!' : 'Weiter üben!') + '</h2><div class="note">' + pz(prozent) + ' %</div>';
     var platz = 0, lohn = '', ai = AUFGABEN.indexOf(aufgabe);
+    if (opt.hof) TERMINE.erlebt('training');               // vom Hof aus geübt: im Kalender abhaken
     for (var q = 0; q <= ai; q++) STAND.merke(AUFGABEN[q].merk, prozent);       // eine schwere Aufgabe zählt auch für die leichteren Abzeichen
     var neuFrei = ai < AUFGABEN.length - 1 && prozent >= FREI_AB ? '<div class="lohn">🔓 ' + AUFGABEN[ai + 1].name + ' ist jetzt frei!</div>' : '';
     if (opt.turnier) {
