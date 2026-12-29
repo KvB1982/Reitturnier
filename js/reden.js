@@ -620,6 +620,10 @@ var REDEN = (function () {
       wieder: 'Schön, dich wiederzusehen! Möchtest du etwas wissen?',
       gestuet: 'Ein Gestüt ist ein Hof, auf dem Pferde gezüchtet werden. Bei uns kommen jedes Frühjahr Fohlen zur Welt.',
       hengste: 'Das sind unsere Hengste: Nordstern, Feuerfunke und Sandmann. Hengste sind männliche Pferde. Schau sie dir ruhig an, aber bitte nur über den Zaun.',
+      // seit man zu den Hengsten hinein darf (js/hengsthof.js) – noch ohne Aufnahme
+      hengste_nah: 'Das sind Nordstern, Feuerfunke und Sandmann. Ihr dürft gern zu ihnen hinein, aber langsam und nie von hinten. Putzt sie, führt sie, gebt ihnen eine Möhre. Wenn ein Hengst dir vertraut, darfst du ihn auf dem Reitplatz reiten.',
+      job: 'Arbeit gibt es bei uns immer! Such dir etwas aus. Für jede Aufgabe bekommst du ein paar Münzen.',
+      job_fertig: 'Du hast heute schon alles geschafft! Vielen Dank, du bist eine große Hilfe. Morgen gibt es wieder etwas zu tun.',
       fohlen: 'Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt.',
       // Zucht (js/zucht.js)
       hengst_wahl: 'Ihr kommt wegen eines Fohlens? Wie schön! Welcher Hengst soll der Papa werden? Jeder gibt seinem Fohlen etwas anderes mit.',

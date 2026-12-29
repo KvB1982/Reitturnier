@@ -346,5 +346,31 @@ var STUBEN = (function () {
     waende.push([0.09, 2.9, 0.85, 5.3], [0.09, 5.2, 1.7, 6.5], [7.25, 1.6, 7.91, 6.5], [5.3, 1.59, 7.91, 2.08]);   // Reitladen
     kreise.push([0.95, 2.4, 0.62, 0, 0], [2.6, 2.04, 0.3, 0, 0]);                           // Sessel und Tischchen
   }
-  return { baue: baue, Sammler: Sammler, dielen: dielen, bild: bild };
+  // Sattelkammer (Süden) und Futterkammer (Norden) im Hengststall des Gestüts (js/hengsthof.js). Gleicher Grundriss wie auf dem Hof:
+  // x 0…8, die Türen bei x 3,1…4,9. Gibt zurück, was im Weg steht: [x0, z0, x1, z1]
+  function gestuet(g) {
+    var S = new Sammler(), DECKEN = [0x2e6b4f, 0xb03a48, 0x2a4f8a], i;
+    // Sattelkammer: Sättel und Trensen an der Ostwand, Putzkästen im Regal, Bank, Stiefel und Kappen
+    S.ort(7.9, 4, -Math.PI / 2);
+    S.K(4.4, 2.3, 0.05, HOLZ_D, 0, 1.25, 0.03);
+    for (i = 0; i < 3; i++) { sattel(S, -1.4 + i * 1.4, 1.0, DECKEN[i]); trense(S, -1.4 + i * 1.4, 2.0, i % 2 ? LEDER_D : 0x3a2415); }
+    S.ort(4, 6.4, Math.PI);
+    S.K(3.2, 0.06, 0.4, HOLZ_D, 0, 0.46, 0.35); [-1.4, 0, 1.4].forEach(function (x) { S.K(0.08, 0.44, 0.36, HOLZ_D, x, 0.22, 0.35); });          // Bank
+    stiefel(S, -1.0, 0.95, 0x2a1c12); stiefel(S, 0.9, 0.95, 0x4a2a18);
+    S.K(3.2, 0.05, 0.32, HOLZ_D, 0, 1.75, 0.2); kappe(S, -1.1, 1.88, 0.2, 0x24324f); kappe(S, -0.4, 1.88, 0.2, 0x3a3a3a); kappe(S, 0.4, 1.88, 0.2, 0x6b1f2a);
+    [[1.0, 0xd6455d], [1.35, 0x3f8fd6]].forEach(function (k) { S.K(0.3, 0.2, 0.22, k[1], k[0], 1.88, 0.2).K(0.14, 0.03, 0.03, EISEN, k[0], 2.01, 0.2); });      // Putzkästen
+    S.ort(0.1, 4, Math.PI / 2);
+    for (i = 0; i < 4; i++) S.K(1.0, 0.09, 0.7, [0x2e6b4f, 0xe8dcc0, 0xb03a48, 0x2a4f8a][i], 0.9, 0.55 + i * 0.1, 0.45);                         // gefaltete Pferdedecken
+    S.K(1.2, 0.5, 0.8, HOLZ_D, 0.9, 0.25, 0.45);
+    // Futterkammer: Haferkisten, Säcke, Eimer
+    S.ort(4, -6.4, 0);
+    for (i = 0; i < 3; i++) S.K(1.1, 0.8, 0.7, [0xa8713f, 0x9a6538, 0xb07a48][i], -1.6 + i * 1.4, 0.4, 0.5).K(1.16, 0.07, 0.76, HOLZ_D, -1.6 + i * 1.4, 0.83, 0.5).K(0.5, 0.2, 0.02, 0xf3e8d0, -1.6 + i * 1.4, 0.5, 0.86);
+    S.ort(7.9, -4, -Math.PI / 2);
+    for (i = 0; i < 5; i++) S.Ku(0.36, i % 2 ? 0xd8c193 : 0xcbb07a, -1.3 + (i % 3) * 0.75, 0.3 + (i > 2 ? 0.42 : 0), 0.5, { sx: 1.05, sy: 0.85, sz: 0.8 });     // Futtersäcke
+    S.ort(0.1, -4, Math.PI / 2);
+    for (i = 0; i < 3; i++) S.W(0.17, 0.13, 0.28, [0x4a8a5a, 0xd6455d, 0x3f8fd6][i], -1.2 + i * 0.5, 0.16, 0.35, null, 12);                         // Eimer
+    S.fertig(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    return [[7.1, 1.7, 7.9, 6.3], [2.3, 5.8, 5.7, 6.4], [0.1, 2.4, 0.9, 3.8], [1.7, -6.4, 6.0, -5.5], [7.0, -5.8, 7.9, -2.2]];
+  }
+  return { baue: baue, gestuet: gestuet, Sammler: Sammler, dielen: dielen, bild: bild };
 })();

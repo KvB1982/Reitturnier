@@ -858,8 +858,8 @@ var LAND = (function () {
     }
     // ----- Bauernhöfe -----
     HOEFE.forEach(function (Hf) { var KH = Kleber(); KH.gruen = neuesGruen(Hf.x); baueBauernhof(KH, Hf, sperre, G); var mh2 = KH.netz(dorfMat()); G.add(mh2); G.userData.stuecke.push({ g: mh2, R: { x0: Hf.x - 70, x1: Hf.x + 70, z0: Hf.z - 70, z1: Hf.z + 70 } }); });
-    // ----- das Gestüt Sonnenwiese von außen (in js/fahrt.js gibt es es mit allen Einzelheiten: o.gestuet = false) -----
-    if (o.gestuet !== false) baueGestuetKulisse(G, sperre);
+    // ----- das Gestüt Sonnenwiese (js/hengsthof.js) -----
+    baueGestuet(G, sperre, o.gestuetKreise);
     // ----- Windmühle nördlich vom Hof (im Hof baut sie js/hoftag.js mit drehenden Flügeln) -----
     if (!o.hof) {
       var mu = new THREE.Group(), mh = hoeheOhne(-118, -270); mu.position.set(-118, mh, -270); G.add(mu);
@@ -975,71 +975,24 @@ var LAND = (function () {
     return G;
   }
 
-  // Das Gestüt von außen: Zaun, Torbogen mit Schild, Stall, Wohnhaus (so liegt es auch in js/fahrt.js)
-  function baueGestuetKulisse(G, sperre) {
-    var R = GESTUET, t = R.tor, y = hoeheOhne(t[0], t[1] + 20), g = new THREE.Group(); g.position.set(0, y, 0); G.add(g);
-    var zy = function () { return y; };
-    g.add(BAU.zaun([[t[0] - 3.6, t[1] + 0.6], [R.x0 + 6, t[1] + 0.6], [R.x0 + 6, R.z1 - 14], [R.x1 - 6, R.z1 - 14], [R.x1 - 6, t[1] + 0.6], [t[0] + 3.6, t[1] + 0.6]], { hoehe: 1.2, farbe: 0xf4f1e8 }));
-    var bogenAlt = [BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] - 3.4, 2.2, t[1]), BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] + 3.4, 2.2, t[1]), BAU.kasten(7.2, 0.5, 0.4, 0x7a4a2a, g, t[0], 4.3, t[1])];
-    MODELLE3D.setze('torbogen', g, { x: t[0], z: t[1], vordreh: Math.PI / 2, masse: [7.6, 4.8, 0.7], statt: bogenAlt });
-    var schild = BAU.tafel('🐴 ' + R.name, 0.62, { grund: '#fff5dc', farbe: '#7a3b12', schrift: 60 }); schild.position.set(t[0], 5.35, t[1] - 0.5); schild.rotation.y = Math.PI; g.add(schild);
-    var stallAlt = [BAU.kasten(20, 5, 12, 0xb5533c, g, t[0], 2.5, t[1] + 60)];
-    MODELLE3D.setze('stall', g, { x: t[0], z: t[1] + 60, dreh: Math.PI, masse: [21.8, 6.8, 16.4], statt: stallAlt });
-    var hausAlt = [BAU.kasten(9, 6, 10, 0xe9dcc3, g, t[0] + 38, 3, t[1] + 42)];
-    MODELLE3D.setze('wohnhaus', g, { x: t[0] + 38, z: t[1] + 42, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2], statt: hausAlt });
-    sperre(t[0], t[1] + 60, 9); sperre(t[0] - 6, t[1] + 60, 7); sperre(t[0] + 6, t[1] + 60, 7); sperre(t[0] + 38, t[1] + 42, 6);
-    sperre(t[0] - 3.4, t[1], 0.4); sperre(t[0] + 3.4, t[1], 0.4);
-    // am Zaun kommt man nicht vorbei (nur durch den Torbogen)
-    var ecken = [[t[0] - 3.6, t[1] + 0.6], [R.x0 + 6, t[1] + 0.6], [R.x0 + 6, R.z1 - 14], [R.x1 - 6, R.z1 - 14], [R.x1 - 6, t[1] + 0.6], [t[0] + 3.6, t[1] + 0.6]];
-    for (var e = 1; e < ecken.length; e++) {
-      var a = ecken[e - 1], b = ecken[e], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (var s = 0; s <= l; s += 2.4) sperre(a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l, 0.7);
-    }
-    // die drei Hengste auf ihren Koppeln (dieselben wie in js/fahrt.js): Man sieht sie beim Ausreiten und Vorbeifahren
-    G.userData.hengste = [];
-    (typeof FAHRT !== 'undefined' ? FAHRT.HENGSTE : []).forEach(function (h, i) {
-      var z0 = t[1] + 4 + i * 15, r = [t[0] - 40, z0, t[0] - 26, z0 + 12], rand = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]], [r[0], r[1]]];
-      g.add(BAU.zaun(rand, { hoehe: 1.3, farbe: 0xf4f1e8 }));
-      for (var e2 = 1; e2 < rand.length; e2++) {
-        var a2 = rand[e2 - 1], b2 = rand[e2], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
-        for (var s2 = 0; s2 <= l2; s2 += 2.4) sperre(a2[0] + (b2[0] - a2[0]) * s2 / l2, a2[1] + (b2[1] - a2[1]) * s2 / l2, 0.7);
-      }
-      var sw = BAU.wegweiser(h.name, { hoehe: 0.5, fuss: 1.1 }); sw.position.set(r[2] + 1.3, 0, z0 + 2.2); sw.rotation.y = Math.PI / 2; g.add(sw);
-      var tier = HERDE.bauePferd({ fell: h.fell, saat: 40 + i });
-      tier.setzeZaum(false); tier.setzeSattel(false); tier.wurzel.scale.setScalar(1.06);       // Hengste sind etwas größer
-      g.add(tier.wurzel);
-      G.userData.hengste.push({ def: h, tier: tier, r: { x0: r[0], z0: r[1], x1: r[2], z1: r[3] }, x: (r[0] + r[2]) / 2, z: z0 + 6, kurs: i, ziel: null, warte: 1 + i * 2, phase: 0 });
+  // Das Gestüt Sonnenwiese mit allem, was dort steht und lebt, baut js/hengsthof.js.
+  // Fürs Auto (js/fahrt.js, kreise = true) werden aus Wänden und Zäunen Kreise, an denen es hängen bleibt.
+  function baueGestuet(G, sperre, kreise) {
+    var W = HENGSTHOF.baue(G, hoeheOhne(GESTUET.tor[0], GESTUET.tor[1] + 20));
+    if (kreise) W.waende.forEach(function (w) {
+      var b = w[2] - w[0], t = w[3] - w[1], l = Math.max(b, t), n = Math.max(1, Math.round(l / 2.4)), i;
+      for (i = 0; i <= n; i++) sperre(b > t ? w[0] + b * i / n : (w[0] + w[2]) / 2, b > t ? (w[1] + w[3]) / 2 : w[1] + t * i / n, 0.4);
     });
-    G.userData.stuecke.push({ g: g, R: { x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1 } });
-    return zy;
   }
 
-  // ---------- die Hengste im Gestüt laufen auf ihren Koppeln herum (jedes Bild, aber nur, wenn man in der Nähe ist) ----------
-  function schritt(G, dt, x, z) {
-    var HS = G.userData.hengste;
-    if (!HS || !HS.length) return;
-    x -= G.userData.dx || 0; z -= G.userData.dz;
-    if (rechteckAbstand(GESTUET, x, z) > 300) return;
-    HS.forEach(function (H) {
-      var r = H.r, v = 0;
-      if (H.warte > 0) { H.warte -= dt; if (H.warte <= 0) H.ziel = [r.x0 + 1.8 + Math.random() * (r.x1 - r.x0 - 3.6), r.z0 + 1.8 + Math.random() * (r.z1 - r.z0 - 3.6)]; }
-      else if (H.ziel) {
-        var dx = H.ziel[0] - H.x, dz = H.ziel[1] - H.z, d = Math.hypot(dx, dz);
-        if (d < 0.3) { H.ziel = null; H.warte = 4 + Math.random() * 7; }
-        else { var soll = Math.atan2(dx, dz), w = soll - H.kurs; while (w > Math.PI) w -= 2 * Math.PI; while (w < -Math.PI) w += 2 * Math.PI; H.kurs += w * Math.min(1, dt * 2.5); v = 1.1; H.x += Math.sin(H.kurs) * v * dt; H.z += Math.cos(H.kurs) * v * dt; }
-      }
-      H.phase += v * dt * Math.PI * 2 / 1.9;
-      H.tier.bewege(v > 0 ? 'schritt' : 'steh', H.phase, v > 0 ? 1 : 0, -1, dt);
-      H.tier.setzeKopfTief(v > 0 ? 0 : 0.9);
-      H.tier.wurzel.position.set(H.x, 0, H.z); H.tier.wurzel.rotation.y = H.kurs;
-    });
-  }
+  // ---------- im Gestüt wird gelebt (jedes Bild, x, z = Ort in der Welt) ----------
+  function schritt(G, dt, x, z) { HENGSTHOF.leben(G, dt, x - (G.userData.dx || 0), z - G.userData.dz); }
   // steht man (oder reitet man) nah an einer Hengstkoppel? Dann diesen Hengst
   function hengstNah(G, x, z, weit) {
     var HS = G && G.userData.hengste;
     if (!HS) return null;
     x -= G.userData.dx || 0; z -= G.userData.dz;
-    for (var i = 0; i < HS.length; i++) if (rechteckAbstand(HS[i].r, x, z) < (weit || 7.5)) return HS[i];
+    for (var i = 0; i < HS.length; i++) if (HS[i].ort === 'koppel' && rechteckAbstand(HS[i].r, x, z) < (weit || 7.5)) return HS[i];
     return null;
   }
 
@@ -1051,6 +1004,7 @@ var LAND = (function () {
       var d = rechteckAbstand(S.R, x, z), nah = d < fein || !S.grob;
       S.fein.visible = nah && d < weit; if (S.grob) S.grob.visible = !nah && d < weit;
     });
+    HENGSTHOF.sicht(G, x, z);                 // nah: Hengststall mit allen Einzelheiten, fern: ein einfaches Modell
     // wie dunkel ist es? Ab kurz vor 19 Uhr gehen Fenster und Laternen an, morgens nach halb sechs wieder aus
     var std = typeof WETTER !== 'undefined' && WETTER.stunde ? WETTER.stunde() : 12;
     nachtU.value = Math.max(0, Math.min(1, (std - 18.6) / 1.4), Math.min(1, (6.3 - std) / 0.8));
@@ -1164,7 +1118,7 @@ var LAND = (function () {
     HOEFE.forEach(function (H) {
       hofTeile(H).forEach(function (t) { liste.push({ name: H.name + ' ' + t.name, art: t.art, R: t.R }); });
     });
-    liste.push({ name: GESTUET.name, art: 'weide', R: { x: (GESTUET.x0 + GESTUET.x1) / 2, z: (GESTUET.tor[1] + 0.6 + GESTUET.z1 - 14) / 2, dreh: 0, b: GESTUET.x1 - GESTUET.x0 - 12, t: GESTUET.z1 - 14 - GESTUET.tor[1] - 0.6 } });
+    liste.push({ name: GESTUET.name, art: 'weide', R: { x: (GESTUET.x0 + GESTUET.x1) / 2, z: (GESTUET.tor[1] + 0.6 + GESTUET.z1 - 8) / 2, dreh: 0, b: GESTUET.x1 - GESTUET.x0 - 12, t: GESTUET.z1 - 8 - GESTUET.tor[1] - 0.6 } });
     liste.push({ name: 'Windmühle', art: 'haus', R: { x: -118, z: -270, dreh: 0, b: 9, t: 9 } });
     return liste;
   }
@@ -1319,7 +1273,7 @@ var LAND = (function () {
     function schrift(text, x, y, gr) { g.font = 'bold ' + gr + 'px sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,250,240,0.92)'; g.strokeText(text, x, y); g.fillStyle = '#5a2c0c'; g.fillText(text, x, y); }
     DOERFER.forEach(function (D) { schrift('🏘️ ' + D.name, kx(D.x), kz(D.z) - 4, 15); });
     HOEFE.forEach(function (H) { schrift('🐄 ' + H.name, kx(H.x), kz(H.z), 12); });
-    g.fillStyle = 'rgba(122,59,18,0.25)'; g.fillRect(kx(GESTUET.x0 + 6), kz(GESTUET.tor[1]), (GESTUET.x1 - GESTUET.x0 - 12) * ma, (GESTUET.z1 - 14 - GESTUET.tor[1]) * ma);
+    g.fillStyle = 'rgba(122,59,18,0.25)'; g.fillRect(kx(GESTUET.x0 + 6), kz(GESTUET.tor[1]), (GESTUET.x1 - GESTUET.x0 - 12) * ma, (GESTUET.z1 - 8 - GESTUET.tor[1]) * ma);
     schrift('🐴 ' + GESTUET.name, kx(GESTUET.tor[0]), kz(GESTUET.tor[1] + 40), 13);
     g.font = 'italic bold 13px sans-serif'; g.fillStyle = '#1f5f99'; g.fillText(SEE.name, kx(SEE.x), kz(SEE.z));
     if (typeof TIEFWALD !== 'undefined') {
