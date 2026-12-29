@@ -70,7 +70,7 @@ var HENGSTHOF = (function () {
     if (g.heute.mag[k]) return false;
     g.heute.mag[k] = true; g.vertrauen[H.def.id] = Math.min(100, alt + MAG[was]); STAND.speichere();
     if (alt < REITEN_AB && g.vertrauen[H.def.id] >= REITEN_AB) { KERN.klang('perfekt'); KERN.meldung('💞 ' + H.def.name + ' vertraut dir! Du darfst ihn jetzt reiten.', 'perfekt'); }
-    else KERN.meldung('❤️ ' + H.def.name + ' vertraut dir ein bisschen mehr.', 'gut');
+    else KERN.meldung('❤️ ' + H.def.name + ' vertraut dir mehr.', 'gut');
     return true;
   }
 
