@@ -62,7 +62,7 @@ WELTEN.ausritt = (function () {
   var mitPferd = true, mitFreundin = true, fuehrt = false, mein = null, ihr = null, startId = null, alle = [];
   var gefunden = {}, gesehen = {}, getan = {}, muenzen = 0, apfelZahl = 0, blumenZahl = 0, pilzZahl = 0, hufeisenZahl = 0, nass = 0, kalt = false;
   var redeZeit = 0, naechsteRede = 25, hinweisAlt = null, tippZeit = 0;
-  var landG = null, linien = {}, strasse, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
+  var landG = null, linien = {}, strasse, radweg, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
   var marken = [], aepfel = [], enten = [], herden = [], pilze = [], hufeisen = [], ringe = [], wasserRinge = [], tore = [];
   var STEG, SITZE = [], stein, schwimmer, fisch, angel = null, entenRuf = 0, strick, zielFahne, traktoren = [], schafe = null, fallBaum = null, muehlRad = null;
   var rennen = null, rennPause = 70, slalom = null, ringSerie = null, schreck = 0;
@@ -108,12 +108,18 @@ WELTEN.ausritt = (function () {
     };
     return L;
   }
+  // Der Fuß- und Radweg neben der Straße: dieselbe Linie, ein Stück nach links verschoben (Norden). Draußen im Land geht er weiter, siehe RADWEGE in js/land.js.
+  function neben(S, wie) {
+    var p = S.p.map(function (q, i) { var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(S.p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] + (b[1] - a[1]) / l * wie, q[1] - (b[0] - a[0]) / l * wie]; });
+    return linie(p);
+  }
   // Worauf tritt das Pferd hier? Danach sucht sound.js den Hufschlag aus.
   function hufBoden(x, z) {
     if (aufBruecke(x, z) || LAND.aufBruecke(x, z)) return 'holz';
     var Ql = LAND.Q;
     if (x > Ql.x0 && x < Ql.x1 && z > Ql.z0 && z < Ql.z1) {
       if (strasse.abstand(x, z, 6) < 4.6) return 'stein';
+      if (radweg.abstand(x, z, 3) < 1.5) return 'weg';
       if (wegAbstand(x, z, 3) < 2.2) return 'weg';
     }
     return LAND.belagBei(x, z) || 'gras';
@@ -311,7 +317,7 @@ WELTEN.ausritt = (function () {
   // Linien von Bach, Straße und Wegen (braucht auch das Fernbild vom Hof aus)
   function daten() {
     if (fluss) return;
-    fluss = linie(FLUSS); strasse = linie(STRASSE);
+    fluss = linie(FLUSS); strasse = linie(STRASSE); radweg = neben(strasse, 6.75);
     for (var k in WEGE) linien[k] = linie(WEGE[k], k === 'runde');
   }
   var fWeg = new THREE.Color(0xc9b386), f2 = new THREE.Color(), fRand = new THREE.Color();
@@ -376,7 +382,7 @@ WELTEN.ausritt = (function () {
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
     daten();
     // Brücken: Holzbrücke am Bachweg, Straßenbrücke
-    [[linien.bach, 3.4, 20, 'holz'], [strasse, 9, 24, 'stein']].forEach(function (e) {
+    [[linien.bach, 3.4, 20, 'holz'], [strasse, 9, 24, 'stein'], [radweg, 3.5, 25, 'holz']].forEach(function (e) {
       var best = 1e9, nr = 0;
       e[0].p.forEach(function (q, j) { var a = fluss.abstand(q[0], q[1], 40); if (a < best) { best = a; nr = j; } });
       var a = e[0].p[nr - 1], b = e[0].p[nr + 1], q = e[0].p[nr], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -443,6 +449,7 @@ WELTEN.ausritt = (function () {
     band(fluss, 17, 0, 0, { fest: WASSER, material: wm, quer: 1 });
     // Wege und Straße
     for (k in linien) band(linien[k], k === 'tor' || k === 'osten' ? 4 : 2.6, k === 'osten' ? 0xb5a684 : 0xd2bd8e, 0.025);        // „osten“ ist der Forstweg in den großen Wald: so breit und so gefärbt wie drüben
+    band(radweg, 2.6, 0xb98a72, 0.05, { vorn: 1 });                                           // Fuß- und Radweg neben der Straße
     band(strasse, 8.4, 0x7d8088, 0.09, { quer: 4, vorn: 1 });
     band(strasse, 0.3, 0xffffff, 0.12, { quer: 1, striche: true, vorn: 2 });
     bruecken.forEach(function (b) {
@@ -523,6 +530,7 @@ WELTEN.ausritt = (function () {
     [[4.5, -96, '🌊 See · 🌳 Wald · 🌾 Felder'], [-44, -84, '🏇 Slalomwiese'], [6, 156, '🌲 Großer Wald'], [-10, 157, '🌾 Felder · 🏘️ Dorf'], [90, 8, '🌬️ Zur Windmühle'], [-76, -38, '🌉 Zum Bach'], [5, 108, '🚜 Achtung, Straße!'], [-4, 132, '🏡 Zum Pferdehof']].forEach(function (e, n) {
       var w = BAU.wegweiser(e[2], { hoehe: 0.55, fuss: 1.7 }); w.position.set(e[0], hoehe(e[0], e[1]), e[1]); w.rotation.y = n * 0.9; szene.add(w); sperre(e[0], e[1], 0.5);
     });
+    szene.add(HAFEN.schild(-5, hoehe(-5, 109), 109, [-60, 109])); sperre(-5, 109, 0.5);          // an der Landstraße geht es rechts zum Hafen
 
     // ----- Äpfel am Weg, Hufeisen und Pilze -----
     var ag = new THREE.SphereGeometry(0.22, 8, 6), am = new THREE.MeshStandardMaterial({ color: 0xd11f3a, roughness: 0.5 });
@@ -1439,7 +1447,9 @@ WELTEN.ausritt = (function () {
     var dx = x - STEG.x, dz = z - STEG.z, c = Math.cos(STEG.w), s2 = Math.sin(STEG.w), lx = dx * c - dz * s2, lz = dx * s2 + dz * c;
     return Math.abs(lx) < 0.85 && lz > -0.8 && lz < 9.2 ? lz : null;
   }
-  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z) + STADT.bodenY(x, z); }
+  // Wege und Brückenbretter liegen als dünne Schicht auf dem Gelände: So viel höher stehen die Füße dort
+  function wegDicke(x, z) { var b = hufBoden(x, z); return b === 'holz' ? 0.045 : Math.abs(x - HU.x) + Math.abs(z - HU.z) < 4 ? 0.034 : b !== 'gras' && !ALTSTADT.bodenY(x, z) && !HENGSTHOF.bodenY(x, z) ? 0.022 : 0; }
+  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z) + STADT.bodenY(x, z) + wegDicke(x, z); }
 
   // ---------- Aufsteigen, Absteigen, Führen, Pferd wechseln ----------
   function setzAuf(fig, tier) {
@@ -2183,7 +2193,7 @@ WELTEN.ausritt = (function () {
     var alt = { x: I.x, z: I.z };
     var bruecke = aufBruecke(I.x, I.z), tief = bruecke || aufSteg(I.x, I.z) !== null ? 0 : WASSER - boden(I.x, I.z);
     // auf Wegen und Straßen rollt es am besten, über die Wiese etwas langsamer
-    var aufWeg = wegAbstand(I.x, I.z, 5) < 3 || LAND.strassenAbstand(I.x, I.z, 9) < 6;
+    var aufWeg = wegAbstand(I.x, I.z, 5) < 3 || LAND.strassenAbstand(I.x, I.z, 9) < 6 || hufBoden(I.x, I.z) !== 'gras';
     var lenk = RAD.fahre(I, dt, ex, ez, st, tief > 0.05 ? RAD.TEMPO.wasser : aufWeg ? RAD.TEMPO.weg : RAD.TEMPO.wiese);
     // nicht ins tiefe Wasser und nicht in die Hütte
     var zuTief = !(aufSteg(I.x, I.z) !== null || aufBruecke(I.x, I.z) || boden(I.x, I.z) > WASSER - 0.45);
@@ -2415,7 +2425,7 @@ WELTEN.ausritt = (function () {
     LAND.zeichneKarte(g, kx, kz, ma, true);
     function zug(L, farbe, breit) { g.strokeStyle = farbe; g.lineWidth = breit; g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.p.forEach(function (q, j) { if (j) g.lineTo(kx(q[0]), kz(q[1])); else g.moveTo(kx(q[0]), kz(q[1])); }); g.stroke(); }
     zug(fluss, '#5aa9e0', 7);
-    zug(strasse, '#ffffff', 8); zug(strasse, '#8d9098', 5.5);
+    zug(radweg, '#c98263', 2.2); zug(strasse, '#ffffff', 8); zug(strasse, '#8d9098', 5.5);
     for (var k in linien) { zug(linien[k], '#8a6a3a', 4.2); zug(linien[k], '#f1dfae', 2.6); }
     // der Hof im Norden: Zaun, Stall, Tor und Zufahrt
     var HS = LAND.HOFSPERRE;
@@ -2470,11 +2480,24 @@ WELTEN.ausritt = (function () {
     var bz = nacht ? null : DORF.boteZiel();
     if (bz) { var qb = punkt(bz.x, bz.z), db = Math.hypot(qb[0] - m, qb[1] - m), rb = m - 26; if (db > rb) { qb[0] = m + (qb[0] - m) / db * rb; qb[1] = m + (qb[1] - m) / db * rb; } g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 15, 0, 6.2832); g.fill(); g.font = '20px sans-serif'; g.fillStyle = '#000'; g.fillText('📦', qb[0], qb[1] + 1); }
     if (fest) { var qp = punkt(M.x, M.z), dp = Math.hypot(qp[0] - m, qp[1] - m), rp = m - 26; if (dp > rp) qp = [m + (qp[0] - m) / dp * rp, m + (qp[1] - m) / dp * rp]; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(qp[0], qp[1], 15, 0, 6.2832); g.fill(); g.font = '20px sans-serif'; g.fillText('🐴', qp[0], qp[1] + 1); }      // hier steht dein angebundenes Pferd
+    if (!nacht && wegLinie(g, punkt, 5)) {      // der Wegweiser (js/wegweiser.js) führt gerade irgendwohin: das Ziel steht am Rand, solange es weiter weg ist
+      var wz = WEGWEISER.ziel(), qw = wz && punkt(wz.x, wz.z);
+      if (qw) { var dw = Math.hypot(qw[0] - m, qw[1] - m), rw = m - 26; if (dw > rw) qw = [m + (qw[0] - m) / dw * rw, m + (qw[1] - m) / dw * rw]; g.fillStyle = '#d9ecff'; g.beginPath(); g.arc(qw[0], qw[1], 16, 0, 6.2832); g.fill(); g.font = '20px sans-serif'; g.fillStyle = '#000'; g.fillText(wz.bild || '📍', qw[0], qw[1] + 1); }
+    }
     if (!nacht) TERMINE.pins().forEach(function (T) { var q = punkt(T.x, T.z); if (Math.hypot(q[0] - m, q[1] - m) > m - 16) return; g.font = '22px sans-serif'; g.fillText(T.bild, q[0], q[1]); });      // heutige Termine (js/termine.js)
     pfeilAuf(g, m, m, o[2], 13, '#2a6fd6');
     var sturm = WETTER.gewitter();
     g.strokeStyle = sturm && Math.sin(zeit * 7) > 0 ? '#e8413c' : '#fffaf0'; g.lineWidth = 7; g.beginPath(); g.arc(m, m, m - 5, 0, 6.2832); g.stroke();
     g.fillStyle = '#7a3b12'; g.font = 'bold 22px sans-serif'; g.fillText('N', m, 22);
+  }
+  // Der Weg, den der Wegweiser (js/wegweiser.js) gerade zeigt, als blaue Linie. ort(x, z) rechnet Land-Meter in Bildpunkte um.
+  function wegLinie(g, ort, dick) {
+    var L = typeof WEGWEISER !== 'undefined' ? WEGWEISER.weg() : null;
+    if (!L || L.length < 2) return false;
+    g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath();
+    L.forEach(function (p, i) { var q = ort(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+    g.strokeStyle = '#ffffff'; g.lineWidth = dick + 4; g.stroke(); g.strokeStyle = '#2a8cff'; g.lineWidth = dick; g.stroke(); g.restore();
+    return true;
   }
   function zeigeLandkarte(zoom, alt0) {
     if (!alt0 && modus !== 'ritt' && modus !== 'fuss') return;
@@ -2483,9 +2506,9 @@ WELTEN.ausritt = (function () {
     M.eigen = 0; M.wunsch = 0;
     var n = Object.keys(gefunden).length, ganz = kartenZoom === 'ganz';
     KERN.zeigeKarte('mitte', '<h2>🗺️ Landkarte</h2><canvas id="landkarte" width="720" height="720" style="width:100%;max-width:min(560px,62vh);border-radius:14px;display:block;margin:0 auto"></canvas>' +
-      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof (durchs Tor oder über die Zufahrt geht es hinein) · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div><div class="klein" id="landkarteHeute" style="margin-top:4px;font-weight:bold"></div>',
-      [{ text: 'Weiter', aktion: function () { KERN.schliesseKarte(); modus = alt; } },
-       { text: ganz ? '🔍 Näher ran' : '🌍 Ganzes Land', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); zeigeLandkarte(ganz ? 'nah' : 'ganz', alt); } }]);
+      '<div class="klein" style="margin-top:6px">🔵 du · 🏡 der Hof (durchs Tor oder über die Zufahrt geht es hinein) · ⭐ noch nicht entdeckt (' + n + ' von ' + ORTE.length + ' gefunden) · oben ist Norden</div><div class="klein" id="landkarteHeute" style="margin-top:4px;font-weight:bold"></div>' + (nacht ? '' : '<div class="details" style="margin:6px 0 0;font-size:14px">⛴️ <b>Zum Hafen und zur Insel:</b> ' + HAFEN.WEG + '</div>'),
+      [{ text: 'Weiter', aktion: function () { KERN.schliesseKarte(); modus = alt; } }].concat(!nacht && HAFEN.kannFuehren() ? [{ text: '⛴️ Weg zum Hafen', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = alt; HAFEN.fuehre(); } }] : [], [
+       { text: ganz ? '🔍 Näher ran' : '🌍 Ganzes Land', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); zeigeLandkarte(ganz ? 'nah' : 'ganz', alt); } }]));
     var c = document.getElementById('landkarte'), g = c.getContext('2d'), o = alt === 'fuss' ? [I.x, I.z, kamW + Math.PI] : [M.x, M.z, M.kurs];
     // Ausschnitt: ganz = das ganze Land, nah = 700 m rund um dich
     var spann = ganz ? KHALB * 2 : 700, x0 = ganz ? KMITTE[0] - KHALB : o[0] - spann / 2, z0 = ganz ? KMITTE[1] - KHALB : o[1] - spann / 2;
@@ -2511,7 +2534,17 @@ WELTEN.ausritt = (function () {
     });
     if (termine.length) { var leg = document.getElementById('landkarteHeute'); if (leg) leg.innerHTML = '📅 Heute: ' + termine.map(function (T) { return T.bild + ' ' + T.uhr + ' Uhr ' + KERN.esc(T.name); }).join(' · '); }
     STALLBAU.pins().forEach(function (T) { var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🐴', q[0], q[1]); if (!ganz) schrift(T.text.replace('🐴 ', ''), q[0], q[1] + 20, 14); });      // umgezogene Pferde (js/stallbau.js)
-    HAFEN.pins().forEach(function (T) { var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 18 : 24) + 'px sans-serif'; g.fillText(T.bild, q[0], q[1]); if (!ganz) schrift(T.text, q[0], q[1] + 22, 15); });
+    // Der Hafen steht immer auf der Karte: Ist er nicht im Ausschnitt, sitzt er am Rand, und ein Pfeil zeigt hinüber (js/hafen.js).
+    if (!nacht) {
+      wegLinie(g, P, 6);
+      HAFEN.pins().forEach(function (T) {
+        var e = P(T.x, T.z), q = [Math.max(34, Math.min(686, e[0])), Math.max(34, Math.min(660, e[1]))], w = Math.atan2(e[1] - q[1], e[0] - q[0]), weg = Math.hypot(e[0] - q[0], e[1] - q[1]) > 4;
+        if (weg) { g.save(); g.translate(q[0], q[1]); g.rotate(w); g.fillStyle = '#2a6fd6'; g.beginPath(); g.moveTo(33, 0); g.lineTo(18, -12); g.lineTo(18, 12); g.closePath(); g.fill(); g.restore(); }
+        g.fillStyle = '#d9ecff'; g.beginPath(); g.arc(q[0], q[1], ganz ? 15 : 20, 0, 6.2832); g.fill(); g.strokeStyle = '#2a6fd6'; g.lineWidth = 3; g.stroke();
+        g.font = (ganz ? 18 : 24) + 'px sans-serif'; g.fillStyle = '#000'; g.fillText(T.bild, q[0], q[1] + 1);
+        schrift(ganz ? 'Hafen' : T.text, Math.max(80, Math.min(640, q[0])), q[1] + (ganz ? 24 : 32), 15);
+      });
+    }
     DORF.maerkte().forEach(function (Mk) { var q = P(Mk.x, Mk.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🧺', q[0] + (ganz ? 12 : 0), q[1] + (ganz ? 12 : 0)); if (!ganz) schrift('Markt', q[0], q[1] + 20, 14); });
     var bz = DORF.boteZiel();
     if (bz) { var qb = P(bz.x, bz.z); qb[0] = Math.max(16, Math.min(704, qb[0])); qb[1] = Math.max(16, Math.min(704, qb[1])); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 17, 0, 6.2832); g.fill(); g.strokeStyle = '#d11f3a'; g.lineWidth = 3; g.stroke(); g.font = '22px sans-serif'; g.fillText('📦', qb[0], qb[1] + 1); schrift('Hierhin bringen', Math.max(80, Math.min(640, qb[0])), qb[1] + 28, 14); }
@@ -2557,7 +2590,7 @@ WELTEN.ausritt = (function () {
         karte: function (text, knoepfe) { if (modus !== 'karte') kalAlt = modus; modus = 'karte'; I.tempo = 0; M.eigen = 0; M.wunsch = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); } };
     },
     wegIch: function () { if (!szene || nacht) return null; var o = ichOrt(); return { x: o[0], z: o[1], y: hoehe(o[0], o[1]), ritt: modus === 'ritt', szene: szene, hoehe: hoehe, zeigen: modus === 'ritt' || modus === 'fuss' }; },
-    wege: function () { daten(); return Object.keys(linien).map(function (k) { return { name: 'Reitweg', p: linien[k].p }; }); },
+    wege: function () { daten(); return Object.keys(linien).map(function (k) { return { name: 'Reitweg', p: linien[k].p }; }).concat([{ name: 'Radweg', p: radweg.p }]); },
     name: '🌳 Ausritt', nahtlos: true,
     text: 'Ein Ausritt ins Grüne: Mit deiner Freundin Lotte reitest du frei durch Wiesen, Wälder und Felder, an den See und hinauf zum Gipfelkreuz. Zwölf Orte warten auf dich, dazu Tiere, Slalom, Ringstechen und Wettrennen. Du kannst überall absteigen, dein Pferd führen und das Pferd wechseln.',
     knopf: '🌳 Zum Ausritt',

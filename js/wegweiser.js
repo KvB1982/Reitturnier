@@ -38,7 +38,8 @@ var WEGWEISER = (function () {
     if (!netz) netz = AUTO.netz(LAND.strassen().map(function (S) { return { name: S.name, p: S.p }; }).concat(WELTEN.ausritt.wege()));
     var w = netz.weg(a[0], a[1], b[0], b[1]);
     if (!w || !w.pts.length) return [a, b];
-    var p = w.pts.map(function (q) { return [q.x, q.z]; });
+    // neben den großen Straßen zeigt der Pfeil auf den Fuß- und Radweg, nicht auf die Fahrbahn
+    var p = w.pts.map(function (q) { return (LAND.belagBei(q.x, q.z) === 'stein' && LAND.radwegBei(q.x, q.z, 9)) || [q.x, q.z]; });
     if (weit(a, p[0]) + laenge(p) + weit(p[p.length - 1], b) > weit(a, b) * 3.2 && weit(a, b) < 250) return [a, b];     // so ein Umweg lohnt nicht
     return [a].concat(p, [b]);
   }

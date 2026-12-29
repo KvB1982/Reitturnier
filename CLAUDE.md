@@ -105,6 +105,12 @@ Repository: https://github.com/KvB1982/Reitturnier · läuft auf GitHub Pages un
 - Läden in der Altstadt (seit 29.12.2026, Teil 2, `js/stadtleben.js`, `STADT`): Bäckerei Korn, Eisdiele Schleck, Café Himbeere zum Hineingehen (Tür → Knopf). Drinnen wird die Hülle des Hauses unsichtbar (Puppenhaus-Blick, feste Kamera). Listen oben: `GEBAECK`, `SORTEN`, `KARTE`, `REDEN_MIT` (Gespräche mit Lotte und Antworten). Lotte sitzt nach Uhrzeit in einem der drei (`LOTTE_WO`), Reden bringt Freundschaft (3-mal am Tag). Eis und Gebäck nimmt man in der Hand mit hinaus. Gemerkt in `STAND.daten.stadt`. Neue Sätze nur als Text.
   - Geprüft: `tools/land.mjs`, Rauchtest, Standbilder im Test-Browser (Gassen, Markt, Tor, Abend, alle Schaufenster, alle Läden innen, am Tisch, hochkant, Eis in der Hand). Am Markt 575.000 Dreiecke und 149 Aufrufe. **Nicht geprüft:** echtes iPad, von Hand gespielt, ob sich die Kamera beim Abbiegen in die Gassen angenehm dreht, zu Pferd durch die Gassen. Alle Zahlen geschätzt.
 
+- Füße auf dem Boden, Wolken, Weg zum Hafen (seit 29.12.2026, Kristian nach Build 35: „Die eigene Spielfigur läuft im eigenen Haus und evtl. sonst woanders auch mit den Füssen im Boden“, „Die wolken sehen komisch aus“, „Wie kommt man zum Hafen für die Insel?“). **Gilt vor älteren Punkten, wo sie sich widersprechen.**
+  - **Füße:** `stelleAufBoden` in `js/figur.js` misst jedes Bild den tiefsten Punkt der Schuhe und hebt die Figur so weit, dass nie eine Sohle im Boden steckt. Wie dick der Belag ist, auf dem man steht, sagt auf dem Hof `bodenHoehe(x, z)` in `js/hof.js` (Tabelle `BELAG`: Zimmer, Häuser, Stall, Schmiede …; gilt für alle Figuren und Pferde), im Ausritt `wegDicke` in `js/ausritt.js` (Wege, Straßen, Brücken). **Ein neuer Raum oder ein neuer dicker Bodenbelag auf dem Hof braucht eine Zeile in `BELAG`.**
+  - **Wolken:** `NATUR.haufenwolken` in `js/natur.js` malt Haufenwolken mit flacher Unterseite, benutzt vom Himmel im Land und von `js/platz.js` (Turnierwelten).
+  - Die starren Zuschauerkinder am Turnierplatz auf dem Hof sind weg.
+  - **Hafen:** Schild am Südtor (Knopf „⛴️ Wie komme ich zum Hafen?“), Schilder an der Landstraße, hinter der Flussbrücke und am Kai (`HAFEN.schild`), auf der Landkarte steht die Fähre immer (liegt sie außerhalb des Ausschnitts, mit Pfeil am Rand) samt Wegbeschreibung (`WEG` in `js/hafen.js`). Lotte erzählt ab Tag 2 davon (`lotte_hafen`), bis man auf der Insel war. Gibt es `WEGWEISER` (`js/wegweiser.js`), malen Radar und Landkarte auch die Weg-Linie (`wegLinie`), und es gibt „Weg zeigen“-Knöpfe.
+  - Geprüft im Test-Browser: Sohle gegen Boden gemessen (alle Räume auf dem Hof, beide Stockwerke, Wege, Brücke, Waldhütte, Hengststall, Insel), Standbilder. **Nicht geprüft:** echtes iPad, von Hand gespielt, die Pflastergassen und Läden von Lindenau nachgemessen. Neue Sätze nur als Text.
 ## Kalender zum Selbstplanen (seit 29.12.2026, nach dem Spieltest von Build 35)
 
 Kristian: „Im Moment wirkt der Kalender jetzt überfüllt und verwirrend, gerade für ein Kind … nur das, wofür man sich entschieden hat.“ **Gilt vor allen älteren Punkten zu Kalender, Terminen, Tipps und ⏩, wo sie sich widersprechen.**
@@ -171,6 +177,16 @@ Seit 29.12.2026, letztes Paket der Familien-Wunschliste (Tochter: „Pferdefamil
 - **Sommer auf der Insel** (`insel.sommer`): Mama, Fohlen und wenn man will Papa (`PAPA.familie`) laufen an der Lagune frei. Hinschicken bei Hinnerk (kostet nichts), heimholen bei Hinnerk, auf der Insel oder an der leeren Box. `INSELGAESTE.fort(id)` = ist gerade dort; auf dem Hof steht dann `P.ort = 'fort'` und `P.aufInsel`. Ist die Mama das eigene Pferd, wird so lange ein anderes zu „meins“ (`sommer.ersatz`) und danach zurückgetauscht.
 - Eingehängt über `WELTEN.insel.gaeste`, `INSELGAESTE.hafen` (in `js/hafen.js`) und die üblichen Haken im Hof. Ausprobieren: `INSELGAESTE.test.phase('hof')`, `.sommer(true)`, `.heim()`.
 - Geprüft im Test-Browser: Fund, Name, ein Pflegetag, gesund, Überfahrt, Freilassen, Wiedersehen, Sommer hin und zurück (auch mit dem eigenen Pferd als Mama und nach dem Neuladen), Karten im iPhone-Format. Nicht geprüft: von Hand gespielt, echtes iPad. Neue Sätze nur als Text (kein Guthaben für Aufnahmen).
+
+## Fuß- und Radweg neben der Straße (seit 29.12.2026)
+
+Kristian: „Fussweg / Fahrradweg neben der Straße, so dass man nicht auf der Straße fahren und gehen bzw. reiten muss.“
+
+- `RADWEGE` in `js/land.js` = welche Straße auf welcher Seite einen Weg hat (Landstraße, Lindenauer Straße, Westweg, Südstraßen, Oststraße, Gestütsweg; zusammen 6,6 km, `RAD_BREIT` 2,6 m). **Ein neuer Weg ist eine Zeile dort.** Gerechnet in `radwegeBauen`: eigenes Höhenprofil neben der Straße, eigene Holzbrücken, Zebrastreifen, wo man die Seite wechselt, Schilder. Belag-Schicht 3,5: Der Weg läuft über Einmündungen durch.
+- Bäume, Laternen, Gärten und Häuser weichen aus (`radAbstand`); `belagBei` sagt dort „weg“ (Hufklang, Fahrrad-Tempo). Der Wegweiser schickt über den Radweg statt über den Asphalt (`LAND.radwegBei`).
+- Im Ausrittquadrat baut ihn `js/ausritt.js` selbst (`radweg`). Nicht dabei: die Landschaft, die man aus dem Auto im Ausrittquadrat sieht (`fernbild`), und die Dorfstraßen innen.
+- `node tools/land.mjs` prüft: kein Haus im Weg, Steigung, Brücken über jeden Bach.
+- Geprüft als Standbilder (Zufahrt, Einmündungen, Brücken, alle drei Dörfer, Gestüt) und `tools/rauch.mjs`. **Nicht geprüft:** echtes iPad, von Hand gefahren, flüssige Bewegung.
 
 ## Testen
 

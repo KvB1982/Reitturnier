@@ -9,6 +9,45 @@ var NATUR = (function () {
   // Das Bild der Wolken: unten = Horizont, oben = steil über uns. Haufenwolken mit bläulichem Bauch, dazu ein paar dünne Schleier.
   var wolken = null;
   function wolkenZeile(grad, H) { return H - Math.sqrt(Math.max(0, grad - 2) / 78) * H; }
+  // Haufenwolken malen: Jede Wolke ist ein Berg aus vielen Ballen, die zu EINER Form verschmelzen, unten flach, oben rund wie Blumenkohl.
+  // Für jeden Bildpunkt wird ausgerechnet, wie dick die Wolke dort ist und in welche Richtung sie schaut: Zur Sonne (oben links) weiß, unten bläulich.
+  // zeile() sagt, auf welcher Bildzeile der flache Boden der nächsten Wolke liegt. Auch js/platz.js malt damit.
+  function haufenwolken(g, B, H, zf, zahl, zeile, klein, dazu) {
+    var R = [], i, k; for (i = 0; i < 4096; i++) R.push(zf());
+    function rausch(x, y) {      // weiches Rauschen zwischen 0 und 1
+      var xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      function r(a, b) { return R[((b & 63) << 6) | (a & 63)]; }
+      return (r(xi, yi) * (1 - u) + r(xi + 1, yi) * u) * (1 - v) + (r(xi, yi + 1) * (1 - u) + r(xi + 1, yi + 1) * u) * v;
+    }
+    for (i = 0; i < zahl; i++) {
+      var breit = klein + zf() * dazu, hoch = breit * (0.42 + zf() * 0.2), wx = (i + zf() * 0.6) / zahl * B, wy = zeile(), ballen = [];
+      var gipfel = zf() * 0.7 - 0.35, zweit = gipfel + (gipfel > 0 ? -0.55 : 0.55), n = 15;
+      for (k = 0; k < n; k++) {      // von links nach rechts, in jeder Spalte Ballen bis zur Höhe der Wolke übereinander
+        var t = k / (n - 1) * 2 - 1, da = (t - gipfel) / 0.42, db = (t - zweit) / 0.36;
+        var h = hoch * (0.2 * (1 - t * t) + 0.68 * Math.exp(-da * da) + 0.4 * Math.exp(-db * db)) * (0.85 + zf() * 0.25), r = breit * (0.1 + 0.09 * (1 - t * t)) * (0.85 + zf() * 0.35);
+        for (var y = 0; y <= Math.max(0, h - r * 0.6) + 0.01; y += r * 0.62) ballen.push([t * breit * 0.86 + (zf() - 0.5) * r * 0.5, y, r * (1 - 0.25 * y / hoch)]);
+      }
+      var x0 = Math.ceil(breit * 1.25), oben = Math.ceil(hoch * 1.35 + 14), unten = 14, w = x0 * 2, hh = oben + unten, dick = new Float32Array(w * hh), klar = document.createElement('canvas'), kg, bild, x, q;
+      for (y = 0; y < hh; y++) for (x = 0; x < w; x++) {
+        var px = x - x0, py = oben - y, s1 = rausch(px / 17 + i * 9, py / 17 + 5), s2 = rausch(px / 7 + 31, py / 7 + i * 5), s3 = rausch(px / 3 + 7, py / 3 + 2);
+        var qx = px + (s1 - 0.5) * 15 + (s2 - 0.5) * 6, qy = py + (s2 - 0.5) * 9 + (s1 - 0.5) * 8, d = 0;
+        for (k = 0; k < ballen.length; k++) { var b = ballen[k], ex = (qx - b[0]) / b[2], ey = (qy - b[1]) / b[2], e2 = ex * ex + ey * ey; if (e2 < 1.7) { var f = 1 - e2 / 1.7; d += f * f; } }
+        dick[y * w + x] = d + (s3 - 0.5) * 0.07 + (s2 - 0.5) * 0.16;
+      }
+      klar.width = w; klar.height = hh; kg = klar.getContext('2d'); bild = kg.createImageData(w, hh);
+      for (y = 4; y < hh - 4; y++) for (x = 4; x < w - 4; x++) {
+        q = y * w + x; d = dick[q]; if (d < 0.1) continue;
+        var nx = (dick[q + 4] - dick[q - 4]) * 1.9, ny = (dick[q + 4 * w] - dick[q - 4 * w]) * 1.9, hoeheRel = (oben - y) / hoch;
+        var licht = (nx * 0.5 + ny * 0.86) / Math.sqrt(1 + nx * nx + ny * ny);      // -1 abgewandt … 1 zur Sonne
+        var hell = Math.max(0, Math.min(1, 0.62 + licht * 0.42 + Math.min(1, hoeheRel) * 0.36 - 0.2 * Math.exp(-hoeheRel * 7)));
+        var a = Math.max(0, Math.min(1, (d - 0.16) / 0.42)); a = a * a * (3 - 2 * a);
+        var boden = Math.max(0, Math.min(1, (oben - y + 9 + (rausch(x / 20, i) - 0.5) * 8) / 13));      // unten läuft sie flach aus
+        q *= 4; bild.data[q] = 186 + 69 * hell; bild.data[q + 1] = 202 + 53 * hell; bild.data[q + 2] = 222 + 33 * hell; bild.data[q + 3] = 250 * a * boden;
+      }
+      kg.putImageData(bild, 0, 0);
+      [-B, 0, B].forEach(function (d2) { if (wx + d2 + x0 > 0 && wx + d2 - x0 < B) g.drawImage(klar, Math.round(wx + d2 - x0), Math.round(wy - oben)); });
+    }
+  }
   function wolkenBild() {
     if (wolken) return wolken;
     var B = 2048, H = 768, c = document.createElement('canvas'), g, zf = FORMEN.zufall(23), i, k;
@@ -23,11 +62,7 @@ var NATUR = (function () {
       });
     }
     for (i = 0; i < 9; i++) fleck(zf() * B, wolkenZeile(34 + zf() * 26, H), 130 + zf() * 160, 6 + zf() * 8, '255,255,255', 0.25);
-    for (i = 0; i < 15; i++) {
-      var wx = (i + zf() * 0.8) / 15 * B, breit = 60 + zf() * 110, wy = wolkenZeile(13 + zf() * zf() * 34, H), hoch = breit * (0.34 + zf() * 0.14);
-      for (k = 0; k < 9; k++) fleck(wx + (zf() - 0.5) * breit * 1.5, wy + hoch * 0.12, breit * (0.3 + zf() * 0.25), hoch * 0.34, '188,206,224', 0.5);
-      for (k = 0; k < 28; k++) { var t = zf() * 2 - 1, u = zf(); fleck(wx + t * breit * 0.85, wy - u * hoch * (1 - t * t) * 0.95, breit * (0.13 + zf() * 0.15), hoch * (0.22 + zf() * 0.18), '255,255,255', 0.6); }
-    }
+    haufenwolken(g, B, H, zf, 13, function () { return wolkenZeile(11 + zf() * zf() * 32, H); }, 72, 105);
     wolken = new THREE.CanvasTexture(c); wolken.colorSpace = THREE.SRGBColorSpace; wolken.wrapS = THREE.RepeatWrapping; wolken.repeat.x = 2;
     return wolken;
   }
@@ -524,5 +559,5 @@ var NATUR = (function () {
     return mat;
   }
 
-  return { meer: meer, himmel: himmel, dunst: dunst, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
+  return { haufenwolken: haufenwolken, meer: meer, himmel: himmel, dunst: dunst, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
 })();

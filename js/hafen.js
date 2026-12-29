@@ -125,6 +125,7 @@ var HAFEN = (function () {
     var KG = FORMEN.Kleber(), dy = S.y + DECK - y; KG.farbe(0x8f6a40).an({ x: x1 + 0.1, y: y + dy / 2 + 0.05, z: k.z, dz: Math.atan2(dy, 1.3) }, function () { KG.kasten(1.5, 0.07, 1.9, 0, 0, 0); for (var q = -0.5; q <= 0.5; q += 0.33) KG.farbe(0x6e5034).kasten(0.06, 0.04, 1.8, q, 0.05, 0); });
     G.add(KG.netz());
     var sch = BAU.wegweiser('⛴️ Fähre zur Insel der Wildpferde', { hoehe: 0.62, fuss: 1.7 }); sch.position.set(-411.5, o.hoehe(-411.5, 251.6), 251.6); sch.rotation.y = -Math.PI / 2; G.add(sch);
+    G.add(schild(-416, o.hoehe(-416, 112.5), 112.5, [-420, 135])); G.add(schild(-431, o.hoehe(-431, 238), 238, [-420, 238]));      // am Abzweig von der Landstraße und am Feldweg
     o.szene.add(G); INSELGAESTE.hafen.baue(o);
   }
   function waende() {                  // die Geländer: [x, z, x, z]
@@ -230,7 +231,30 @@ var HAFEN = (function () {
     KERN.meldung('⛴️ Zurück am Fährhafen', 'gut');
   }
   // für die Landkarte
+  // ---------- Wie kommt man hierher? (Landkarte, Schild am Südtor, Lotte) ----------
+  var WEG = 'Aus dem Südtor hinaus bis zur Landstraße, dort nach rechts über die Flussbrücke. Dahinter den ersten Feldweg links, bis zum Schild am Wasser.';
+  // Der Wegweiser (js/wegweiser.js) zeigt den Weg mit Pfeil und Metern. Ohne ihn bleibt es bei der Erklärung.
+  function kannFuehren() { return typeof WEGWEISER !== 'undefined'; }
+  function fuehre() { if (kannFuehren()) WEGWEISER.los({ bild: '⛴️', name: 'Zum Hafen', karte: [-407, 246], start: WEG }); }
+  // Karte mit der Erklärung. zeig(html, knoepfe) öffnet sie, zu() schließt sie.
+  function erklaere(zeig, zu) {
+    var k = [{ text: kannFuehren() ? 'Jetzt nicht' : 'Alles klar', klasse: kannFuehren() ? 'zweit' : 'gross', aktion: zu }];
+    if (kannFuehren()) k.unshift({ text: '⛴️ Zeig mir den Weg!', aktion: function () { zu(); fuehre(); } });
+    zeig('<h2>⛴️ Zum Hafen</h2><div class="details">Im Südwesten, am Fluss Silberach, legt die Fähre zur <b>Insel der Wildpferde</b> ab.</div>' +
+      '<div class="details"><b>So kommst du hin:</b> ' + WEG + '</div>' +
+      '<div class="details">Die Fähre fährt von ' + ERSTE + ' bis ' + LETZTE + ' Uhr und kostet ' + PREIS + ' 🪙. Dein Pferd darf mit an Bord. Zu Pferd oder mit dem Fahrrad geht es schneller als zu Fuß.</div>', k);
+  }
+  // Ein Schild mit Pfeil: steht bei x, z (Boden y) und zeigt zum Punkt nach = [x, z]. Man kann es von beiden Seiten lesen.
+  function schild(x, y, z, nach) {
+    var g = BAU.wegweiser('⛴️ Zum Hafen', { hoehe: 0.6, fuss: 1.7 }), dx = nach[0] - x, dz = nach[1] - z, K = FORMEN.Kleber();
+    // die Pfeilspitze am Ende vom Brett: zwei Dreiecke (vorn und hinten) und ein schmaler Rand
+    var a = g.children[0].userData.breite / 2 + 0.24, b = a + 0.5, m = 2.0, h = 0.42, t = 0.06;
+    K.farbe(0xe8a52a).flaeche([[a, m - h, t], [b, m, t], [a, m + h, t], [a, m + h, t]]).flaeche([[a, m + h, -t], [b, m, -t], [a, m - h, -t], [a, m - h, -t]]);
+    K.farbe(0x7a4a2a).flaeche([[a, m + h, t], [b, m, t], [b, m, -t], [a, m + h, -t]]).flaeche([[a, m - h, -t], [b, m, -t], [b, m, t], [a, m - h, t]]).flaeche([[a, m - h, -t], [a, m - h, t], [a, m + h, t], [a, m + h, -t]]);
+    g.add(K.netz()); g.position.set(x, y, z); g.rotation.y = Math.atan2(-dz, dx);
+    return g;
+  }
   function pins() { return [{ x: kai().x, z: kai().z, bild: '⛴️', text: 'Fähre zur Insel' }]; }
 
-  return { PREIS: PREIS, DECK: DECK, FAEHRMANN: FAEHRMANN, faehre: faehre, baue: baue, start: function (c) { C = c; INSELGAESTE.hafen.start(c); }, ende: function () {}, schritt: schritt, grenze: grenze, aktion: aktion, heim: heim, pins: pins, rede: rede, moewe: moewe, bank: bank, kiste: kiste, fass: fass, karte: karte };
+  return { PREIS: PREIS, DECK: DECK, FAEHRMANN: FAEHRMANN, faehre: faehre, baue: baue, start: function (c) { C = c; INSELGAESTE.hafen.start(c); }, ende: function () {}, schritt: schritt, grenze: grenze, aktion: aktion, heim: heim, pins: pins, WEG: WEG, fuehre: fuehre, kannFuehren: kannFuehren, erklaere: erklaere, schild: schild, rede: rede, moewe: moewe, bank: bank, kiste: kiste, fass: fass, karte: karte };
 })();
