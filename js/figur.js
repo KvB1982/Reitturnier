@@ -50,10 +50,11 @@ var MOCAP = (function () {
 // Bis 07.12.2026 stand hier 1,66: Da steckte die Huefte 25 cm tief im Sattel, die Beine im Pferdebauch
 // (Kristian: „die Reiter sitzen eher in den Pferden drin als oben drauf“). Gemessen: Sattel oben bei 1,94,
 // die Huefte soll knapp darunter sein. ohneSattel = auf der Koppel ohne Sattel, etwas tiefer.
-var REIT_SITZ = { y: 1.875, z: -0.02, ohneSattel: 1.82 };
+var REIT_SITZ = { y: 1.875, z: -0.02, ohneSattel: 1.82, kind: 0.085 };      // kind = kleine Kinder haben kurze Beine: Sie sitzen etwas höher, sonst versinken sie im Sattel
 var FIGUR_POSEN = {
   steh: {},
   reiten: { beinL: [-1.05, 0, 0.6], beinR: [-1.05, 0, -0.6], knieL: [1.35, 0, 0], knieR: [1.35, 0, 0], armL: [-0.45, 0, 0.12], armR: [-0.45, 0, -0.12], ellL: [-1.0, 0, 0], ellR: [-1.0, 0, 0], rumpf: [0.06, 0, 0] },
+  reitenKind: { beinL: [-1.12, 0, 0.86], beinR: [-1.12, 0, -0.86], knieL: [1.3, 0, 0.1], knieR: [1.3, 0, -0.1], armL: [-0.5, 0, 0.12], armR: [-0.5, 0, -0.12], ellL: [-0.85, 0, 0], ellR: [-0.85, 0, 0], rumpf: [0.06, 0, 0] },      // kürzere Beine, weiter gespreizt um den breiten Sattel
   rennsitz: { beinL: [-1.35, 0, 0.45], beinR: [-1.35, 0, -0.45], knieL: [1.9, 0, 0], knieR: [1.9, 0, 0], armL: [-1.0, 0, 0.1], armR: [-1.0, 0, -0.1], ellL: [-0.5, 0, 0], ellR: [-0.5, 0, 0], rumpf: [0.75, 0, 0], kopf: [-0.6, 0, 0] },
   fuehren: { armR: [-0.9, 0, -0.5], ellR: [-0.5, 0, 0] },
   putzen: { armR: [-1.5, 0, -0.1], ellR: [-0.4, 0, 0], armL: [-0.5, 0, 0.1], rumpf: [0.12, 0, 0] },
@@ -308,6 +309,7 @@ function baueFigur(outfit, opt) {
   var ziel = {}, ist = {}, hoeheZiel = 0.8, hoeheIst = 0.8;
   NAMEN.forEach(function (n) { ziel[n] = [0, 0, 0]; ist[n] = [0, 0, 0]; });
   function setzePose(pose, sofort) {
+    if (pose === 'reiten' && opt.kind) pose = 'reitenKind';
     if (typeof pose === 'string') pose = FIGUR_POSEN[pose] || {};
     NAMEN.forEach(function (n) {
       var p = pose[n] || [0, 0, 0];
