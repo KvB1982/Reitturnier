@@ -76,6 +76,25 @@ for (const S of strassen) {
   if (quer > (S.art === 'strasse' || S.art === 'dorf' ? 0.09 : 0.2)) fehler.push(`${S.name} (${S.art}): Fahrbahn liegt quer ${(quer * 100).toFixed(0)} % schief bei ${woQ[0].toFixed(0)}, ${woQ[1].toFixed(0)}`);
 }
 
+// Fuß- und Radwege: nicht durch Häuser, nicht durchs Wasser (außer auf einer Brücke), nicht auf der Fahrbahn, nicht in der Luft
+const radwege = LAND.radwege();
+let radSchwebt = 0, radLaenge = 0;
+for (const L of radwege) {
+  let imHaus = new Set(), nass = 0;
+  L.p.forEach((q, i) => {
+    if (i) radLaenge += Math.hypot(q[0] - L.p[i - 1][0], q[1] - L.p[i - 1][1]);
+    const A = LAND.Q; if (q[0] > A.x0 && q[0] < A.x1 && q[1] > A.z0 && q[1] < A.z1) return;
+    for (const g of risse) if (g.art !== 'garten' && innen(g.R, q[0], q[1], L.breit / 2 - (g.art === 'platz' ? 1 : 0))) imHaus.add(g.name + ' (' + g.art + ')');
+    if (LAND.wasserStand(q[0], q[1]) !== null && !LAND.aufBruecke(q[0], q[1])) nass++;
+    if (!i || i === L.p.length - 1 || q.rampe !== undefined || LAND.aufBruecke(q[0], q[1])) return;
+    LAND.strassenHoehe(L, i, 0); const a = L.p[i - 1], b = L.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let k = -4; k <= 4; k++) { const v = q.halb * k / 4, u = LAND.strassenHoehe(L, i, k / 4) - LAND.netzHoehe(q[0] + (b[1] - a[1]) / l * v, q[1] - (b[0] - a[0]) / l * v); radSchwebt = Math.max(radSchwebt, u); }
+  });
+  if (imHaus.size) fehler.push(`${L.name} führt durch: ${[...imHaus].join(', ')}`);
+  if (nass) fehler.push(`${L.name} führt an ${nass} Stellen durchs Wasser`);
+}
+if (radSchwebt > 0.3) fehler.push(`Ein Radweg schwebt ${(radSchwebt * 100).toFixed(0)} cm über dem Boden`);
+
 // Karte malen
 const B = LAND.B, ma = 0.6, kx = x => ((x - B.x0) * ma).toFixed(1), kz = z => ((z - B.z0) * ma).toFixed(1);
 const zug = (p, farbe, breit) => `<polyline fill="none" stroke="${farbe}" stroke-width="${(breit * ma).toFixed(1)}" stroke-linejoin="round" points="${p.map(q => kx(q[0]) + ',' + kz(q[1])).join(' ')}"/>`;
@@ -84,12 +103,15 @@ svg += `<ellipse cx="${kx(LAND.SEE.x)}" cy="${kz(LAND.SEE.z)}" rx="${LAND.SEE.rx
 for (const W of wasser) svg += zug(W.p, '#5aa9e0', W.breit);
 for (const R of [LAND.Q, LAND.HOFR]) svg += `<rect x="${kx(R.x0)}" y="${kz(R.z0)}" width="${(R.x1 - R.x0) * ma}" height="${(R.z1 - R.z0) * ma}" fill="none" stroke="#555" stroke-dasharray="4 3"/>`;
 for (const S of strassen) svg += zug(S.p, S.art === 'strasse' ? '#6d7078' : S.art === 'dorf' ? '#a0a0a0' : S.art === 'pfad' ? '#7a5a3a' : '#c9a86a', S.breit);
+for (const L of radwege) svg += zug(L.p, '#c0562f', 2.6);
+for (const Z of LAND.zebras()) svg += `<circle cx="${kx(Z.x)}" cy="${kz(Z.z)}" r="4" fill="#fff" stroke="#000"/>`;
 for (const g of risse) svg += `<polygon points="${ecken(g.R).map(e => kx(e[0]) + ',' + kz(e[1])).join(' ')}" fill="${g.art === 'haus' ? '#b5482f' : g.art === 'platz' ? '#d9d2c4' : 'none'}" stroke="${g.art === 'weide' ? '#2f7d3a' : '#5a2c0c'}" stroke-width="0.6"/>`;
 for (const b of bruecken) svg += `<circle cx="${kx(b.x)}" cy="${kz(b.z)}" r="3" fill="none" stroke="#000"/>`;
 svg += '</svg>';
 writeFileSync(join(ordner, 'tools', 'land.svg'), svg);
 
 console.log(`${strassen.length} Straßen und Wege, ${bruecken.length} Brücken, ${haeuser.length} Häuser, ${risse.length} Grundrisse`);
+console.log(`Fuß- und Radwege: ${(radLaenge / 1000).toFixed(1)} km, ${LAND.zebras().length} Zebrastreifen, höchstens ${(radSchwebt * 100).toFixed(0)} cm über dem Boden`);
 LAND.DOERFER.forEach(D => console.log(`  ${D.name}: ${D.plan.haeuser.length} Häuser, Kirche ${D.plan.kirche ? 'bei ' + D.plan.kirche.x.toFixed(0) + ', ' + D.plan.kirche.z.toFixed(0) : 'keine'}, Platz bei ${D.plan.platz.x.toFixed(0)}, ${D.plan.platz.z.toFixed(0)}`));
 console.log(`steilste Straße ${(schlimmSteil * 100).toFixed(0)} %, größte Querneigung einer Fahrbahn ${(schlimmQuer * 100).toFixed(0)} %, Fahrbahn höchstens ${(schwebt * 100).toFixed(0)} cm über dem Boden, Boden höchstens ${(durch * 100).toFixed(0)} cm über der Fahrbahn`);
 if (schwebt > 0.3) fehler.push(`Eine Fahrbahn schwebt ${(schwebt * 100).toFixed(0)} cm über dem Boden`);

@@ -178,6 +178,16 @@ Seit 29.12.2026, letztes Paket der Familien-Wunschliste (Tochter: „Pferdefamil
 - Eingehängt über `WELTEN.insel.gaeste`, `INSELGAESTE.hafen` (in `js/hafen.js`) und die üblichen Haken im Hof. Ausprobieren: `INSELGAESTE.test.phase('hof')`, `.sommer(true)`, `.heim()`.
 - Geprüft im Test-Browser: Fund, Name, ein Pflegetag, gesund, Überfahrt, Freilassen, Wiedersehen, Sommer hin und zurück (auch mit dem eigenen Pferd als Mama und nach dem Neuladen), Karten im iPhone-Format. Nicht geprüft: von Hand gespielt, echtes iPad. Neue Sätze nur als Text (kein Guthaben für Aufnahmen).
 
+## Fuß- und Radweg neben der Straße (seit 29.12.2026)
+
+Kristian: „Fussweg / Fahrradweg neben der Straße, so dass man nicht auf der Straße fahren und gehen bzw. reiten muss.“
+
+- `RADWEGE` in `js/land.js` = welche Straße auf welcher Seite einen Weg hat (Landstraße, Lindenauer Straße, Westweg, Südstraßen, Oststraße, Gestütsweg; zusammen 6,6 km, `RAD_BREIT` 2,6 m). **Ein neuer Weg ist eine Zeile dort.** Gerechnet in `radwegeBauen`: eigenes Höhenprofil neben der Straße, eigene Holzbrücken, Zebrastreifen, wo man die Seite wechselt, Schilder. Belag-Schicht 3,5: Der Weg läuft über Einmündungen durch.
+- Bäume, Laternen, Gärten und Häuser weichen aus (`radAbstand`); `belagBei` sagt dort „weg“ (Hufklang, Fahrrad-Tempo). Der Wegweiser schickt über den Radweg statt über den Asphalt (`LAND.radwegBei`).
+- Im Ausrittquadrat baut ihn `js/ausritt.js` selbst (`radweg`). Nicht dabei: die Landschaft, die man aus dem Auto im Ausrittquadrat sieht (`fernbild`), und die Dorfstraßen innen.
+- `node tools/land.mjs` prüft: kein Haus im Weg, Steigung, Brücken über jeden Bach.
+- Geprüft als Standbilder (Zufahrt, Einmündungen, Brücken, alle drei Dörfer, Gestüt) und `tools/rauch.mjs`. **Nicht geprüft:** echtes iPad, von Hand gefahren, flüssige Bewegung.
+
 ## Testen
 
 **Vor jedem Pull Request: `node tools/rauch.mjs`** (etwa 7 Minuten). Startet jede Welt einzeln und danach alle hintereinander in einer Sitzung, spult vor und meldet Fehler, Einträge im Fehler-Protokoll und zu hohe Zahlen (Obergrenzen `GRENZE` oben in der Datei – wer sie anhebt, begründet das im Pull Request). Der Hof wird seit 28.12.2026 fünfmal gemessen und die mittlere Zahl zählt (`UMTRIEB`), weil sie je nach Kindern und Pferden im Bild stark schwankt. `node tools/rauch.mjs hof ausritt` prüft nur diese Welten, `bilder` legt Bildschirmfotos nach `tools/rauch/` (nicht im Repository). Auf GitHub läuft der Test bei jedem Pull Request von selbst (`.github/workflows/rauchtest.yml`). Der Test-Browser hat keine Grafikkarte: Wie flüssig es läuft, zeigt nur die Messanzeige auf dem echten Gerät.

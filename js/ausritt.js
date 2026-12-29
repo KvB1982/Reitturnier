@@ -62,7 +62,7 @@ WELTEN.ausritt = (function () {
   var mitPferd = true, mitFreundin = true, fuehrt = false, mein = null, ihr = null, startId = null, alle = [];
   var gefunden = {}, gesehen = {}, getan = {}, muenzen = 0, apfelZahl = 0, blumenZahl = 0, pilzZahl = 0, hufeisenZahl = 0, nass = 0, kalt = false;
   var redeZeit = 0, naechsteRede = 25, hinweisAlt = null, tippZeit = 0;
-  var landG = null, linien = {}, strasse, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
+  var landG = null, linien = {}, strasse, radweg, fluss, baumRaster = {}, kreise = [], stuecke = [], bruecken = [], staemme = [];
   var marken = [], aepfel = [], enten = [], herden = [], pilze = [], hufeisen = [], ringe = [], wasserRinge = [], tore = [];
   var STEG, SITZE = [], stein, schwimmer, fisch, angel = null, entenRuf = 0, strick, zielFahne, traktoren = [], schafe = null, fallBaum = null, muehlRad = null;
   var rennen = null, rennPause = 70, slalom = null, ringSerie = null, schreck = 0;
@@ -108,12 +108,18 @@ WELTEN.ausritt = (function () {
     };
     return L;
   }
+  // Der Fuß- und Radweg neben der Straße: dieselbe Linie, ein Stück nach links verschoben (Norden). Draußen im Land geht er weiter, siehe RADWEGE in js/land.js.
+  function neben(S, wie) {
+    var p = S.p.map(function (q, i) { var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(S.p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] + (b[1] - a[1]) / l * wie, q[1] - (b[0] - a[0]) / l * wie]; });
+    return linie(p);
+  }
   // Worauf tritt das Pferd hier? Danach sucht sound.js den Hufschlag aus.
   function hufBoden(x, z) {
     if (aufBruecke(x, z) || LAND.aufBruecke(x, z)) return 'holz';
     var Ql = LAND.Q;
     if (x > Ql.x0 && x < Ql.x1 && z > Ql.z0 && z < Ql.z1) {
       if (strasse.abstand(x, z, 6) < 4.6) return 'stein';
+      if (radweg.abstand(x, z, 3) < 1.5) return 'weg';
       if (wegAbstand(x, z, 3) < 2.2) return 'weg';
     }
     return LAND.belagBei(x, z) || 'gras';
@@ -311,7 +317,7 @@ WELTEN.ausritt = (function () {
   // Linien von Bach, Straße und Wegen (braucht auch das Fernbild vom Hof aus)
   function daten() {
     if (fluss) return;
-    fluss = linie(FLUSS); strasse = linie(STRASSE);
+    fluss = linie(FLUSS); strasse = linie(STRASSE); radweg = neben(strasse, 6.75);
     for (var k in WEGE) linien[k] = linie(WEGE[k], k === 'runde');
   }
   var fWeg = new THREE.Color(0xc9b386), f2 = new THREE.Color(), fRand = new THREE.Color();
@@ -376,7 +382,7 @@ WELTEN.ausritt = (function () {
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
     daten();
     // Brücken: Holzbrücke am Bachweg, Straßenbrücke
-    [[linien.bach, 3.4, 20, 'holz'], [strasse, 9, 24, 'stein']].forEach(function (e) {
+    [[linien.bach, 3.4, 20, 'holz'], [strasse, 9, 24, 'stein'], [radweg, 3.5, 25, 'holz']].forEach(function (e) {
       var best = 1e9, nr = 0;
       e[0].p.forEach(function (q, j) { var a = fluss.abstand(q[0], q[1], 40); if (a < best) { best = a; nr = j; } });
       var a = e[0].p[nr - 1], b = e[0].p[nr + 1], q = e[0].p[nr], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -442,6 +448,7 @@ WELTEN.ausritt = (function () {
     band(fluss, 17, 0, 0, { fest: WASSER, material: wm, quer: 1 });
     // Wege und Straße
     for (k in linien) band(linien[k], k === 'tor' || k === 'osten' ? 4 : 2.6, k === 'osten' ? 0xb5a684 : 0xd2bd8e, 0.025);        // „osten“ ist der Forstweg in den großen Wald: so breit und so gefärbt wie drüben
+    band(radweg, 2.6, 0xb98a72, 0.05, { vorn: 1 });                                           // Fuß- und Radweg neben der Straße
     band(strasse, 8.4, 0x7d8088, 0.09, { quer: 4, vorn: 1 });
     band(strasse, 0.3, 0xffffff, 0.12, { quer: 1, striche: true, vorn: 2 });
     bruecken.forEach(function (b) {
@@ -2185,7 +2192,7 @@ WELTEN.ausritt = (function () {
     var alt = { x: I.x, z: I.z };
     var bruecke = aufBruecke(I.x, I.z), tief = bruecke || aufSteg(I.x, I.z) !== null ? 0 : WASSER - boden(I.x, I.z);
     // auf Wegen und Straßen rollt es am besten, über die Wiese etwas langsamer
-    var aufWeg = wegAbstand(I.x, I.z, 5) < 3 || LAND.strassenAbstand(I.x, I.z, 9) < 6;
+    var aufWeg = wegAbstand(I.x, I.z, 5) < 3 || LAND.strassenAbstand(I.x, I.z, 9) < 6 || hufBoden(I.x, I.z) !== 'gras';
     var lenk = RAD.fahre(I, dt, ex, ez, st, tief > 0.05 ? RAD.TEMPO.wasser : aufWeg ? RAD.TEMPO.weg : RAD.TEMPO.wiese);
     // nicht ins tiefe Wasser und nicht in die Hütte
     var zuTief = !(aufSteg(I.x, I.z) !== null || aufBruecke(I.x, I.z) || boden(I.x, I.z) > WASSER - 0.45);
@@ -2413,7 +2420,7 @@ WELTEN.ausritt = (function () {
     LAND.zeichneKarte(g, kx, kz, ma, true);
     function zug(L, farbe, breit) { g.strokeStyle = farbe; g.lineWidth = breit; g.lineJoin = g.lineCap = 'round'; g.beginPath(); L.p.forEach(function (q, j) { if (j) g.lineTo(kx(q[0]), kz(q[1])); else g.moveTo(kx(q[0]), kz(q[1])); }); g.stroke(); }
     zug(fluss, '#5aa9e0', 7);
-    zug(strasse, '#ffffff', 8); zug(strasse, '#8d9098', 5.5);
+    zug(radweg, '#c98263', 2.2); zug(strasse, '#ffffff', 8); zug(strasse, '#8d9098', 5.5);
     for (var k in linien) { zug(linien[k], '#8a6a3a', 4.2); zug(linien[k], '#f1dfae', 2.6); }
     // der Hof im Norden: Zaun, Stall, Tor und Zufahrt
     var HS = LAND.HOFSPERRE;
@@ -2578,7 +2585,7 @@ WELTEN.ausritt = (function () {
         karte: function (text, knoepfe) { if (modus !== 'karte') kalAlt = modus; modus = 'karte'; I.tempo = 0; M.eigen = 0; M.wunsch = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); } };
     },
     wegIch: function () { if (!szene || nacht) return null; var o = ichOrt(); return { x: o[0], z: o[1], y: hoehe(o[0], o[1]), ritt: modus === 'ritt', szene: szene, hoehe: hoehe, zeigen: modus === 'ritt' || modus === 'fuss' }; },
-    wege: function () { daten(); return Object.keys(linien).map(function (k) { return { name: 'Reitweg', p: linien[k].p }; }); },
+    wege: function () { daten(); return Object.keys(linien).map(function (k) { return { name: 'Reitweg', p: linien[k].p }; }).concat([{ name: 'Radweg', p: radweg.p }]); },
     name: '🌳 Ausritt', nahtlos: true,
     text: 'Ein Ausritt ins Grüne: Mit deiner Freundin Lotte reitest du frei durch Wiesen, Wälder und Felder, an den See und hinauf zum Gipfelkreuz. Zwölf Orte warten auf dich, dazu Tiere, Slalom, Ringstechen und Wettrennen. Du kannst überall absteigen, dein Pferd führen und das Pferd wechseln.',
     knopf: '🌳 Zum Ausritt',
