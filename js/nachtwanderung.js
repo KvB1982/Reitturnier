@@ -156,7 +156,7 @@ var NACHT = (function () {
     if (bereit()) return d.stunde < TREFF_UHR
       ? '🏮 Heute um ' + uhrText(TREFF_UHR) + ' Uhr: Nachtwanderung. Treffpunkt ist das Tor im Süden (❗). Bring dein Pferd vorher in die Box. Wenn du früher kommst, wartet ihr zusammen, bis es dunkel ist.'
       : '🏮 Lotte und die Ferienkinder warten mit ihren Laternen am Tor im Süden (bis ' + uhrText(SPAET_UHR) + ' Uhr). Geh zu Fuß hindurch, dann geht es los.';
-    if (angebot()) { var w = PERSONEN.wo('lotte'); if (w && w.da) return '🏮 Heute Abend um ' + uhrText(TREFF_UHR) + ' Uhr ist Nachtwanderung mit Lagerfeuer. Sprich Lotte an, wenn du mitwillst (Knopf „💬 Mit Lotte reden“).'; }
+    if (angebot() && TERMINE.dabei('nacht')) { var w = PERSONEN.wo('lotte'); if (w && w.da) return '🏮 Heute Abend um ' + uhrText(TREFF_UHR) + ' Uhr ist Nachtwanderung mit Lagerfeuer. Sprich Lotte an, wenn du mitwillst (Knopf „💬 Mit Lotte reden“).'; }
     return '';
   }
   // Für den Kalender (js/termine.js): Gibt es an diesem Spieltag eine Nachtwanderung?
@@ -170,7 +170,7 @@ var NACHT = (function () {
   }
   function marke() {
     if (bereit()) return H ? { x: H.ORT.ausritt.tor[0], z: H.ORT.ausritt.tor[1], art: 'ort' } : null;
-    if (angebot()) { var w = PERSONEN.wo('lotte'); return w && w.da ? { x: w.x, z: w.z, art: 'person' } : null; }
+    if (angebot() && TERMINE.dabei('nacht')) { var w = PERSONEN.wo('lotte'); return w && w.da ? { x: w.x, z: w.z, art: 'person' } : null; }
     return null;
   }
   function redeFuer(wer) {
@@ -487,6 +487,7 @@ var NACHT = (function () {
     d.merker = d.merker || {}; d.merker.nachtwanderung = true;
     G.forEach(function (b) { PERSONEN.freund(b.id, 2); });
     PERSONEN.freund('lotte', 1);
+    TERMINE.erlebt('nacht');
     var zeile = STAND.belohne(LOHN, 'Nachtwanderung');
     KERN.klang('jubel');
     var ende = W.ende; L.phase = 'ende';
@@ -643,7 +644,7 @@ var NACHT = (function () {
   return {
     STATIONEN: STATIONEN, TREFF_UHR: TREFF_UHR, baueHof: baueHof, hofSchritt: hofSchritt, termin: termin, uhrText: uhrText, hinweis: hinweis, marke: marke, redeFuer: redeFuer, bereit: bereit, angebot: angebot, brichAuf: brichAuf, zurueck: zurueck,
     ausrittStart: ausrittStart, ausrittSchritt: ausrittSchritt, ausrittEnde: ausrittEnde, radar: radar, heimText: heimText, pruefe: pruefe,
-    laeuft: function () { return !!L; }, zusage: function () { N.bereit = KALENDER.tag(); STAND.speichere(); },
+    laeuft: function () { return !!L; }, zusage: function () { N.bereit = KALENDER.tag(); STAND.speichere(); }, absage: function () { N.bereit = 0; STAND.speichere(); },
     stand: function () { return N; }, zustand: function () { return { L: L, kinder: kinder, dinge: dinge, baender: baender, spur: spur, bild: bild }; }
   };
 })();

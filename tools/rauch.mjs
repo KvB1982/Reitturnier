@@ -60,7 +60,7 @@ async function neueSeite(browser) {
   p.on('console', m => { if (m.type() === 'error') p.fehler.push(m.text().slice(0, 300)); });
   p.on('pageerror', e => p.fehler.push('Absturz: ' + String(e.stack || e).slice(0, 400)));
   // Die Neuigkeiten-Karten würden sonst über dem Spiel liegen
-  await p.addInitScript(() => { localStorage.setItem('reitturnier_hof', JSON.stringify({ neuigkeiten6: true, neuigkeiten7: true, neuigkeiten8: true })); });
+  await p.addInitScript(() => { localStorage.setItem('reitturnier_hof', JSON.stringify({ neuigkeiten6: true, neuigkeiten7: true, neuigkeiten8: true, neuigkeiten9: true })); });
   await p.goto(seite);
   await p.waitForFunction(() => window.SPIEL && window.TECHNIK && document.getElementById('laden').style.display === 'none', null, { timeout: 120000 });
   return p;

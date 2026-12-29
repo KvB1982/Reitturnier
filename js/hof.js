@@ -1904,7 +1904,8 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || EREIGNISSE.hinweis() || REITSCHULE.einladung() || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    KALENDERSEITEN.chip();
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
@@ -1936,6 +1937,11 @@ WELTEN.hof = (function () {
   }
 
   // Was neu ist (Karte beim ersten Besuch nach dem Update)
+  var NEU9 = '• <b>Du entscheidest:</b> Jeden Morgen suchst du dir aus, was du unternimmst. Im Kalender steht nur, was du dir ausgesucht hast.<br>' +
+    '• <b>Wo muss ich hin?</b> Tippe oben links auf das, was als Nächstes kommt. Dort steht, wo es ist und wie es losgeht, und <b>🧭 Zeig mir den Weg</b> führt dich mit einem goldenen Pfeil hin.<br>' +
+    '• <b>Ferienkinder:</b> Im Kalender siehst du, was sie gerade machen und was sie danach vorhaben.<br>' +
+    '• <b>Was läuft gerade?</b> Bei Dingen, die länger dauern, siehst du, wo ihr steht und was als Nächstes kommt.<br>' +
+    '• <b>⏩ Zeit vergehen lassen:</b> Die Uhrzeit stellst du jetzt selbst ein.';
   var NEU8 = '• <b>📅 Jeden Tag ist etwas los:</b> Im Kalender (Knopf rechts) steht für jeden Tag etwas. An ruhigen Tagen hat Lotte einen <b>Tipp des Tages</b>. Wer ihn macht, bekommt ein kleines Dankeschön.<br>' +
     '• <b>🎪 Feste in Lindenau:</b> Jeden Mittwoch ab 14 Uhr ist Fest auf dem Marktplatz, passend zur Jahreszeit: Frühlingsfest mit Maibaum, Sommerfest, Halloween, Weihnachtsmarkt. Im Herbst kommt montags das Erntefest dazu.<br>' +
     '• <b>🏘️ Altstadt Lindenau:</b> Enge Gassen, Bäckerei, Eisdiele und Café zum Hineingehen. Lotte sitzt oft dort.<br>' +
@@ -1986,20 +1992,26 @@ WELTEN.hof = (function () {
         if (S.fuehrt) { S.fuehrt.x = S.x + 1.2; S.fuehrt.z = S.z + 1.8; }
         if (d && S.fuehrt) { S.fuehrt.x = S.x - Math.sin(S.kurs) * 1.8 + Math.cos(S.kurs) * 0.9; S.fuehrt.z = S.z - Math.cos(S.kurs) * 1.8 - Math.sin(S.kurs) * 0.9; S.fuehrt.kurs = S.kurs; }
       }
+      if (STAND.daten.begruesst && STAND.daten.neuigkeiten8 && !STAND.daten.neuigkeiten9) {
+        STAND.daten.neuigkeiten9 = true; STAND.speichere();
+        modus = 'karte';
+        KERN.zeigeKarte('mitte', '<h2>📅 Dein Kalender gehört jetzt dir!</h2><div class="details" style="text-align:left">' + NEU9 + '</div>',
+          [{ text: 'Plan für heute machen', aktion: function () { KALENDERSEITEN.morgen(function (h, k) { karte(h, k, true); }, function () { KERN.schliesseKarte(); modus = 'frei'; }); } }, { text: 'Später', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
+      }
       if (STAND.daten.begruesst && STAND.daten.neuigkeiten7 && !STAND.daten.neuigkeiten8) {
-        STAND.daten.neuigkeiten8 = true; STAND.speichere();
+        STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>✨ So viel Neues rund um den Hof!</h2><div class="details" style="text-align:left">' + NEU8 + '</div>',
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }, { text: '📅 Kalender ansehen', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; zeigeTermine(); } }]);
       }
       if (STAND.daten.begruesst && STAND.daten.neuigkeiten6 && !STAND.daten.neuigkeiten7) {
-        STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.speichere();
+        STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>✨ Mehr Leben auf dem Hof!</h2><div class="details" style="text-align:left">' + NEU7 + '</div>',
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
       if (STAND.daten.begruesst && !STAND.daten.neuigkeiten6) {
-        STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.speichere();
+        STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>✨ Neu auf dem Pferdehof!</h2><div class="details" style="text-align:left">' +
           '• <b>⛈️ Gewitter:</b> Manchmal zieht ein Unwetter auf, auf dem Hof oder beim Ausritt. Dann schnell nach Hause und die Pferde in den Stall! Schlägt der Blitz in die Strohballen ein, holst du den <b>🚒 Löschschlauch</b> am Putzplatz und löschst das Feuer.<br>' +
@@ -2015,7 +2027,7 @@ WELTEN.hof = (function () {
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
       if (!STAND.daten.begruesst) {
-        STAND.daten.begruesst = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
+        STAND.daten.begruesst = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>🏡 Willkommen auf dem Pferdehof!</h2><div class="details" style="text-align:left">' +
           '• Lauf mit den <b>Pfeiltasten</b> (oder WASD). Auf dem iPad: <b>Finger auflegen und ziehen</b>.<br>' +
@@ -2060,6 +2072,8 @@ WELTEN.hof = (function () {
     },
     verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // für die Uhr (js/zeit.js)
+    // für den Wegweiser (js/wegweiser.js), in Land-Metern
+    wegIch: function () { return S ? { x: S.x, z: S.z - LAND.DZ, y: 0, ritt: !!S.reitet, szene: szene, hoehe: function () { return 0; }, zeigen: modus === 'frei' } : null; },
     modus: function () { return modus; }, fuerZeit: { karte: karte, frei: function () { KERN.schliesseKarte(); modus = 'frei'; } },
     // fuer die Pflege
     setzeModus: function (m) { modus = m; API.ohneKnueppel = m === 'pflege'; },
