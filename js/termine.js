@@ -8,6 +8,8 @@
 //  TERMINE.zeige(opt) = die Kalender-Karte (heute und die nächsten Tage)
 //  TERMINE.pins()     = Stellen von heute für Landkarte und Radar im Ausritt
 //  Ein neuer Termin = ein paar Zeilen in fuer(): uhr (Spielstunde, z. B. 20.5 = 20:30), bild, text, ort.
+//  Seit 29.12.2026 steht an jedem Tag etwas im Kalender: An Tagen ohne Fest hat Lotte einen „Tipp des Tages“ (Liste TIPPS,
+//  nach Wochentag). Wer ihn macht, bekommt einmal am Tag ein kleines Dankeschön: TERMINE.erlebt('markt') an der Stelle im Spiel rufen.
 // ============================================================
 var TERMINE = (function () {
   var TAGE_ZEIGEN = 7;                       // so viele Tage zeigt der Kalender (heute mitgezählt)
@@ -16,6 +18,26 @@ var TERMINE = (function () {
     [7, '☀️', 'Aufstehen, die Hofkinder kommen'],
     [19, '🚲', 'Die Hofkinder fahren heim'],
     [22, '🌙', 'Schlafenszeit']];
+
+  // Lottes Tipp des Tages, nach Wochentag (1 = Montag). Mittwochs ist Fest in Lindenau, sonntags Lottes Turnier.
+  // Ein neuer Tipp = eine Zeile hier und ein Aufruf TERMINE.erlebt('…') dort, wo man es im Spiel tut.
+  var TIPPS = {
+    1: { id: 'markt', uhr: 8, bis: 18, bild: '🧺', text: 'Markttag in den Dörfern: Bring etwas Leckeres mit', ort: 'Lindenau, Mühlbach oder Eichfelde' },
+    2: { id: 'kekse', uhr: 14.7, bis: 17, bild: '🍪', text: 'Backnachmittag: Mama backt Kekse und freut sich über Hilfe', ort: 'Küche im Bauernhaus' },
+    4: { id: 'gestuet', uhr: 9, bis: 17, bild: '🐎', text: 'Helfertag im Gestüt: Frau Hollmann hat Aufgaben für dich', ort: 'Gestüt Sonnenwiese' },
+    5: { id: 'eis', uhr: 12, bis: 16, bild: '🍦', text: 'Eis-Freitag: Lotte sitzt in der Eisdiele Schleck', ort: 'Altstadt Lindenau' },
+    6: { id: 'insel', uhr: 8, bis: 20, bild: '⛴️', text: 'Ausflug zur Insel der Wildpferde', ort: 'Fährhafen an der Silberach' }
+  };
+  var TIPP_LOHN = 3;
+  function tippVon(tag) { return FESTE.termin(tag) ? null : TIPPS[(tag - 1) % 7 + 1] || null; }
+  function tippGetan(tag) { var t = STAND.daten.tipp; return !!t && t.tag === tag; }
+  // Das Spiel meldet: „Das hat die Spielerin gerade gemacht.“ War es der Tipp von heute, gibt es einmal ein Dankeschön.
+  function erlebt(id) {
+    var tag = KALENDER.tag(), T = tippVon(tag); if (!T || T.id !== id || tippGetan(tag)) return false;
+    STAND.daten.tipp = { tag: tag }; STAND.daten.muenzen += TIPP_LOHN; PERSONEN.freund('lotte', 1); STAND.speichere();
+    setTimeout(function () { KERN.klang('perfekt'); KERN.meldung('⭐ Lottes Tipp des Tages geschafft! +' + TIPP_LOHN + ' 🪙', 'perfekt'); }, 2200);
+    return true;
+  }
 
   function uhr(h) { var m = Math.round((h % 1) * 60); if (m === 60) { h = Math.floor(h) + 1; m = 0; } return Math.floor(h) + ':' + (m < 10 ? '0' : '') + m; }
 
@@ -42,6 +64,8 @@ var TERMINE = (function () {
     var lt = LOTTETURNIER.termin(tag); if (lt) liste.push(lt);
     // Feste in der Altstadt (js/feste.js)
     var fe = FESTE.termin(tag); if (fe) liste.push(fe);
+    // an Tagen ohne Fest: Lottes Tipp des Tages
+    var tp = tippVon(tag); if (tp) liste.push({ uhr: tp.uhr, bis: tp.bis, bild: tp.bild, text: '<b>Lottes Tipp:</b> ' + tp.text + (tag === heute && tippGetan(tag) ? ' ⭐' : ''), ort: tp.ort, tipp: true, fertig: tag === heute && tippGetan(tag) });
     // das verirrte Wildfohlen (js/inselgaeste.js)
     var ig = INSELGAESTE.termin(tag); if (ig) liste.push(ig);
     // Fohlen
@@ -53,8 +77,22 @@ var TERMINE = (function () {
       if (tag === z.geburtsTag) liste.push({ uhr: ZUCHT.GEBURT_UHR, bild: '🍼', text: 'Heute Nacht kommt das Fohlen!', ort: 'Box der Stute' });
     }
     if (z.phase === 'fest' && tag === heute) liste.push({ uhr: 8, bis: 21, bild: '🍰', text: 'Hoffest für das Fohlen', ort: 'Hof, bei den Bänken' });
+    if (z.phase === 'geboren' && tag === heute) liste.push({ uhr: 8, bis: 21, bild: '🍼', text: 'Das Fohlen wartet auf seinen Namen', ort: 'Box der Stute', tipp: true });
     if (z.phase === 'geboren' && tag === heute + 1) liste.push({ uhr: 8, bis: 21, bild: '🍰', text: 'Hoffest für das Fohlen (wenn es einen Namen hat)', ort: 'Hof, bei den Bänken' });
     return liste.sort(function (a, b) { return a.uhr - b.uhr; });
+  }
+
+  // kurze Liste für die Karte am Morgen: was steht heute an?
+  function kurz() {
+    var l = fuer(KALENDER.tag()).filter(function (t) { return t.bild !== '💬' && t.bild !== '🔥'; });
+    return l.length ? '<h3 style="margin:8px 0 0;color:#7a3b12">📅 Heute im Kalender</h3><div class="details" style="text-align:left">' + l.map(function (t) { return t.bild + ' <b>' + uhr(t.uhr) + ' Uhr</b> ' + t.text; }).join('<br>') + '</div>' : '';
+  }
+  // Hinweis unten auf dem Hof: kurz bevor ein Fest losgeht und wenn Lottes Tipp gerade beginnt
+  function hinweis() {
+    var tag = KALENDER.tag(), st = KALENDER.stunde(), F = FESTE.termin(tag), T = tippVon(tag);
+    if (F && st >= F.uhr - 2 && st < F.uhr + 1.5) return F.bild + ' Heute ' + (st < F.uhr ? 'ab ' + uhr(F.uhr) + ' Uhr' : 'bis ' + uhr(F.bis) + ' Uhr') + ': ' + F.name + ' auf dem Marktplatz von Lindenau! Den Weg zeigt die Landkarte.';
+    if (T && !tippGetan(tag) && st >= T.uhr && st < Math.min(T.bis, T.uhr + 1.5)) return T.bild + ' Lottes Tipp für heute: ' + T.text + ' (' + T.ort + ').';
+    return null;
   }
 
   // Stellen, die heute auf die Landkarte gehören
@@ -75,7 +113,7 @@ var TERMINE = (function () {
       var kopf = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : WOCHENTAGE[(tag - 1) % 7];
       if (i > 1 && !liste.length) continue;
       aus += '<div class="klein" style="margin-top:10px;text-align:left">' + kopf + ' · Tag ' + tag + (i === 0 ? ' · jetzt ' + uhr(jetzt) + ' Uhr' : '') + '</div>';
-      aus += liste.length ? '<div class="liste">' + liste.map(function (t) { return zeile(t, i === 0 ? jetzt : null); }).join('') + '</div>' : '<div class="details" style="margin:4px 0">Nichts Besonderes geplant.</div>';
+      aus += liste.length ? '<div class="liste">' + liste.map(function (t) { return zeile(t, i === 0 ? jetzt : null); }).join('') + '</div>' : '<div class="details" style="margin:4px 0">Ein ruhiger Tag auf dem Hof.</div>';
     }
     var tb = FERIEN.tageBis();
     return '<div class="klein">' + KALENDER.text() + ' · ' + KALENDER.jahreszeit() + '</div><h2>📅 Kalender</h2>' + aus +
@@ -88,5 +126,5 @@ var TERMINE = (function () {
     var knoepfe = [{ text: 'Alles klar', aktion: function () { KERN.schliesseKarte(); if (opt.fertig) opt.fertig(); } }];
     if (opt.karte) opt.karte(html(), knoepfe); else KERN.zeigeKarte('mitte', html(), knoepfe);
   }
-  return { fuer: fuer, pins: pins, zeige: zeige, html: html, uhr: uhr, SUEDTOR: SUEDTOR };
+  return { fuer: fuer, kurz: kurz, hinweis: hinweis, erlebt: erlebt, tippVon: tippVon, TIPPS: TIPPS, pins: pins, zeige: zeige, html: html, uhr: uhr, SUEDTOR: SUEDTOR };
 })();

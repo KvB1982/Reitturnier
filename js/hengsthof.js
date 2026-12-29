@@ -628,7 +628,7 @@ var HENGSTHOF = (function () {
   }
   function jobFertig() {
     var g = daten(), art = job.art; job = null; traegt(null);
-    g.heute.job[art] = true;
+    g.heute.job[art] = true; TERMINE.erlebt('gestuet');
     ctx.lohn(LOHN, JOBS[art].bild + ' ' + JOBS[art].name + ': fertig!');
     if (!g.heute.bonus && heute().every(function (a) { return g.heute.job[a]; })) { g.heute.bonus = true; setTimeout(function () { if (ctx) ctx.lohn(BONUS, '🌟 Alle Aufgaben im Gestüt geschafft!'); }, 1800); }
   }

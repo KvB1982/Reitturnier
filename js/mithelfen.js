@@ -235,7 +235,7 @@ var MITHELFEN = (function () {
   }
   function endeBacken() {
     var n = A.kekse.length; aufraeumen(); C.frei();
-    d.gebacken = KALENDER.tag(); STAND.tagebuch('kekse'); ['mama', 'oma', 'mats'].forEach(function (id) { PERSONEN.freund(id, 1); }); STAND.belohne(LOHN.backen);
+    d.gebacken = KALENDER.tag(); TERMINE.erlebt('kekse'); STAND.tagebuch('kekse'); ['mama', 'oma', 'mats'].forEach(function (id) { PERSONEN.freund(id, 1); }); STAND.belohne(LOHN.backen);
     KERN.meldung('🍪 ' + n + ' Kekse gebacken! +' + LOHN.backen + ' 🪙  ❤️ Mama, Oma Rosa und Mats', 'perfekt');
   }
 

@@ -15,7 +15,12 @@ var FESTE = (function () {
   'use strict';
 
   // ---------- Zum Einstellen ----------
-  var ALLE = 4, ERSTES = 3;                      // jeden vierten Tag ein Fest, das erste am dritten Tag
+  // Jede Woche ein Fest, das zur Jahreszeit passt (eine Jahreszeit dauert sieben Tage). Im Herbst sind es zwei.
+  // Wochentag: 1 = Montag … 7 = Sonntag. Sonntags ist nie Fest, da hat Lotte ihr Turnier.
+  var FESTTAG = 3;                               // Mittwoch
+  var JE_ZEIT = ['fruehling', 'sommer', 'halloween', 'weihnacht'];   // Frühling, Sommer, Herbst, Winter
+  var ERNTE_TAG = 1;                             // im Herbst dazu: Erntefest am Montag
+  var AUFBAU_LOHN = 2;                           // Münzen fürs Helfen beim Aufbauen
   var AB = 14, BIS = 22, ABEND = 19.7;             // von wann bis wann im Kalender, und so spät ist es nach „auf den Abend warten“
   var BUEHNE = [-15, -31.2], TANZ = [-15, -24.2], DOSEN = [-11.2, -14.6], NASCH = [-11.2, -9.6], TAFEL = [-15.9, -4.9], LOTTE_ORT = [-10.9, -21.4];
   var HAUSTUEREN = 8;                            // an so vielen Türen klingelt man an Halloween
@@ -24,6 +29,8 @@ var FESTE = (function () {
   // ---------- Die Feste ----------
   // farben = Lichterkette und Wimpel, nasch = was die Bude verkauft (form: js/stadtleben.js, gebaeck)
   var LISTE = [
+    { id: 'fruehling', bild: '🌷', name: 'Frühlingsfest', text: 'Tanz um den Maibaum, Tulpen und bunte Bänder', farben: [0xff8fc0, 0xfff07a, 0x9be07a, 0x8fd0ff, 0xffffff], tuch: [0x6fbf5a, 0xfffbe8],
+      lotte: 'Schau, der Maibaum! Die Bänder haben wir heute früh angebunden. Komm, wir tanzen einmal drum herum!', nasch: [['🥐', 'Blütenschnecke', 'schnecke', 2], ['🍪', 'Blumenkeks', 'keks', 2], ['🍭', 'Zuckerwatte', 'watte', 2]] },
     { id: 'sommer', bild: '🌻', name: 'Sommerfest', text: 'Musik, Tanzen und Dosenwerfen unter bunten Lichtern', farben: [0xff5a4d, 0xffd23f, 0x4fc3f7, 0x7ed957, 0xff7ac0], tuch: [0xf5c518, 0xfff6e0],
       lotte: 'Da bist du ja! Hörst du die Musik? Meine Füße tanzen schon von allein.', nasch: [['🍭', 'Zuckerwatte', 'watte', 2], ['🍎', 'Liebesapfel', 'apfel', 2], ['🥨', 'Festbrezel', 'brezel', 2]] },
     { id: 'ernte', bild: '🌾', name: 'Erntefest', text: 'Strohballen, Äpfel, Kürbisse und Tanz unter der Erntekrone', farben: [0xffb03a, 0xff7a2a, 0xffe08a, 0xd8443a], tuch: [0xd98a2b, 0xfff1d0],
@@ -39,6 +46,7 @@ var FESTE = (function () {
   // melodie: [Tonhöhe, Schläge], 0 = Pause. bass = ein Grundton je Takt (vier Schläge). moll = traurige Terz. Alle selbst ausgedacht,
   // nur auf dem Weihnachtsmarkt erklingt ein über 160 Jahre altes Schlittenlied.
   var LIEDER = {
+    fruehling: { tempo: 120, bass: [60, 60, 65, 67, 60, 57, 62, 67], melodie: [[72, .5], [74, .5], [76, 1], [79, 1], [76, 1], [77, .5], [76, .5], [74, 1], [72, 2], [74, .5], [76, .5], [77, 1], [81, 1], [77, 1], [79, .5], [77, .5], [76, 1], [74, 2], [76, 1], [79, 1], [84, 1], [79, 1], [81, .5], [79, .5], [77, .5], [76, .5], [74, 1], [79, 1], [76, .5], [74, .5], [72, 1], [71, 1], [74, 1], [72, 2], [0, 1]] },
     sommer: { tempo: 116, bass: [55, 55, 60, 62, 55, 60, 62, 55], melodie: [[74, 1], [74, .5], [76, .5], [74, 1], [71, 1], [67, 1], [71, 1], [74, 2], [76, 1], [76, .5], [79, .5], [76, 1], [72, 1], [74, 1], [72, .5], [71, .5], [69, 2], [71, 1], [71, .5], [72, .5], [74, 1], [79, 1], [76, 1], [79, 1], [76, 2], [74, .5], [72, .5], [71, .5], [69, .5], [66, 1], [69, 1], [67, 2], [67, 1], [0, 1]] },
     ernte: { tempo: 108, bass: [60, 65, 67, 60, 57, 65, 67, 60], melodie: [[67, 1], [72, 1], [72, .5], [74, .5], [76, 1], [77, 1], [76, .5], [74, .5], [72, 2], [74, 1], [71, 1], [67, 1], [71, 1], [72, 1], [76, 1], [72, 2], [69, 1], [72, 1], [76, 1], [72, 1], [77, 1], [76, 1], [74, 1], [72, 1], [71, .5], [72, .5], [74, .5], [71, .5], [67, 1], [67, 1], [72, 1], [76, .5], [74, .5], [72, 2]] },
     halloween: { tempo: 104, moll: true, bass: [57, 57, 62, 57, 57, 62, 64, 57], melodie: [[69, .5], [0, .5], [72, .5], [0, .5], [76, 1], [75, 1], [76, .5], [75, .5], [72, 1], [69, 2], [74, .5], [0, .5], [77, .5], [0, .5], [81, 1], [77, 1], [76, 1], [72, 1], [69, 2], [69, .5], [71, .5], [72, .5], [74, .5], [76, 1], [81, 1], [77, .5], [76, .5], [74, 1], [77, 2], [76, .5], [75, .5], [74, .5], [71, .5], [68, 1], [71, 1], [69, 1], [69, .5], [0, .5], [69, 2]] },
@@ -93,6 +101,16 @@ var FESTE = (function () {
     { x: 0, pose: 'geige', kleid: { art: 'maedchen', jacke: '#2f6b5a', hose: '#4a3a5a', stiefel: '#3a2418', haare: '#b5652a', frisur: 'zopf' } },
     { x: 1.75, pose: 'trommel', kleid: { art: 'junge', jacke: '#c98a2b', hose: '#3d4a5a', stiefel: '#2a1c12', haare: '#1c1410', frisur: 'kurz' } }
   ];
+  // Sind gerade keine Ferienkinder zu Besuch, kommen drei Kinder aus Lindenau mit
+  var STADTKINDER = [
+    { name: 'Pia', outfit: { art: 'maedchen', jacke: '#d8576b', hose: '#4a5a7a', stiefel: '#5a3418', haare: '#3a2414', frisur: 'zoepfe', helm: '#111111' } },
+    { name: 'Fiete', outfit: { art: 'junge', jacke: '#3f8f6a', hose: '#5a4a3a', stiefel: '#2a1c12', haare: '#d9b25a', frisur: 'kurz', helm: '#111111' } },
+    { name: 'Greta', outfit: { art: 'maedchen', jacke: '#8a6ad0', hose: '#3d3d4a', stiefel: '#7b1e1e', haare: '#b5652a', frisur: 'zopf', helm: '#111111' } }
+  ];
+  function kinderHeute() {
+    var KI = FERIEN.GAESTE.filter(function (b) { return b.gruppe === (FERIEN.besuchNr() % 2) && FERIEN.istDa(b.id); });
+    return KI.length ? KI : STADTKINDER;
+  }
   var TAENZER = [[-17.2, -26.9, 1, 0], [-12.7, -27, 0, 1], [-17.4, -22, 1, 2], [-12.4, -24.6, 0, 3]];       // Ort, Kind?, welches Kleid
 
   // ============================================================
@@ -109,12 +127,22 @@ var FESTE = (function () {
   // Etwas, das von selbst leuchtet: Lichterketten, Kürbisgesichter, Sterne
   function leuchten() { return leuchtStoff || (leuchtStoff = new THREE.MeshBasicMaterial({ vertexColors: true })); }
   function neuesNetz(bau, stoff, eltern) { var S = new STUBEN.Sammler(); S.ort(0, 0, 0); bau(S); var n = S.fertig(eltern, stoff || ST.material()); if (stoff) { n.castShadow = false; n.receiveShadow = false; } return n; }
-  function weg(g) { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse(function (o) { if (o.isMesh) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); }); }   // jedes Gerippe hat ein eigenes kleines Bild auf der Grafikkarte
+  function weg(g) { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse(function (o) { if (o.isMesh) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.userData.schild) { o.material.map.dispose(); o.material.dispose(); } }); }
+  // ein beschriftetes Schild, dessen Bild beim Abbauen wieder von der Grafikkarte verschwindet
+  function schild(text, hoehe) { var t = BAU.tafel(text, hoehe, { farbe: '#3a2a1c' }); t.userData.schild = true; return t; }   // jedes Gerippe hat ein eigenes kleines Bild auf der Grafikkarte
 
   // Welches Fest ist an diesem Tag? null = keins
-  function amTag(tag) { return tag >= ERSTES && (tag - ERSTES) % ALLE === 0 ? LISTE[((tag - ERSTES) / ALLE) % LISTE.length] : null; }
-  function heutiges() { var w = d().wunsch; if (w && w.tag === heute()) return def(w.id); return amTag(heute()); }
-  function laeuft() { return !!C && !!heutiges(); }
+  function amTag(tag) {
+    if (!(tag >= 1)) return null; var wt = (tag - 1) % 7 + 1, zeit = Math.floor((tag - 1) / 7) % 4;
+    if (wt === FESTTAG) return def(JE_ZEIT[zeit]);
+    return zeit === 2 && wt === ERNTE_TAG ? def('ernte') : null;
+  }
+  function gewuenscht() { var w = d().wunsch; return w && w.tag === heute() ? def(w.id) : null; }
+  function heutiges() { return gewuenscht() || amTag(heute()); }
+  // Was steht jetzt gerade auf dem Markt? Vor 14 Uhr ist noch nichts aufgebaut (außer man hat sich ein Fest gewünscht oder mitgeholfen).
+  function jetzt() { var G = gewuenscht(); if (G) return G; var F = amTag(heute()); return F && (STAND.daten.stunde >= AB || d().aufbau === heute()) ? F : null; }
+  function kommtNoch() { return jetzt() ? null : amTag(heute()); }
+  function laeuft() { return !!C && !!jetzt(); }
   function termin(tag) {
     var F = amTag(tag), w = d().wunsch; if (w && w.tag === tag) F = def(w.id); if (!F) return null;
     return { uhr: AB, bis: BIS, bild: F.bild, text: F.name + ' in Lindenau: ' + F.text, ort: 'Marktplatz in der Altstadt', karte: W(TANZ[0], TANZ[1]), pin: F.bild, name: F.name };
@@ -136,7 +164,7 @@ var FESTE = (function () {
       S.K(1.7, 1.15, 0.08, 0x7a5230, 0, 1.45, 0).K(2.0, 0.07, 0.5, 0x8a3f2c, 0, 2.2, 0.1, { rx: 0.25 }).K(1.9, 0.08, 0.12, 0x5a3a22, 0, 0.84, 0);
     }, null, g);
     var t = BAU.tafel('🎪 Feste in Lindenau', 0.3, { farbe: '#3a2a1c' }); t.position.set(0, 1.83, 0.07); g.add(t);
-    LISTE.forEach(function (F, i) { var b = BAU.tafel(F.bild + ' ' + F.name, 0.15, { farbe: '#3a2a1c' }); b.position.set(i % 2 ? 0.4 : -0.44, 1.45 - Math.floor(i / 2) * 0.3, 0.07); g.add(b); });
+    LISTE.forEach(function (F, i) { var b = BAU.tafel(F.bild + ' ' + F.name, 0.15, { farbe: '#3a2a1c' }); b.position.set(i % 2 ? 0.4 : -0.44, 1.58 - Math.floor(i / 2) * 0.25, 0.07); g.add(b); });
   }
 
   // eine Bude mit gestreiftem Dach. Sie schaut nach Westen (−x). breit = in z
@@ -176,6 +204,23 @@ var FESTE = (function () {
 
   // Der Schmuck: S = feste Sachen, L = Leuchtendes
   var SCHMUCK = {
+    fruehling: function (S, L) {
+      // der Maibaum mitten auf dem Platz: weißer Stamm mit grünem Band, Kranz und bunte Bänder
+      var x = -8.7, z = -31.4, i, F = [0xff5a8a, 0xffd23f, 0x5ab0ff, 0x7ed957, 0xff9a3a, 0xc77ae8];
+      S.W(0.09, 0.12, 6.4, 0xf4efe2, x, 3.2, z, null, 10).W(0.3, 0.36, 0.3, 0x8a8a8a, x, 0.15, z, null, 12); for (i = 0; i < 9; i++) S.R(0.11, 0.018, 0x4f9a3c, x, 0.6 + i * 0.62, z, { rx: Math.PI / 2 });
+      S.R(0.8, 0.09, 0x3f8f3a, x, 5.3, z, { rx: Math.PI / 2 }); for (i = 0; i < 12; i++) S.Ku(0.09, F[i % 6], x + Math.cos(i * 0.524) * 0.8, 5.36, z + Math.sin(i * 0.524) * 0.8);
+      for (i = 0; i < 6; i++) { var w = i / 6 * Math.PI * 2; S.K(0.07, 3.3, 0.012, F[i], x + Math.cos(w) * 0.8, 3.7, z + Math.sin(w) * 0.8, { ry: -w, rz: 0.0 }); }
+      S.Ku(0.14, 0xd4af37, x, 6.46, z);
+      // Tulpen in Töpfen
+      [[-19.2, -29.4], [-10.6, -19.4], [-13.4, -4.6], [-18.4, -4.6], [-6.2, -4.4], [9.4, -4.4], [29.6, -4.2], [29.6, 3.6]].forEach(function (q, n) {
+        topf(S, q[0], q[1], 0.32, 0.42);
+        for (var k = 0; k < 7; k++) { var a = k * 0.9, r = k ? 0.18 : 0, tx = q[0] + Math.cos(a) * r, tz = q[1] + Math.sin(a) * r, h = 0.72 + (k % 3) * 0.08; S.W(0.012, 0.014, h - 0.42, 0x4f9a3c, tx, 0.42 + (h - 0.42) / 2, tz, null, 5).Ku(0.055, F[(k + n) % 6], tx, h + 0.04, tz, { sy: 1.45 }); }
+      });
+      // ein Tisch mit bunten Eiern und einem Blumenkranz
+      S.K(1.7, 0.06, 0.8, 0xfffbe8, -20.4, 0.8, -26.2).K(1.72, 0.3, 0.82, 0x9be07a, -20.4, 0.66, -26.2); [-0.7, 0.7].forEach(function (q) { S.K(0.07, 0.8, 0.6, 0x9a6b3c, -20.4 + q, 0.4, -26.2); });
+      S.W(0.22, 0.17, 0.1, 0xc99a62, -20.75, 0.88, -26.2, null, 14); for (i = 0; i < 7; i++) S.Ku(0.05, F[i % 6], -20.75 + Math.cos(i) * 0.1, 0.96, -26.2 + Math.sin(i) * 0.1, { sy: 1.3 });
+      S.R(0.2, 0.04, 0x4f9a3c, -20.1, 0.86, -26.2); for (i = 0; i < 8; i++) S.Ku(0.04, F[i % 6], -20.1 + Math.cos(i * 0.785) * 0.2, 0.88, -26.2 + Math.sin(i * 0.785) * 0.2);
+    },
     sommer: function (S, L) {
       [[-19.2, -29.4], [-10.6, -29.6], [-10.2, -19.4], [-13.4, -4.6], [-18.4, -4.6], [-6.2, -4.4], [9.4, -4.4]].forEach(function (q) { topf(S, q[0], q[1], 0.32, 0.42); S.Ku(0.3, 0x4f8a34, q[0], 0.5, q[1], { sy: 0.5 }); [0, 1, 2].forEach(function (i) { sonnenblume(S, q[0] - 0.17 + i * 0.17, q[1] + (i % 2) * 0.1, 1.15 + (i % 2) * 0.35, 0); }); });
       // Tisch mit Melonen und Limonade
@@ -245,10 +290,11 @@ var FESTE = (function () {
     var LS = new STUBEN.Sammler(), SS = new STUBEN.Sammler(); LS.ort(0, 0, 0); SS.ort(0, 0, 0);
     K.linien.forEach(function (k, n) { kette(k[0], k[1], k[2], 0.62, function (x, y, z, i) { LS.nimm(new THREE.SphereGeometry(0.075, 6, 4), F.farben[(i + n) % F.farben.length], x, y - 0.09, z, { sy: 1.25 }); }); });
     SCHMUCK[F.id](SS, LS); SS.fertig(g, ST.material()); var l = LS.fertig(g, leuchten()); l.castShadow = l.receiveShadow = false;
-    var t1 = BAU.tafel('🎯 Dosenwerfen', 0.34, { farbe: '#3a2a1c' }); t1.position.set(DOSEN[0] - 1.25, 3.12, DOSEN[1]); t1.rotation.y = -Math.PI / 2; t1.material.side = THREE.FrontSide; g.add(t1);
-    var t2 = BAU.tafel(F.nasch[0][0] + ' Naschbude', 0.34, { farbe: '#3a2a1c' }); t2.position.set(NASCH[0] - 1.25, 3.12, NASCH[1]); t2.rotation.y = -Math.PI / 2; t2.material.side = THREE.FrontSide; g.add(t2);
+    var t1 = schild('🎯 Dosenwerfen', 0.34); t1.position.set(DOSEN[0] - 1.25, 3.12, DOSEN[1]); t1.rotation.y = -Math.PI / 2; t1.material.side = THREE.FrontSide; g.add(t1);
+    var t2 = schild(F.nasch[0][0] + ' Naschbude', 0.34); t2.position.set(NASCH[0] - 1.25, 3.12, NASCH[1]); t2.rotation.y = -Math.PI / 2; t2.material.side = THREE.FrontSide; g.add(t2);
     fest.hart.push([BUEHNE[0] - 2.8, BUEHNE[1] - 1.5, BUEHNE[0] + 2.8, BUEHNE[1] + 1.5], [DOSEN[0] - 0.95, DOSEN[1] - 1.75, DOSEN[0] + 0.95, DOSEN[1] + 1.75], [NASCH[0] - 0.95, NASCH[1] - 1.55, NASCH[0] + 0.95, NASCH[1] + 1.55]);
     if (F.id === 'weihnacht') { fest.hart.push([-9.6, -32.3, -7.8, -30.5]); schneien(); }
+    if (F.id === 'fruehling') fest.hart.push([-9.1, -31.8, -8.3, -31.0]);
     dosenStellen(); kapelle(); taenzer(); if (F.id === 'halloween') tuerenSchmuecken();
     lied.id = null;
   }
@@ -290,7 +336,7 @@ var FESTE = (function () {
   }
   // ein paar Leute tanzen von allein
   function taenzer() {
-    var KI = FERIEN.GAESTE.filter(function (b) { return b.gruppe === (FERIEN.besuchNr() % 2); });
+    var KI = kinderHeute();
     TAENZER.forEach(function (T, i) {
       var b = T[2] ? KI[i % KI.length] : null, f = leicht(figur(b ? b.outfit : KLEIDER[T[3]], !!b)); hin(f, T[0], T[1], 0.3 * (i - 1.5), y0 + 0.09);
       if (fest.def.id === 'halloween') verkleide(f, b ? b.outfit : KLEIDER[T[3]], KOSTUEME[[2, 4, 3, 0][i]]);
@@ -520,11 +566,23 @@ var FESTE = (function () {
   }
   function wannLos(K) {
     ST.zeigeText('Lotte', { hexe: 'Hex, hex! Der Hut ist ja großartig.', gespenst: 'Hilfe, ein Gespenst! Ach, du bist das.', kuerbis: 'Du bist der süßeste Kürbis der ganzen Stadt!', katze: 'Miau! Dich möchte man sofort streicheln.', vampir: 'Uh, Graf Zahnlos persönlich!', einhorn: 'Ein echtes Einhorn! Darf ich auf dir reiten?' }[K.id] + ' Gehen wir gleich los oder warten wir, bis es dunkel wird?',
-      [['🌙 Warten, bis es dunkel wird', function () { ST.textWeg(); abendWerden(); tourLos(); }], ['Gleich los!', function () { ST.textWeg(); tourLos(); }]]);
+      [[abendbrotFaellt() ? '🌙 Warten, bis es dunkel wird (Abendbrot gibt es dann hier)' : '🌙 Warten, bis es dunkel wird', function () { ST.textWeg(); abendWerden(); tourLos(); }], ['Gleich los!', function () { ST.textWeg(); tourLos(); }]]);
   }
-  function abendWerden() { var s = STAND.daten; if (s.stunde < ABEND) { s.wach = (s.wach || 0) + ABEND - s.stunde; WETTER.setze(ABEND, WETTER.regnet() ? 'wolken' : null); STAND.speichere(); } }
+  function uhrStellen(auf) { var s = STAND.daten; if (s.stunde < auf) { s.wach = (s.wach || 0) + auf - s.stunde; WETTER.setze(auf, WETTER.regnet() ? 'wolken' : null); STAND.speichere(); } }
+  // Wer bis zum Abend auf dem Fest bleibt, verpasst das Abendbrot zu Hause (18:30 bis kurz vor halb acht). Dann gibt es eben hier etwas.
+  function abendbrotFaellt() { var s = STAND.daten, g = s.gegessen; return s.stunde < 19.4 && !(g && g.abend === heute()); }
+  function abendWerden() {
+    var hier = abendbrotFaellt(); uhrStellen(ABEND);
+    if (hier) { setTimeout(function () { if (ctx) ctx.tipp('🥪 Lottes Mama hat euch Brote und Apfelschorle mitgegeben. Abendbrot gibt es heute auf dem Fest!', 6); }, 4200); }
+  }
+  function abendKnopf() { return '🌙 ' + (abendbrotFaellt() ? 'Bis zum Abend bleiben (Abendbrot gibt es dann hier)' : 'Auf den Abend warten'); }
+  // Vor 14 Uhr: mit anpacken, dann steht das Fest
+  function aufbauHelfen() { var F = kommtNoch(); if (!F) return; uhrStellen(AB); d().aufbau = heute(); STAND.belohne(AUFBAU_LOHN); STAND.speichere(); schildWeg(); aufbauen(F); lotteStellen(); KERN.klang('perfekt'); ctx.tipp(F.bild + ' Ihr tragt Bretter, hängt Lichterketten auf und schmückt die Buden. Jetzt ist es 14 Uhr: ' + F.name + '! +' + AUFBAU_LOHN + ' 🪙', 6); }
+  // das Schild an der Festtafel: „Heute ab 14 Uhr“
+  function schildWeg() { if (stadt && stadt.heute) { weg(stadt.heute); stadt.heute = null; } }
+  function schildHin(F) { schildWeg(); if (!F) return; var t = schild(F.bild + ' Heute ab ' + AB + ' Uhr: ' + F.name, 0.24); t.position.set(TAFEL[0], hoch(TAFEL[0], TAFEL[1]) - y0 + 2.62, TAFEL[1] + 0.07); stadt.add(t); stadt.heute = t; }
   function tourLos() {
-    var L = fest.lotte, KI = FERIEN.GAESTE.filter(function (b) { return b.gruppe === (FERIEN.besuchNr() % 2); }), mein = d().kostuem, rest = KOSTUEME.filter(function (K) { return K.id !== mein; });
+    var L = fest.lotte, KI = kinderHeute(), mein = d().kostuem, rest = KOSTUEME.filter(function (K) { return K.id !== mein; });
     tour = { suess: 0, tueren: 0, spur: [], kinder: [], bei: null, flug: [], neu: true };
     verkleide(L.f, L.mit ? ctx.freundinOutfit || LOTTE_KLEID : LOTTE_KLEID, rest[0]);
     if (!fest.kinder) fest.kinder = KI.map(function (b) { return { b: b, f: figur(b.outfit, true) }; });
@@ -603,7 +661,7 @@ var FESTE = (function () {
     if (tour.tueren >= fest.tueren.length) tourFertig(); else if (tour.tueren === 3) ctx.tipp((tour.kinder[1] || tour.kinder[0]).name + ': „Mein Beutel ist schon halb voll!“', 4);
   }
   function tourFertig() {
-    var n = tour.suess, x = d(), neu = x.tourTag !== heute(); x.tourTag = heute(); if (neu) { PERSONEN.freund('lotte', 5); fest.kinder.forEach(function (k) { PERSONEN.freund(k.b.id, 4); }); } STAND.speichere();
+    var n = tour.suess, x = d(), neu = x.tourTag !== heute(); x.tourTag = heute(); if (neu) { PERSONEN.freund('lotte', 5); fest.kinder.forEach(function (k) { if (k.b.id) PERSONEN.freund(k.b.id, 4); }); } STAND.speichere();
     ctx.ich.setzePose('jubel'); tour.kinder.forEach(function (k) { k.pose = 'jubel'; }); KERN.klang('perfekt');
     ST.zeigeText('Lotte', n + ' Süßigkeiten! Wir legen alles auf einen Haufen und teilen gerecht. Das war das beste Halloween aller Zeiten! Tanzen wir jetzt auf dem Markt?', [['🎃 Alles teilen', function () { ST.textWeg(); if (neu) ctx.lohn(10, 'Halloween mit allen Kindern!'); ctx.ich.setzePose('steh'); tour.kinder.forEach(function (k) { k.pose = null; }); tour.neu = false; ctx.tipp('Die Kinder bleiben noch bei dir. Auf dem Markt spielt die Musik!', 5); }]]);
   }
@@ -621,12 +679,15 @@ var FESTE = (function () {
   //  FESTTAFEL UND NASCHBUDE
   // ============================================================
   function tafelLesen() {
-    var F = heutiges(), t = heute(), i, tag, liste = ''; for (i = t; i < t + ALLE * 4; i++) { var A = amTag(i); if (A) { tag = i - t; liste += '<div>' + A.bild + ' <b>' + A.name + '</b> ' + (tag === 0 ? 'heute' : tag === 1 ? 'morgen' : 'in ' + tag + ' Tagen') + '</div>'; } }
-    var k = LISTE.filter(function (A) { return A !== F; }).map(function (A) { return { text: A.bild + ' ' + A.name + ' feiern', klasse: 'zweit', aktion: function () { ctx.zu(); wuensche(A); } }; });
-    if (F && STAND.daten.stunde < ABEND) k.push({ text: '🌙 Auf den Abend warten', aktion: function () { ctx.zu(); abendWerden(); ctx.tipp('Die Lichter gehen an!', 4); } }); k.push({ text: 'Weiter', aktion: function () { ctx.zu(); } });
-    ctx.karte('<div class="klein">Festtafel am Marktplatz</div><h2>🎪 ' + (F ? 'Heute ist ' + F.name + '!' : 'Feste in Lindenau') + '</h2><div class="details">' + liste + '<div style="margin-top:8px">Der Bürgermeister sagt: Wer sich ein Fest wünscht, bekommt es. Welches feiern wir heute?</div></div>', k);
+    var F = jetzt(), K = kommtNoch(), t = heute(), i, tag, zahl = 0, liste = '';
+    for (i = t; i < t + 28 && zahl < 4; i++) { var A = amTag(i); if (A) { zahl++; tag = i - t; liste += '<div>' + A.bild + ' <b>' + A.name + '</b> ' + (tag === 0 ? 'heute, ' + AB + ' bis ' + BIS + ' Uhr' : tag === 1 ? 'morgen' : 'in ' + tag + ' Tagen') + '</div>'; } }
+    var k = [];
+    if (K) k.push({ text: '🔨 Beim Aufbauen helfen (dann ist es ' + AB + ' Uhr)', aktion: function () { ctx.zu(); aufbauHelfen(); } });
+    LISTE.filter(function (A) { return A !== F && A !== K; }).forEach(function (A) { k.push({ text: A.bild + ' ' + A.name + ' feiern', klasse: 'zweit', aktion: function () { ctx.zu(); wuensche(A); } }); });
+    if (F && STAND.daten.stunde < ABEND) k.push({ text: abendKnopf(), aktion: function () { ctx.zu(); abendWerden(); ctx.tipp('Die Lichter gehen an!', 4); } }); k.push({ text: 'Weiter', aktion: function () { ctx.zu(); } });
+    ctx.karte('<div class="klein">Festtafel am Marktplatz</div><h2>🎪 ' + (F ? 'Heute ist ' + F.name + '!' : K ? 'Heute ab ' + AB + ' Uhr: ' + K.name : 'Feste in Lindenau') + '</h2><div class="details">' + liste + '<div style="margin-top:8px">' + (K ? 'Noch wird aufgebaut. Hilfst du mit, geht es schneller! Oder ' : 'Der Bürgermeister sagt: Wer sich ein Fest wünscht, bekommt es. ') + (K ? 'wünsch dir ein anderes Fest.' : 'Welches feiern wir heute?') + '</div></div>', k);
   }
-  function wuensche(F) { if (tanz) tanzEnde(); d().wunsch = { tag: heute(), id: F.id }; STAND.speichere(); aufbauen(F); lotteStellen(); KERN.klang('perfekt'); ctx.tipp(F.bild + ' Alle packen mit an, und schon ist alles geschmückt: ' + F.name + '!', 5); }
+  function wuensche(F) { schildWeg(); if (tanz) tanzEnde(); d().wunsch = { tag: heute(), id: F.id }; STAND.speichere(); aufbauen(F); lotteStellen(); KERN.klang('perfekt'); ctx.tipp(F.bild + ' Alle packen mit an, und schon ist alles geschmückt: ' + F.name + '!', 5); }
   function naschen() {
     var F = fest.def, k = F.nasch.map(function (N) { return { text: N[0] + ' ' + N[1] + ' · ' + N[3] + ' 🪙', klasse: 'zweit', aktion: function () { if (!STAND.zahle(N[3])) { KERN.meldung('So viele Münzen hast du nicht.', 'knapp'); return; } ctx.zu(); KERN.klang('gut'); ST.inDieHand({ form: N[2], rest: 3 }); ctx.tipp('Lass es dir schmecken!', 3); } }; }); k.push({ text: 'Doch nichts', aktion: function () { ctx.zu(); } });
     ctx.karte('<div class="klein">Naschbude</div><h2>' + F.bild + ' Was duftet da so gut?</h2><div class="grossPunkte">🪙 ' + STAND.daten.muenzen + ' Münzen</div>', k);
@@ -636,7 +697,7 @@ var FESTE = (function () {
   // ============================================================
   //  JEDES BILD
   // ============================================================
-  function start(c, api) { ctx = c; ST = api; tanz = null; dosen = null; tafelBauen(); var F = heutiges(); if (!F) abbauen(); else if (!fest || fest.def !== F) aufbauen(F); if (fest) lotteStellen(); }
+  function start(c, api) { ctx = c; ST = api; tanz = null; dosen = null; tafelBauen(); var F = jetzt(); if (!F) abbauen(); else if (!fest || fest.def !== F) aufbauen(F); schildHin(kommtNoch()); if (fest) lotteStellen(); }
   function ende() { if (!ctx) return; if (tanz) tanzEnde(); if (dosen) dosenEnde(); tourEnde(false); anzuege.slice().forEach(function (A) { if (A.f === ctx.ich || A.f === (fest && fest.lotte && fest.lotte.f)) auszieh(A.f); }); if (fest && fest.lotte && !fest.lotte.mit) fest.lotte.f.wurzel.visible = false; if (fest) fest.figuren.forEach(function (f) { f.wurzel.visible = false; }); ctx = null; }
   function beende() { if (tanz) { tanzEnde(); return true; } if (dosen) { dosenEnde(); return true; } if (tour && tour.bei) { ST.textWeg(); tuerZu(); return true; } return false; }
   function besetzt() { return !!(tanz || dosen || (tour && tour.bei)); }
@@ -712,5 +773,5 @@ var FESTE = (function () {
 
   return { baue: baue, start: start, ende: ende, beende: beende, besetzt: besetzt, spiel: spiel, fuss: fuss, schritt: schritt, kamera: kamera, hud: hud, grenze: grenze, laeuft: laeuft, termin: termin, eigeneMusik: eigeneMusik, LISTE: LISTE, amTag: amTag,
     boden: function (x, z) { if (!fest) return 0; var q = ALTSTADT.lokal(x, z); return Math.abs(q[0] - TANZ[0]) < 3.5 && Math.abs(q[1] - TANZ[1]) < 4.5 ? 0.09 : 0; },
-    test: { wuensche: wuensche, def: def, tanzen: tanzen, dosenLos: dosenLos, wirf: wirf, tippe: function (i) { tippe(SCHRITTE[i]); }, klingeln: klingeln, tourLos: tourLos, verkleide: verkleide, KOSTUEME: KOSTUEME, stand: function () { return { fest: fest, tour: tour, tanz: tanz, dosen: dosen, takt: takt() }; }, SCHRITTE: SCHRITTE, abend: abendWerden } };
+    test: { wuensche: wuensche, def: def, jetzt: jetzt, kommtNoch: kommtNoch, aufbauHelfen: aufbauHelfen, abendWerden: abendWerden, abendKnopf: abendKnopf, tafelLesen: tafelLesen, kinderHeute: kinderHeute, tanzen: tanzen, dosenLos: dosenLos, wirf: wirf, tippe: function (i) { tippe(SCHRITTE[i]); }, klingeln: klingeln, tourLos: tourLos, verkleide: verkleide, KOSTUEME: KOSTUEME, stand: function () { return { fest: fest, tour: tour, tanz: tanz, dosen: dosen, takt: takt() }; }, SCHRITTE: SCHRITTE, abend: abendWerden } };
 })();

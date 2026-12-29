@@ -19,7 +19,7 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable
 const p = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
 const fehler = [];
 p.on('pageerror', e => fehler.push(String(e.stack || e).slice(0, 400)));
-await p.addInitScript(() => localStorage.setItem('reitturnier_hof', JSON.stringify({ begruesst: true, neuigkeiten6: true, neuigkeiten7: true, tag: 1, stunde: 7.5, wetter: 'sonne', wetterRest: 9999 })));
+await p.addInitScript(() => localStorage.setItem('reitturnier_hof', JSON.stringify({ begruesst: true, neuigkeiten6: true, neuigkeiten7: true, neuigkeiten8: true, tag: 1, stunde: 7.5, wetter: 'sonne', wetterRest: 9999 })));
 await p.goto(seite);
 await p.waitForFunction(() => window.SPIEL && window.TECHNIK && document.getElementById('laden').style.display === 'none', null, { timeout: 120000 });
 await p.evaluate(() => { [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes('Pferdehof')).click(); });

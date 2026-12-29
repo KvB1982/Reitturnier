@@ -209,6 +209,19 @@ var REDEN = (function () {
         { text: 'Hör lieber auf Mama.', dann: 'Manno. Die Gummistiefel sind viel netter.' }, { text: 'Gummistiefel sind schlau.', herz: 1, dann: 'Hihihi! Das sag ich Mama!' }] }
     ],
     lotte: [
+      // Lotte als Wegweiserin (seit 29.12.2026): an jedem Wochentag weiß sie, was heute los ist. Nur Text, noch ohne Aufnahme.
+      { id: 'lotte_mo', wenn: { wochentag: 'Montag', bisStunde: 18 }, text: 'Montags ist Markttag in den Dörfern! In Lindenau gibt es Kuchen, in Eichfelde die Sattlerei. Bringst du uns etwas mit?', antworten: [
+        { text: 'Mache ich!', herz: 1, dann: 'Super! Die Märkte findest du auf der Landkarte, da ist ein kleiner Korb.' }, { text: 'Mal sehen.', dann: 'Kein Stress. Der Markt läuft ja nicht weg.' }] },
+      { id: 'lotte_di', wenn: { wochentag: 'Dienstag', bisStunde: 17 }, text: 'Dienstag ist Backtag! Heute Nachmittag macht Mama Kekse. Wenn du hilfst, darfst du die schönsten verzieren.', antworten: [
+        { text: 'Ich komme in die Küche!', herz: 1, dann: 'Ab kurz vor drei am Küchentisch im Bauernhaus. Ich nehme die Stern-Form!' }, { text: 'Hebt mir einen auf!', dann: 'Na gut. Aber nur einen.' }] },
+      { id: 'lotte_mi', wenn: { wochentag: 'Mittwoch', bisStunde: 21 }, text: 'Heute ist Fest in Lindenau! Ab zwei Uhr auf dem Marktplatz, mit Musik und Tanzen. Wer früher kommt, kann beim Aufbauen helfen.', antworten: [
+        { text: 'Da komme ich hin!', herz: 1, dann: 'Juhu! Ich bin an der Bühne. Den Weg zeigt dir die Landkarte.' }, { text: 'Wo ist das?', dann: 'In der Altstadt von Lindenau, am Brunnen. Über die Zufahrt hinaus, die Landkarte zeigt dir den Weg.' }] },
+      { id: 'lotte_do', wenn: { wochentag: 'Donnerstag', bisStunde: 17 }, text: 'Donnerstags braucht Frau Hollmann im Gestüt immer Hilfe. Füttern, misten, longieren. Sie zahlt gut!', antworten: [
+        { text: 'Dann fahre ich hin.', herz: 1, dann: 'Grüß die Hengste von mir! Nordstern mag es, wenn man ihn hinter den Ohren krault.' }, { text: 'Wie komme ich hin?', dann: 'Zu Pferd, mit dem Rad oder mit dem Wagen neben der Zufahrt. Das Gestüt liegt im Nordosten.' }] },
+      { id: 'lotte_fr', wenn: { wochentag: 'Freitag', bisStunde: 16 }, text: 'Freitag ist Eis-Tag! Ab Mittag sitze ich in der Eisdiele Schleck in Lindenau. Kommst du auch?', antworten: [
+        { text: 'Au ja, Eis!', herz: 1, dann: 'Ich halte dir einen Platz frei. Nimm Himbeere, das ist das beste!' }, { text: 'Vielleicht später.', dann: 'Bis vier bin ich bestimmt dort.' }] },
+      { id: 'lotte_sa', wenn: { wochentag: 'Samstag', bisStunde: 16 }, text: 'Warst du schon bei den Wildpferden? Im Südwesten am Fluss liegt der Hafen. Fährmann Hinnerk bringt dich zur Insel.', antworten: [
+        { text: 'Da will ich hin!', herz: 1, dann: 'Geh ganz leise und nimm Äpfel mit. Dann kommen sie jeden Tag ein Stück näher.' }, { text: 'Kommst du mit?', dann: 'Ich muss heute mein Zimmer aufräumen. Aber erzähl mir alles!' }] },
       { id: 'lotte_party', wenn: { wochentag: 'Samstag', abStunde: 9, bisStunde: 20 }, text: 'Heute ist Samstag! Magst du bei mir übernachten? Mit Matratze, Taschenlampe und Gruselgeschichten!', antworten: [
         { text: 'Au ja, eine Party!', herz: 1, dann: 'Juhu! Komm nach dem Abendbrot nach oben in mein Zimmer. Den Schlafanzug bekommst du von mir.' },
         { text: 'Ein andermal gern.', dann: 'Macht nichts. Nach dem Abendbrot kannst du immer hochkommen, wenn du Lust hast.' }] },

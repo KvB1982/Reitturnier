@@ -56,7 +56,7 @@ var ZEIT = (function () {
     var liste = [], tag = KALENDER.tag(), bt = FERIEN.besuchsTag();
     function dazu(ab, bild, text) { liste.push({ ab: ab, bild: bild, text: text }); }
     TERMINE.fuer(tag).forEach(function (t) {
-      if (t.fertig || t.uhr > SCHLUSS) return;
+      if (t.fertig || t.tipp || t.uhr > SCHLUSS) return;      // Lottes Tipp ist nur ein Vorschlag, dafür hält die Uhr nicht an
       // zum Bus und zum Treffpunkt ein bisschen früher, damit man noch hinlaufen kann (am Abreisetag packen die Kinder vorher ihre Koffer)
       var frueher = t.bild === '🚌' ? (bt === 3 ? 0.35 : 0.15) : t.bild === '🏮' ? 0.25 : 0;
       dazu(t.uhr - frueher, t.bild, t.text);

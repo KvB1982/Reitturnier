@@ -585,7 +585,7 @@ WELTEN.insel = (function () {
     if (mitPferd) { boot.remove(tier.wurzel); szene.add(tier.wurzel); M.lx = undefined; M.setze(STEG.x0 + 1.5, -0.9, Math.PI / 2); fuehrt = true; }
     modus = 'fuss'; kamW = -Math.PI / 2; var HK = WELTEN.hof.kam(); HK.w = HK.zw = kamW; HK.e = HK.ze = 0.42; HK.d = HK.zd = 13; kamera.userData.sprung = true; dauer = 0;
     KERN.klang('ziel'); KERN.meldung('🏝️ Insel der Wildpferde', 'perfekt');
-    var S = D(), erst = !S.besuche; S.besuche++; STAND.speichere();
+    var S = D(), erst = !S.besuche; S.besuche++; STAND.speichere(); TERMINE.erlebt('insel');
     tipp(erst ? 'Irgendwo auf der Insel grast eine Herde Wildpferde. Such sie, aber geh leise! Oben siehst du, in welcher Richtung sie steht.' : S.vertrauen >= 100 ? 'Da bist du ja wieder! Geh zu Gischt, sie wartet schon auf dich.' : 'Schön, dass du wieder da bist! Heute trauen sich die Wildpferde bestimmt noch etwas mehr.', 9);
     if (GAESTE.angekommen) GAESTE.angekommen();
   }
