@@ -111,7 +111,7 @@ var FAHRT = (function () {
   function hoeheBei(x, z) {
     var l = land(x, z), Q = LAND.Q;
     if (l[0] > Q.x0 && l[0] < Q.x1 && l[1] > Q.z0 && l[1] < Q.z1) return Math.max(WELTEN.ausritt.boden(l[0], l[1]), strassen.length && strassen[strassen.length - 1].abstand(l[0], l[1], 8) < 5 ? 0.55 : -9) - 0.5;
-    return LAND.hoehe(l[0], l[1]) - 0.5;
+    return LAND.hoehe(l[0], l[1]) - 0.5 + ALTSTADT.bodenY(l[0], l[1]);
   }
   // Auf welcher Straße bin ich? d = Meter neben dem Rand (0 oder weniger = auf der Straße)
   function strasseBei(x, z) {

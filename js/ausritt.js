@@ -54,7 +54,7 @@ WELTEN.ausritt = (function () {
 
   var gebaut = false, baut = false, szene, kamera, sonne, himmel, opt = {};
   var meins, freund, fohlenTier, M = null, F = null, ich, freundin, I, B, FO;
-  var modus = 'aus', zeit = 0, dauer = 0, kamW = 0, aktuell = null, zweitListe = [];
+  var modus = 'aus', zeit = 0, dauer = 0, kamW = 0, kamEng = 0, aktuell = null, zweitListe = [];
   var nacht = false;          // true = Nachtwanderung zu Fuß mit Lotte und den Ferienkindern (js/nachtwanderung.js)
   var radBild = null, radMeldung = 0;
   var KAM_RUHE = 6, kamSelbst = 0;          // so viele Sekunden nach dem eigenen Drehen bleibt die Kamera, wie man sie gestellt hat
@@ -170,7 +170,7 @@ WELTEN.ausritt = (function () {
   function hoehe(x, z) {
     // im Ausrittquadrat gilt die Höhe der gebauten Dreiecke (sonst versinken die Füße am Hang ein Stück oder schweben)
     var b = aufBruecke(x, z) || LAND.aufBruecke(x, z), Ql = LAND.Q, h = x > Ql.x0 && x < Ql.x1 && z > Ql.z0 && z < Ql.z1 ? netzBoden(x, z) : boden(x, z);
-    return b ? Math.max(h, b.y) : h;
+    return b ? Math.max(h, b.y) : h + ALTSTADT.bodenY(x, z);          // in der Altstadt liegt Pflaster auf dem Boden (js/altstadt.js)
   }
   // So hoch liegt der gebaute Boden im Ausrittquadrat an dieser Stelle (er besteht aus Dreiecken mit 2,5 m Kante)
   function netzBoden(x, z) {
@@ -426,6 +426,7 @@ WELTEN.ausritt = (function () {
       iss: function () { if (modus === 'fuss') pose('essen', 2.4); },
       streichle: function () { if (modus === 'fuss') pose('streicheln', 2.2); },
       frisst: function () { meins.setzeKopfTief(1); dorfFrisst = 3; } });
+    STADT.baue({ szene: szene, hoehe: hoehe, huellen: landG.userData.stadtHuellen });        // Läden, Café und Feste in der Altstadt (js/stadtleben.js)
     // Pferde, die in ein neues Zuhause gezogen sind, stehen auf der Weide ihres Hofs (js/stallbau.js)
     STALLBAU.landBaue({ szene: szene, hoehe: hoehe,
       karte: function (html, knoepfe) { if (modus !== 'karte') dorfVorher = modus; dorfOffen = true; modus = 'karte'; M.eigen = 0; M.wunsch = 0; KERN.zeigeKarte('mitte', html, knoepfe); },
@@ -1376,6 +1377,7 @@ WELTEN.ausritt = (function () {
       for (i = 0; i < zelle.length; i++) { t = zelle[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
     }
     kastenGrenze(r, rad);
+    STADT.grenze(r, rad);                                 // Wände und Möbel der Läden in der Altstadt (js/stadtleben.js)
     HENGSTHOF.grenze(r, rad);                             // Zäune, Wände und Tore im Gestüt (js/hengsthof.js)
     huetteGrenze(r, r.radius ? r.radius : 1.0);           // Pferde (ohne radius) sind zu breit für die Hüttentür
     for (i = 0; i < kreise.length; i++) { t = kreise[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
@@ -1430,7 +1432,7 @@ WELTEN.ausritt = (function () {
     var dx = x - STEG.x, dz = z - STEG.z, c = Math.cos(STEG.w), s2 = Math.sin(STEG.w), lx = dx * c - dz * s2, lz = dx * s2 + dz * c;
     return Math.abs(lx) < 0.85 && lz > -0.8 && lz < 9.2 ? lz : null;
   }
-  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z); }
+  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z) + STADT.bodenY(x, z); }
 
   // ---------- Aufsteigen, Absteigen, Führen, Pferd wechseln ----------
   function setzAuf(fig, tier) {
@@ -1946,8 +1948,8 @@ WELTEN.ausritt = (function () {
       var K = zuF ? { x: I.x, z: I.z, y: ich.wurzel.position.y, kurs: I.kurs, tempo: I.tempo, d: I.sitzt ? 5.5 : I.rad || I.kanu ? 9 : 7.5, hoch: 1.1 } : { x: M.x, z: M.z, y: M.y, kurs: M.kurs, tempo: M.tempo, d: 10.5, hoch: 1.7 };
       var c = Math.cos(0.5), kd = K.d, iy = K.y, BL = zuF && I.sitzt && I.sitzt.blick, blickHoch = K.hoch;
       if (HENGSTHOF.reitet()) K.y = iy = HENGSTHOF.hoch();
-      var KF = HENGSTHOF.kamera();              // beim Putzen steht die Kamera fest
-      if (KF) { kamera.position.lerp(KF.pos, 1 - Math.exp(-6 * dt)); kamBlick.lerp(KF.blick, 1 - Math.exp(-8 * dt)); kamera.lookAt(kamBlick); }
+      var KF = HENGSTHOF.kamera() || STADT.kamera();              // beim Putzen steht die Kamera fest
+      if (KF) { if (KF.w !== undefined) kamW += winkel(KF.w - kamW); kamera.position.lerp(KF.pos, 1 - Math.exp(-6 * dt)); kamBlick.lerp(KF.blick, 1 - Math.exp(-8 * dt)); kamera.lookAt(kamBlick); }
       else if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
         if (BL.dreh) BL.w += dt * 0.09;
         var bw = BL.w + (BL.dreh ? 0 : Math.sin(zeit * 0.22) * 0.55);
@@ -1971,8 +1973,23 @@ WELTEN.ausritt = (function () {
           kamW += nachDreh; HK.w += nachDreh; HK.zw += nachDreh;
         }
         var schmal = window.innerWidth < window.innerHeight ? 1.35 : 1, ke = HK.e, kd2 = HK.d * schmal * (zuF ? 1 : 1.15), kc = Math.cos(ke);
-        kamZiel.set(K.x + Math.sin(kamW) * kc * kd2, iy + 0.5 + Math.sin(ke) * kd2, K.z + Math.cos(kamW) * kc * kd2);
-        blickHoch = K.hoch * (1 - nh) + (0.5 + Math.max(0, 0.6 - ke) * 2.2) * nh + Math.max(0, 0.6 - ke) * 1.2 * (1 - nh);
+        // In der Altstadt schaut die Kamera nicht durch die Häuser: Sie kommt näher und tiefer und dreht sich in die Gasse
+        var stadtDa = ALTSTADT.gebiet(K.x, K.z), hor = kc * kd2, hochK = Math.sin(ke) * kd2, GE = stadtDa ? ALTSTADT.enge(K.x, K.z) : null, eng = 0;
+        if (GE) {
+          if (GE.eng > 0.5 && kamSelbst <= 0 && K.tempo > 0.6 && GE.laengs.length) {
+            var vonHinten = Math.abs(winkel(K.kurs + Math.PI - kamW)) < 2.3 ? K.kurs + Math.PI : kamW, bestW = null;
+            GE.laengs.forEach(function (w) { if (bestW === null || Math.abs(winkel(w - vonHinten)) < Math.abs(winkel(bestW - vonHinten))) bestW = w; });
+            var insLot = winkel(bestW - kamW) * Math.min(1, dt * 1.8); kamW += insLot; HK.w += insLot; HK.zw += insLot;
+          }
+          var freiH = ALTSTADT.freiWeit(K.x, K.z, kamW, hor); eng = Math.max(GE.eng, Math.min(1, (1 - freiH / hor) * 2));
+        }
+        kamEng += (eng - kamEng) * Math.min(1, dt * 3);
+        if (kamEng > 0.01) {
+          var naeher = Math.min(hor, zuF ? 5.2 : 7.5); hor += (naeher - hor) * kamEng; hochK += (Math.min(hochK, naeher * 0.4 + 0.3) - hochK) * kamEng;
+          if (stadtDa) hor = Math.min(hor, Math.max(2.3, freiH - 0.3));
+        }
+        kamZiel.set(K.x + Math.sin(kamW) * hor, iy + 0.5 + hochK, K.z + Math.cos(kamW) * hor);
+        blickHoch = K.hoch * (1 - nh) + (0.5 + Math.max(0, 0.6 - ke) * 2.2) * nh + Math.max(0, 0.6 - ke) * 1.2 * (1 - nh); blickHoch += (1.5 - blickHoch) * kamEng;
       }
       if (!BL && !KF) {
         kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
@@ -1980,6 +1997,7 @@ WELTEN.ausritt = (function () {
         kamBlick.lerp(hv.set(K.x, iy + blickHoch, K.z), 1 - Math.exp(-6 * dt));
         kamera.lookAt(kamBlick);
       }
+      LAND.blickFrei(K.x, iy + 0.9, K.z, KF || BL || !ALTSTADT.gebiet(K.x, K.z) || ALTSTADT.freiWeit(K.x, K.z, Math.atan2(kamera.position.x - K.x, kamera.position.z - K.z), 30) > Math.hypot(kamera.position.x - K.x, kamera.position.z - K.z) - 0.15 ? 0 : 1);        // in engen Gassen: Wände vor der Figur werden durchsichtig
       sonne.folge(K.x, iy, K.z);
     } else {
       REITEN.folge(kamera, M, dt, { boden: hoehe, hinten: 9, hoch: 4.4 });
@@ -1996,6 +2014,7 @@ WELTEN.ausritt = (function () {
     waldLichtSchritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z, Math.max(szene.userData.tief || 0, nacht ? 0 : seeWald(kamera.position.x, kamera.position.z)));
     lagerfeuerSchritt(modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    STADT.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     STALLBAU.landSchritt(dt, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (dorfFrisst > 0) { dorfFrisst -= dt; if (dorfFrisst <= 0 && modus === 'ritt') meins.setzeKopfTief(0); }
@@ -2004,7 +2023,7 @@ WELTEN.ausritt = (function () {
     var px = anzFuss ? I.x : M.x, pz = anzFuss ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
     var blick = modus === 'fuss' || wieHof ? kamW + Math.PI : M.kurs, rel = Math.round(winkel(Math.atan2(-px, -124 - pz) - blick) / (Math.PI / 4));
     var pfeil = { '0': '⬆️', '1': '↖️', '2': '⬅️', '3': '↙️', '4': '⬇️', '-4': '⬇️', '-1': '↗️', '-2': '➡️', '-3': '↘️' }[rel];
-    var GH = HENGSTHOF.hud();                             // im Gestüt zählen die Aufgaben dort
+    var GH = HENGSTHOF.hud() || STADT.hud();                             // im Gestüt zählen die Aufgaben dort
     if (!HENGSTHOF.pflegt()) KERN.setzeHud(GH ? GH + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()) : (AR && AR.kachel ? AR.kachel : REITEN.kachel('Entdeckt', '⭐ ' + Object.keys(gefunden).length + ' / ' + ORTE.length)) + REITEN.kachel('Tiere', '🔭 ' + Object.keys(gesehen).length + ' / ' + Object.keys(TIERNAMEN).length) +
       REITEN.kachel(anzFuss ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', anzFuss ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
       (slalom ? REITEN.kachel('Slalom', slalom.t.toFixed(1) + ' s') : REITEN.kachel('Zum Hof', pfeil + ' ' + Math.round(hofWeit / 10) * 10 + ' m')) + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()));
@@ -2202,6 +2221,13 @@ WELTEN.ausritt = (function () {
       if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(HENGSTHOF.hinweis());
       return;
     }
+    // Sitzt man in der Altstadt am Tisch, tanzt oder zieht um die Häuser? Dann macht das js/stadtleben.js
+    if (STADT.besetzt()) {
+      var SP = STADT.spiel(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st, zeit);
+      aktuell = SP.aktion; zweitListe = SP.zweit || [];
+      if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(SP.hinweis || null);
+      return;
+    }
     var hengst = HENGSTHOF.anHand();
     I.tempo += (st * (fuehrt || hengst ? 3.4 : 4.6) - I.tempo) * Math.min(1, dt * 10);
     var steg = aufSteg(I.x, I.z), bruecke = aufBruecke(I.x, I.z), wasserTief = WASSER - boden(I.x, I.z), imWasser = wasserTief > 0.05 && steg === null && !bruecke;
@@ -2217,7 +2243,7 @@ WELTEN.ausritt = (function () {
     }
     var iy = fussHoehe(I.x, I.z);
     ich.gehe(I.phase, Math.min(1, I.tempo / 3.5));
-    if (!I.pose && !I.sitzt) ich.setzePose(fuehrt || hengst ? 'fuehren' : HENGSTHOF.traegt() ? 'tragen' : 'steh');
+    if (!I.pose && !I.sitzt) ich.setzePose(fuehrt || hengst ? 'fuehren' : HENGSTHOF.traegt() ? 'tragen' : STADT.haelt() || 'steh');
     ich.bewege(dt);
     ich.wurzel.position.set(I.x, iy, I.z); ich.wurzel.rotation.y = I.kurs;
     var drin = inHuette(I.x, I.z);
@@ -2235,7 +2261,7 @@ WELTEN.ausritt = (function () {
         bv = Math.min(5, bl * 2.5); B.kurs = Math.atan2(bx, bz);
         var ax = B.x + bx / bl * bv * dt, az = B.z + bz / bl * bv * dt;
         if (aufSteg(ax, az) !== null || aufBruecke(ax, az) || boden(ax, az) > WASSER - 0.3 || I.sitzt) { B.x = ax; B.z = az; } else bv = 0;
-        if (!I.sitzt) huetteGrenze(B, 0.3);
+        if (!I.sitzt) { huetteGrenze(B, 0.3); STADT.grenze(B, 0.3); }
         B.phase += bv * dt * 4.2;
         if (!I.pose) freundin.setzePose(fuehrt ? 'fuehren' : 'steh');
       } else if (I.sitzt) { sitzB = true; B.kurs = I.sitzt.decke ? Math.atan2(I.x - B.x, I.z - B.z) : I.sitzt.kurs; if (!I.pose) freundin.setzePose(I.sitzt.pose); }
@@ -2249,6 +2275,7 @@ WELTEN.ausritt = (function () {
     var zumSee = [SEE[0] - I.x, SEE[1] - I.z], ul = Math.hypot(zumSee[0], zumSee[1]) || 1, ufer = boden(I.x + zumSee[0] / ul * 4, I.z + zumSee[1] / ul * 4) < WASSER - 0.05 && ul < 60;
     var amBach = !ufer && fluss.abstand(I.x, I.z, 9) < 8 && !bruecke;
     var GS = nacht ? null : HENGSTHOF.fuss(dt, I), imGestuet = GS && HENGSTHOF.hier();
+    var SF = nacht ? null : STADT.fuss(dt, I);
     if (I.sitzt && I.sitzt.blick) aktuell = { text: '⬇️ Wieder hinuntersteigen', tun: aufstehen };
     else if (I.sitzt && I.sitzt.feuer && feuerAn && I.poseZeit <= 0) { aktuell = { text: '🌭 Stockbrot backen', tun: stockbrot }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
     else if (I.sitzt && I.sitzt.tee && I.poseZeit <= 0) { aktuell = { text: '☕ Tee trinken', tun: teeTrinken }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
@@ -2256,6 +2283,7 @@ WELTEN.ausritt = (function () {
     else if (I.poseZeit > 0 && I.pose !== 'angeln') aktuell = null;
     else if (angel) aktuell = { text: angel.phase === 'biss' ? '🎣 Ziehen!' : '🎣 Angel einholen', tun: angle };
     else if (GS && GS.aktion) aktuell = GS.aktion;
+    else if (SF && (SF.aktion || SF.drin)) aktuell = SF.aktion;
     else if (!nacht && !wieHof && I.z < -116 && Math.abs(I.x) < 9 && dauer > 8) aktuell = { text: '🏡 Nach Hause gehen', tun: nachHause };
     else if (amPferd && !imWasser && !hengst) aktuell = { text: '🐴 Auf ' + mein.name + ' steigen', tun: steigeAuf };
     else if (amAnderen && mitPferd && !hengst) aktuell = { text: '🔄 Auf ' + ihr.name + ' umsteigen', tun: function () { tausche(); steigeAuf(); } };
@@ -2276,6 +2304,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell && !nacht) aktuell = STALLBAU.landAktion(I.x, I.z, true);
     }
     if (GS && I.poseZeit <= 0) zweitListe = GS.zweit;
+    if (SF && I.poseZeit <= 0) { zweitListe = zweitListe.concat(SF.zweit); if (SF.drin) return; }
     if (!I.sitzt && !angel && !huetteDrin && !fuehrt && !hengst && !nacht && I.poseZeit <= 0 && radNah()) zweitListe.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
     if (mitPferd && !I.sitzt && !angel && !huetteDrin && !hengst) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
@@ -2326,7 +2355,7 @@ WELTEN.ausritt = (function () {
   }
   var tippHof = null;
   function raeumeAuf() {
-    HENGSTHOF.ende(); API.ohneKnueppel = false;
+    HENGSTHOF.ende(); STADT.ende(); API.ohneKnueppel = false;
     bindeLos();
     if (I.kanu) { I.kanu = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); }
     if (I.rad) { I.rad = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); ich.wurzel.rotation.z = 0; }        // ob man weiterradelt, weiß der Hof aus „durch.rad“
@@ -2550,6 +2579,10 @@ WELTEN.ausritt = (function () {
         ort: function () { return modus === 'ritt' || (modus !== 'fuss' && !warFuss) ? [M.x, M.z] : [I.x, I.z]; },
         pferd: function () { return { da: mitPferd, id: mein && mein.id, name: mein && mein.name, x: M.x, z: M.z, fuehrt: fuehrt && modus !== 'ritt', reitet: modus === 'ritt' }; },
         stellePferd: function (x, z, kurs) { fuehrt = false; M.setze(x, z, kurs); M.eigen = 0; M.wunsch = 0; meins.setzeKopfTief(1); meins.setzeSattel(false); meins.setzeZaum(true, false); } });
+      STADT.start({ kamera: kamera, ich: ich, I: I, B: B, tipp: function (t, sek) { tipp(t, sek, true); }, lohn: lohn, pose: pose, fuehre: fuehre,
+        zu: function () { KERN.schliesseKarte(); modus = 'fuss'; }, api: API,
+        karte: function (text, knoepfe) { modus = 'karte'; I.tempo = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
+        mitLotte: function () { return mitFreundin && !nacht; }, freundin: freundin, fuehrt: function () { return fuehrt; }, zuFuss: function () { return modus === 'fuss' || (modus !== 'ritt' && warFuss); } });
       if (WETTER.gewitter() && !AUSREISSER.jagd()) WETTER.setze(null, 'wolken');       // bei der Jagd nach dem Gewitter-Ausreißer bleibt das Unwetter
       // ein Gewitter unterwegs kommt nur ab und zu (seit 01.12.2026 seltener: 15 % statt 40 % der Ausritte, nicht kurz nach dem letzten)
       sturmLauf = null; sturmIn = nacht || AUSREISSER.jagd() || !WETTER.gewitterErlaubt() ? 1e9 : Math.random() < 0.15 ? 110 + Math.random() * 200 : 1e9;
@@ -2606,7 +2639,7 @@ WELTEN.ausritt = (function () {
     rad: function (delta) { if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },
     schritt: schritt, mitNacht: false, uhr: function () { return HENGSTHOF.uhr(); },
     aktion: function () { if ((modus === 'ritt' || modus === 'fuss') && aktuell) aktuell.tun(); }, tipp: function () {},
-    zurueck: function () { if (modus === 'fuss' && HENGSTHOF.beende()) return; if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
+    zurueck: function () { if (modus === 'fuss' && (HENGSTHOF.beende() || STADT.beende())) return; if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
     verlaesst: function () { raeumeAuf(); },
     landkarte: zeigeLandkarte, tasteGedrueckt: function (code) {
       if (code === 'KeyK') zeigeLandkarte();

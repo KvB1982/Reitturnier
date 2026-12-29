@@ -82,7 +82,7 @@ var LAND = (function () {
   // ---------- Dörfer, Bauernhöfe, Wälder ----------
   // Dorf: Mitte, Radius, Straßen, an denen Häuser stehen (Namen aus STRASSEN), Kirche
   var DOERFER = [
-    { name: 'Lindenau', x: 140, z: -300, r: 95, strassen: ['Lindenauer Straße', 'Kirchgasse'], kirche: [104, -318, 0.15], platz: [150, -296] },
+    { name: 'Lindenau', altstadt: true, x: 140, z: -300, r: 95, strassen: ['Lindenauer Straße', 'Kirchgasse'], kirche: [104, -318, 0.15], platz: [150, -296] },
     { name: 'Mühlbach', x: -650, z: 320, r: 95, strassen: ['Südstraße West', 'Mühlbacher Gasse'], kirche: [-700, 352, -0.1], platz: [-660, 334] },
     { name: 'Eichfelde', x: 620, z: 640, r: 85, strassen: ['Oststraße', 'Eichfelder Ring'], kirche: null, platz: [610, 640] }
   ];
@@ -424,9 +424,9 @@ var LAND = (function () {
     var K = {
       dreiecke: function () { return pos.length / 9; },
       // geo an Ort (x,y,z) mit Drehung ry (und rx, rz) einkleben
-      form: function (geo, farbe, x, y, z, ry, rx, rz, sx, sy, sz) {
+      form: function (geo, farbe, x, y, z, ry, rx, rz, sx, sy, sz, folge) {       // folge 'YXZ' = erst kippen (rx, rz), dann mit dem Haus drehen (ry)
         var g = geo.index ? geo.toNonIndexed() : geo.clone();
-        e.set(rx || 0, ry || 0, rz || 0); q.setFromEuler(e); s.set(sx || 1, sy || sx || 1, sz || sx || 1); v.set(x, y, z);
+        e.set(rx || 0, ry || 0, rz || 0, folge || 'XYZ'); q.setFromEuler(e); s.set(sx || 1, sy || sx || 1, sz || sx || 1); v.set(x, y, z);
         m.compose(v, q, s); g.applyMatrix4(m);
         var p = g.attributes.position, n = g.attributes.normal; c.setHex(farbe);
         for (var i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); }
@@ -454,16 +454,24 @@ var LAND = (function () {
   // ---------- Abends gehen in den Dörfern die Lichter an ----------
   // Häuser und Laternen eines Dorfs sind eine einzige Form mit Farben. Das Malprogramm erkennt die Fensterfarbe und die
   // Farbe der Laternen-Gläser und lässt genau diese Stellen leuchten, sobald es dunkel wird (nachtU: 0 = Tag, 1 = Nacht).
-  var FENSTER_AN = 0x2f4a66, FENSTER_AUS = 0x27405a, LAMPE_GLAS = 0xfff2b0, nachtU = { value: 0 }, dorfMaterial = null, lichtFlecken = [];
+  var FENSTER_AN = 0x2f4a66, FENSTER_AUS = 0x27405a, LAMPE_GLAS = 0xfff2b0, nachtU = { value: 0 }, sichtU = { value: new THREE.Vector4(0, 0, 0, 0) }, dorfMaterial = null, lichtFlecken = [];
   function dorfMat() {
     if (dorfMaterial) return dorfMaterial;
     var fa = new THREE.Color(FENSTER_AN), la = new THREE.Color(LAMPE_GLAS), pf = new THREE.Color(0xb9b2a4);
     dorfMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
     dorfMaterial.onBeforeCompile = function (sh) {
-      sh.uniforms.nachtAn = nachtU; sh.uniforms.fensterF = { value: new THREE.Vector3(fa.r, fa.g, fa.b) }; sh.uniforms.lampeF = { value: new THREE.Vector3(la.r, la.g, la.b) };
+      sh.uniforms.nachtAn = nachtU; sh.uniforms.sichtP = sichtU; sh.uniforms.fensterF = { value: new THREE.Vector3(fa.r, fa.g, fa.b) }; sh.uniforms.lampeF = { value: new THREE.Vector3(la.r, la.g, la.b) };
       // Ziegel auf schrägen Flächen, Putz an Wänden, Pflaster auf dem Dorfplatz: alles gerechnet, das kostet keine Dreiecke
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 dfP; varying vec3 dfN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ndfP = (modelMatrix * vec4(transformed, 1.0)).xyz; dfN = mat3(modelMatrix) * objectNormal;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ['#include <color_fragment>',
+        // Steht ein Haus zwischen Kamera und Spielerin, wird es dort durchsichtig (ein Kegel um die Sichtlinie, am Rand fein gepunktet)
+        'if (sichtP.w > 0.5) {',
+        '  vec3 zuF = sichtP.xyz - cameraPosition, zuP = dfP - cameraPosition; float weitF = length(zuF); zuF /= weitF; float s = dot(zuP, zuF);',
+        '  if (s < weitF - 1.0 && dfP.y > sichtP.y - 0.75) {',
+        '    float ab = length(zuP - zuF * s) - (2.3 + (weitF - s) * 0.42), punkt = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));',
+        '    if (ab < punkt * 1.3) discard;',
+        '  }',
+        '}',
         'vec3 dN = normalize(dfN); float dNah = 1.0 - smoothstep(45.0, 130.0, distance(cameraPosition, dfP));',
         'if (dNah > 0.0) {',
         '  float ny = abs(dN.y);',
@@ -482,7 +490,7 @@ var LAND = (function () {
         'float dHash(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(12.9898, 78.233))) * 43758.5453); }',
         'float dRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dHash(i), dHash(i + vec2(1.0, 0.0)), f.x), mix(dHash(i + vec2(0.0, 1.0)), dHash(i + vec2(1.0, 1.0)), f.x), f.y); }'].join('\n'));
       sh.uniforms.pflasterF = { value: new THREE.Vector3(pf.r, pf.g, pf.b) };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nachtAn;\nuniform vec3 fensterF;\nuniform vec3 lampeF;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 sichtP;\nuniform float nachtAn;\nuniform vec3 fensterF;\nuniform vec3 lampeF;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat dFen = 1.0 - smoothstep(0.0, 0.02, distance(vColor.rgb, fensterF));\nfloat dLam = 1.0 - smoothstep(0.0, 0.05, distance(vColor.rgb, lampeF));\ntotalEmissiveRadiance += (vec3(1.0, 0.74, 0.36) * dFen * 1.25 + vec3(1.0, 0.88, 0.55) * dLam * 1.8) * nachtAn;');
     };
     dorfMaterial.customProgramCacheKey = function () { return 'dorfnacht'; };
@@ -595,6 +603,8 @@ var LAND = (function () {
     }
     return { b: b, t: t, h: h + dh };
   }
+  // die Formen, aus denen js/altstadt.js baut
+  var STADTFORM = { kasten: kastenForm, dach: satteldach };
   // Scheune: groß, aus Holz, mit Tor
   function scheune(K, x, y, z, dreh, b, t) {
     var holz = zuf() < 0.5 ? 0x8a3a2a : 0x7a5638, h = 6.5;
@@ -613,6 +623,7 @@ var LAND = (function () {
     K.form(kegelForm, 0x8f939a, x, y + 12.9, z, 0, 0, 0, 2.8, 1.8, 2.8);
   }
   var walzenForm = new THREE.CylinderGeometry(1, 1, 1, 12), kegelForm = new THREE.ConeGeometry(1, 1, 12), kugelForm = new THREE.IcosahedronGeometry(1, 1);
+  STADTFORM.walze = walzenForm; STADTFORM.kugel = kugelForm;
 
   // ---------- Bänder: Straßen, Wege, Wasser ----------
   // y(q, seite) gibt die Höhe des Bandes an einem Punkt
@@ -849,7 +860,10 @@ var LAND = (function () {
 
     // ----- Dörfer -----
     // Dörfer und Bauernhöfe: jedes für sich (so wird ein Dorf hinter dem Horizont nicht gemalt)
-    DOERFER.forEach(function (D) { var KD = Kleber(); KD.gruen = neuesGruen(D.x); baueDorf(KD, D, sperre); var md = KD.netz(dorfMat()); G.add(md); gruenFertig(KD.gruen, D.x, D.z, D.r + 30); md.userData.licht = lichtKreise(dorfPlan(D).laternen); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
+    DOERFER.forEach(function (D) { var KD = Kleber(); KD.gruen = neuesGruen(D.x); KD.huellen = {}; baueDorf(KD, D, sperre); if (D.altstadt) zf = 1468129464; /* so stand der Würfel hier vor dem Umbau: Dann wächst der Wald dahinter wie früher */ var md = KD.netz(dorfMat()); if (D.altstadt) {
+      md.castShadow = true; md.name = 'altstadt'; md.add(ALTSTADT.schilder(dorfPlan(D), hoeheOhne(dorfPlan(D).platz.x, dorfPlan(D).platz.z)));
+      G.userData.stadtHuellen = {}; Object.keys(KD.huellen).forEach(function (a) { var hm = KD.huellen[a].netz(dorfMat()); hm.castShadow = true; hm.add(ALTSTADT.schilder(dorfPlan(D), hoeheOhne(dorfPlan(D).platz.x, dorfPlan(D).platz.z), a)); md.add(hm); G.userData.stadtHuellen[a] = hm; });      // Häuser, in die man hineingehen kann (js/stadtleben.js)
+    } G.add(md); gruenFertig(KD.gruen, D.x, D.z, D.r + 30); md.userData.licht = lichtKreise(dorfPlan(D).laternen.concat(dorfPlan(D).wandlampen || [])); G.add(md.userData.licht); G.userData.stuecke.push({ g: md, R: { x0: D.x - D.r - 30, x1: D.x + D.r + 30, z0: D.z - D.r - 30, z1: D.z + D.r + 30 } }); });
     // Hecken, Blumen und Bäume eines Dorfs: eigene Formen, die nur aus der Nähe gemalt werden
     function neuesGruen(x) { return { B: NATUR.bewuchs(61 + Math.abs(Math.round(x))), baeume: [] }; }
     function gruenFertig(gr, x, z, r) {
@@ -1053,14 +1067,15 @@ var LAND = (function () {
       for (var r = 0; r <= weit; r += 3) for (var w = 0; w < (r ? 16 : 1); w++) { var e = probe(x0 + Math.cos(w * 0.3927) * r, z0 + Math.sin(w * 0.3927) * r); if (e) return e; }
       return null;
     }
+    if (D.altstadt) ALTSTADT.plan(P, wurf);                      // Lindenau ist ein Städtchen: Markt, Kirche und Häuserzeilen stehen in js/altstadt.js
     // Dorfplatz: neben der Straße, nicht darauf
-    P.platz = suche(D.platz[0], D.platz[1], 60, function (x, z) {
+    if (!P.platz) P.platz = suche(D.platz[0], D.platz[1], 60, function (x, z) {
       var R = { x: x, z: z, dreh: 0, b: 23, t: 23 };
       return rFrei(R, 1.4, 6) && strassenAbstand(x, z, 30) < 17 ? R : null;
     }) || { x: D.platz[0], z: D.platz[1], dreh: 0, b: 23, t: 23 };
     P.belegt.push(P.platz);
     // Kirche (Schiff 10 × 20 m, Turm davor): nah am gewünschten Ort, aber nie auf einer Straße
-    if (D.kirche) {
+    if (D.kirche && !P.kirche) {
       P.kirche = suche(D.kirche[0], D.kirche[1], 90, function (x, z) {
         for (var k = 0; k < 8; k++) {
           var dreh = D.kirche[2] + k * Math.PI / 4, R = { x: x - Math.sin(dreh) * 2.9, z: z - Math.cos(dreh) * 2.9, dreh: dreh, b: 13, t: 28.5 };
@@ -1089,7 +1104,7 @@ var LAND = (function () {
             // das Grundstück: Haus mit Vorgarten (bis zum Zaun) und einem Stück Garten dahinter
             var Gs = { x: hx - Math.sin(dreh) * 0.6, z: hz - Math.cos(dreh) * 0.6, dreh: dreh, b: hb + 2.4, t: ht + 2 * 2.9 + 1.2 };
             var ok = rFrei(Gs, 0.9, 5) && !P.belegt.some(function (R) { return rSchneiden(Gs, R, 0.8); });
-            if (!ok) { naechst = lang[i] + 4; continue; }
+            if (!ok || (D.altstadt && ALTSTADT.gebiet(hx, hz))) { naechst = lang[i] + 4; continue; }
             P.belegt.push(Gs);
             P.haeuser.push({ x: hx, z: hz, dreh: dreh, b: hb, t: ht, stock: stock, R: Gs, strasse: S.name });
             naechst = lang[i] + hb + 4.5 + wurf() * 4;
@@ -1099,7 +1114,7 @@ var LAND = (function () {
           var q2 = S.p[i]; if (Math.hypot(q2[0] - D.x, q2[1] - D.z) > D.r) continue;
           var a2 = S.p[i - 1], b2 = S.p[i + 1], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) || 1, s3 = (i / 6) % 2 ? 1 : -1;
           var lx2 = q2[0] + (b2[1] - a2[1]) / l2 * s3 * (S.breit / 2 + 1.3), lz2 = q2[1] - (b2[0] - a2[0]) / l2 * s3 * (S.breit / 2 + 1.3);
-          if (strassenAbstandAusser(lx2, lz2, S, 3, true) > 1) P.laternen.push([lx2, lz2]);
+          if (strassenAbstandAusser(lx2, lz2, S, 3, true) > 1 && !(D.altstadt && S.art === 'dorf' && ALTSTADT.gebiet(lx2, lz2))) P.laternen.push([lx2, lz2]);
         }
       });
     });
@@ -1113,7 +1128,7 @@ var LAND = (function () {
       var P = dorfPlan(D);
       liste.push({ name: D.name + ' Dorfplatz', art: 'platz', R: P.platz });
       if (P.kirche) liste.push({ name: D.name + ' Kirche', art: 'haus', R: P.kirche.R });
-      P.haeuser.forEach(function (h, n) { liste.push({ name: D.name + ' Haus ' + (n + 1), art: 'haus', R: { x: h.x, z: h.z, dreh: h.dreh, b: h.b, t: h.t }, garten: h.R }); });
+      P.haeuser.forEach(function (h, n) { liste.push({ name: D.name + ' Haus ' + (n + 1), art: 'haus', R: { x: h.x, z: h.z, dreh: h.dreh, b: h.b - (h.stadt ? 0.1 : 0), t: h.t }, garten: h.R }); });
     });
     HOEFE.forEach(function (H) {
       hofTeile(H).forEach(function (t) { liste.push({ name: H.name + ' ' + t.name, art: t.art, R: t.R }); });
@@ -1126,16 +1141,17 @@ var LAND = (function () {
     var P = dorfPlan(D), px = P.platz.x, pz = P.platz.z;
     // Dorfplatz: Pflaster, Brunnen, Maibaum, Linde, Bänke
     var py = hoeheOhne(px, pz);
-    K.form(walzenForm, 0xb9b2a4, px, py + 0.06, pz, 0, 0, 0, 11, 0.12, 11);
+    if (!D.altstadt) K.form(walzenForm, 0xb9b2a4, px, py + 0.06, pz, 0, 0, 0, 11, 0.12, 11);
+    if (D.altstadt) ALTSTADT.brunnen(K, px + 5, py, pz + 3, STADTFORM); else {
     K.form(walzenForm, 0x9a9488, px + 5, py + 0.45, pz + 3, 0, 0, 0, 1.6, 0.9, 1.6);
     K.form(walzenForm, 0x3f97d6, px + 5, py + 0.85, pz + 3, 0, 0, 0, 1.35, 0.1, 1.35);
-    K.form(walzenForm, 0x9a9488, px + 5, py + 1.4, pz + 3, 0, 0, 0, 0.18, 1.6, 0.18);
+    K.form(walzenForm, 0x9a9488, px + 5, py + 1.4, pz + 3, 0, 0, 0, 0.18, 1.6, 0.18); }
     K.form(walzenForm, 0xf4f1e8, px - 4, py + 9, pz - 2, 0, 0, 0, 0.2, 18, 0.2);
     K.form(new THREE.TorusGeometry(1.4, 0.25, 6, 14), 0x2f7d3a, px - 4, py + 15.5, pz - 2, 0, Math.PI / 2, 0);
     [0xe8413c, 0x2a6fd6, 0xf5c518, 0xffffff].forEach(function (f, n) { var w = n * 1.57; K.form(kastenForm, f, px - 4 + Math.cos(w) * 1.0, py + 13.5, pz - 2 + Math.sin(w) * 1.0, w, 0, 0.25, 0.08, 4, 0.25); });
     K.gruen.baeume.push([px + 1, py - 0.1, pz - 7, 1.75, 0, 1]); K.form(walzenForm, 0x9a9488, px + 1, py + 0.2, pz - 7, 0, 0, 0, 1.6, 0.4, 1.6); K.form(walzenForm, 0x5f8f3f, px + 1, py + 0.24, pz - 7, 0, 0, 0, 1.4, 0.4, 1.4);      // die Dorflinde
     [[3, 6, 0], [-3, 6, 0], [7, -3, 1.57]].forEach(function (bk) { K.kasten(1.8, 0.1, 0.45, 0x9a6b3f, 0, 0.45, 0, px + bk[0], py, pz + bk[1], bk[2]); K.kasten(1.8, 0.45, 0.08, 0x9a6b3f, 0, 0.75, -0.2, px + bk[0], py, pz + bk[1], bk[2]); });
-    sperre(px + 5, pz + 3, 1.8); sperre(px - 4, pz - 2, 0.4); sperre(px + 1, pz - 7, 0.7);
+    sperre(px + 5, pz + 3, D.altstadt ? 2.2 : 1.8); sperre(px - 4, pz - 2, 0.4); sperre(px + 1, pz - 7, 0.7);
     // Kirche
     if (P.kirche) {
       var kx = P.kirche.x, kz = P.kirche.z, kd = P.kirche.dreh, ky = hoeheOhne(kx, kz), weiss = 0xf3ead8;
@@ -1153,10 +1169,13 @@ var LAND = (function () {
       var cs = Math.cos(kd), sn = Math.sin(kd), tx = kx + (-12.8) * sn, tz = kz + (-12.8) * cs;
       K.form(new THREE.ConeGeometry(4.6, 10, 4), 0x5b6f8f, tx, ky + 27, tz, kd + Math.PI / 4);
       K.form(kastenForm, 0xd4af37, tx, ky + 33, tz, kd, 0, 0, 0.15, 1.6, 0.15); K.form(kastenForm, 0xd4af37, tx, ky + 33.3, tz, kd, 0, 0, 0.9, 0.15, 0.15);
-      sperre(kx, kz, 6); sperre(kx + 8 * sn, kz + 8 * cs, 6); sperre(kx - 8 * sn, kz - 8 * cs, 6); sperre(tx, tz, 4.5);
+      if (D.altstadt && G_sperreKasten) { G_sperreKasten(kx, kz, kd, 10.8, 20.4); G_sperreKasten(tx, tz, kd, 6.4, 6.4); }
+      else { sperre(kx, kz, 6); sperre(kx + 8 * sn, kz + 8 * cs, 6); sperre(kx - 8 * sn, kz - 8 * cs, 6); sperre(tx, tz, 4.5); }
     }
     // Häuser nach dem Grundriss
+    if (D.altstadt) ALTSTADT.baue(K, P, py, STADTFORM, { sperre: sperre, kasten: G_sperreKasten, huelle: function (art) { return (K.huellen[art] = Kleber()); } });
     P.haeuser.forEach(function (Hs) {
+      if (Hs.stadt) return;                                       // die Stadthäuser stehen schon
       var hx = Hs.x, hz = Hs.z, dreh = Hs.dreh, hy = hoeheOhne(hx, hz) - 0.15, M = haus(K, hx, hy, hz, dreh, { b: Hs.b, t: Hs.t, stock: Hs.stock });
       var rr = Math.max(M.b, M.t) / 2;
       if (G_sperreKasten) G_sperreKasten(hx, hz, dreh, M.b, M.t);        // die Hauswand hält genau auf – auch an den Ecken
@@ -1283,6 +1302,8 @@ var LAND = (function () {
   }
 
   return {
+    // js/ausritt.js sagt, wo die Spielerin ist (an = 1): Dann werden Hauswände davor durchsichtig
+    blickFrei: function (x, y, z, an) { sichtU.value.set(x, y, z, an); }, dorfMaterial: dorfMat,
     schritt: schritt, hengstNah: hengstNah,
     GANG_TEMPO: [0, 3.3, 5.4, 9.0],          // Schritt, Trab, Galopp in m/s: auf dem Hof und draußen gleich (js/hof.js, js/ausritt.js)
     DZ: DZ, Q: Q, HOFR: HOFR, HOFSPERRE: HOFSPERRE, HOFTORE: HOFTORE, B: B, GESTUET: GESTUET, DOERFER: DOERFER, HOEFE: HOEFE, SEE: SEE, Kleber: Kleber,

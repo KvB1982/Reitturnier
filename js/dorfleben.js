@@ -111,11 +111,23 @@ var DORF = (function () {
         vor = nr;
       }
     });
-    M.knoten.forEach(function (a, i) { M.knoten.forEach(function (b, j) { if (j > i && a.S !== b.S && Math.hypot(a.x - b.x, a.z - b.z) < 7 && a.nach.indexOf(j) < 0) { a.nach.push(j); b.nach.push(i); } }); });
+    // die Gassen der Altstadt (js/altstadt.js): alle paar Meter ein Punkt. Hier geht man in der Mitte
+    (P.gassen || []).forEach(function (g) {
+      var S = { gasse: true }, vor = -1;
+      for (var i = 0; i < g.length - 1; i++) {
+        var l = Math.hypot(g[i + 1][0] - g[i][0], g[i + 1][1] - g[i][1]), n = Math.max(1, Math.round(l / 3));
+        for (var k = i ? 1 : 0; k <= n; k++) {
+          var nr = M.knoten.length; M.knoten.push({ x: g[i][0] + (g[i + 1][0] - g[i][0]) * k / n, z: g[i][1] + (g[i + 1][1] - g[i][1]) * k / n, breit: -1, S: S, nach: [] });
+          if (vor >= 0) { M.knoten[vor].nach.push(nr); M.knoten[nr].nach.push(vor); }
+          vor = nr;
+        }
+      }
+    });
+    M.knoten.forEach(function (a, i) { M.knoten.forEach(function (b, j) { if (j > i && a.S !== b.S && Math.hypot(a.x - b.x, a.z - b.z) < (a.S.gasse && b.S.gasse ? 2.2 : a.S.gasse || b.S.gasse ? 3.2 : 7) && a.nach.indexOf(j) < 0) { a.nach.push(j); b.nach.push(i); } }); });
     function naechster(x, z) { var best = -1, m = 1e9; M.knoten.forEach(function (k, i) { var e = Math.hypot(k.x - x, k.z - z); if (e < m) { m = e; best = i; } }); return best; }
     M.naechster = naechster;
     P.haeuser.forEach(function (H) {
-      var vor = H.t / 2 + 3.4, x = H.x + Math.sin(H.dreh) * vor, z = H.z + Math.cos(H.dreh) * vor;
+      var vor = H.t / 2 + (H.vor || 3.4), x = H.x + Math.sin(H.dreh) * vor, z = H.z + Math.cos(H.dreh) * vor;
       M.tueren.push({ x: x, z: z, haus: [H.x + Math.sin(H.dreh) * (H.t / 2 + 0.3), H.z + Math.cos(H.dreh) * (H.t / 2 + 0.3)], kurs: H.dreh, knoten: naechster(x, z) });
     });
     M.platzKnoten = naechster(px, pz);
@@ -175,6 +187,7 @@ var DORF = (function () {
     C.sperre(St.x, St.z, 1.5);
     C.sperre(St.x + Math.cos(St.kurs) * 1.1, St.z - Math.sin(St.kurs) * 1.1, 1.0); C.sperre(St.x - Math.cos(St.kurs) * 1.1, St.z + Math.sin(St.kurs) * 1.1, 1.0);
   }
+  function kugel(r, farbe, g, x, y, z, platt) { var k = BAU.walze(1, 1, 1, farbe, g, x, y, z, 3); k.geometry.dispose(); k.geometry = new THREE.SphereGeometry(r, 9, 6); k.scale.y = platt || 1; return k; }
   function schmuck(G, M, hoch) {
     var K = BAU.kasten, px = M.px, pz = M.pz, n, FARBEN = [0xe8413c, 0xf5c518, 0x2a6fd6, 0x3f8f3a, 0xe84393, 0xffffff];
     // Wimpelkette vom Maibaum zu vier Masten am Rand
@@ -189,9 +202,9 @@ var DORF = (function () {
     // Blumenkübel am Rand des Platzes
     for (n = 0; n < 8; n++) {
       var w = n / 8 * Math.PI * 2 + 0.4, bx2 = px + Math.cos(w) * 10.4, bz2 = pz + Math.sin(w) * 10.4;
-      BAU.walze(0.42, 0.34, 0.5, 0xb5651d, G, bx2, hoch + 0.25, bz2, 8);
-      for (var b = 0; b < 5; b++) K(0.2, 0.22, 0.2, FARBEN[(n + b) % 5], G, bx2 + Math.cos(b * 1.26) * 0.2, hoch + 0.62 + (b % 2) * 0.08, bz2 + Math.sin(b * 1.26) * 0.2);
-      K(0.5, 0.14, 0.5, 0x3f8f3a, G, bx2, hoch + 0.52, bz2);
+      BAU.walze(0.42, 0.32, 0.5, 0xb5651d, G, bx2, hoch + 0.25, bz2, 12); BAU.walze(0.46, 0.46, 0.07, 0xa0561a, G, bx2, hoch + 0.5, bz2, 12);
+      kugel(0.4, 0x3f8f3a, G, bx2, hoch + 0.56, bz2, 0.62);
+      for (var b = 0; b < 9; b++) { var bw = b * 2.4, br = b ? 0.17 + (b % 3) * 0.08 : 0; kugel(0.095, FARBEN[(n + (b % 2)) % 5], G, bx2 + Math.cos(bw) * br, hoch + 0.84 - br * 0.42, bz2 + Math.sin(bw) * br, 0.8); }
     }
     // Briefkasten und Anschlagtafel
     K(0.12, 1.1, 0.12, 0x555555, G, px - 1.5, hoch + 0.55, pz + 9.6); K(0.5, 0.6, 0.34, 0xf5c518, G, px - 1.5, hoch + 1.35, pz + 9.6);
@@ -228,7 +241,7 @@ var DORF = (function () {
   function baue(c) {
     C = c; doerfer = []; leute = []; tiere = []; gebaut = true;
     LAND.DOERFER.forEach(function (D) {
-      var M = plan(D), hoch = c.hoehe(M.px, M.pz) + 0.1, G = new THREE.Group(), lebt = new THREE.Group();
+      var M = plan(D), hoch = c.hoehe(M.px, M.pz) + (D.altstadt ? 0 : 0.1), G = new THREE.Group(), lebt = new THREE.Group();
       M.hoch = hoch;
       M.staende.forEach(function (St) { stand3d(G, St, hoch); });
       schmuck(G, M, hoch);
@@ -296,7 +309,7 @@ var DORF = (function () {
     var nah = Math.hypot(ix - E.x, iz - E.z);
     if (E.lage === 'drin') { E.warte -= dt; if (E.warte <= 0) { f.wurzel.visible = true; neuesZiel(E); } return; }
     // grüßen: stehen bleiben, herschauen, winken
-    if (nah < GRUSS_NAH && E.gruss <= 0 && E.lage !== 'gruesst' && !(E.ziel && E.ziel.art === 'bank' && E.lage === 'steht')) {
+    if (nah < GRUSS_NAH && !(typeof STADT !== 'undefined' && STADT.drin()) && E.gruss <= 0 && E.lage !== 'gruesst' && !(E.ziel && E.ziel.art === 'bank' && E.lage === 'steht')) {
       E.vorher = E.lage; E.lage = 'gruesst'; E.grussZeit = 2.2; E.gruss = 40 + Math.random() * 30;
       f.setzePose('winken');
       var name = GRUESSE[Math.floor(Math.random() * GRUESSE.length)], t = sprich(E.L.stimme, name);
