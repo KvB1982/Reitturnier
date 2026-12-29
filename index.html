@@ -18,52 +18,85 @@
   <div id="buehne"></div>
 
   <!-- ============ Menü: Spieler, Ankleiden, Turnier ============ -->
-  <div id="menue">
-    <h1>🐴 Reitturnier <span id="menueMuenzen"></span></h1>
-    <div class="zeile">
-      <div class="zeilenName">Wer spielt?</div>
-      <div class="knoepfe" id="profilZeile"></div>
+  <!-- Startbildschirm mit vier Seiten: start, kleider, sport, mehr (js/startbild.js). Dahinter lebt der Hof. -->
+  <div id="hofStill"></div>
+  <div id="menue" data-seite="start">
+    <h1>Reitturnier <small>Dein Leben auf dem Reiterhof</small></h1>
+
+    <div class="mseite" data-s="start">
+      <div class="sbOben"><div class="knoepfe" id="profilZeile"></div><span id="menueMuenzen"></span></div>
+      <div id="hofKarte"></div>
+      <button id="hofStart" class="gross" type="button">🏡 Auf den Hof</button>
+      <div class="sbNeben">
+        <button type="button" data-zeige="kleider"><b>👗</b>Kleider</button>
+        <button type="button" data-zeige="sport"><b>🏆</b>Turniere</button>
+        <button type="button" data-zeige="mehr"><b>⚙️</b>Einstellungen</button>
+      </div>
     </div>
-    <div class="zeile">
-      <div class="zeilenName">Was möchtest du spielen?</div>
-      <div class="knoepfe" id="modusWahl"></div>
-      <p class="hilfe" id="modusText"></p>
+
+    <div class="mseite" data-s="kleider">
+      <button class="zurueck" type="button" data-zeige="start">← Zurück</button>
+      <h2>👗 Kleiderschrank</h2>
+      <div class="zeile">
+        <div class="zeilenName">Wer reitet mit?</div>
+        <div class="knoepfe" id="spielerTabs"></div>
+        <input id="spielerName" type="text" maxlength="16" placeholder="Name" aria-label="Name des Spielers">
+      </div>
+      <div id="auswahl"></div>
     </div>
-    <div class="zeile">
-      <div class="zeilenName">Wer reitet mit?</div>
-      <div class="knoepfe" id="spielerTabs"></div>
-      <input id="spielerName" type="text" maxlength="16" placeholder="Name" aria-label="Name des Spielers">
+
+    <div class="mseite" data-s="sport">
+      <button class="zurueck" type="button" data-zeige="start">← Zurück</button>
+      <h2>🏆 Turniere und Sport</h2>
+      <p class="hilfe">Hier geht es ohne Umweg los. Mit deinem eigenen Pferd reitest du vom Hof aus.</p>
+      <div class="zeile">
+        <div class="knoepfe" id="modusWahl"></div>
+        <p class="hilfe" id="modusText"></p>
+      </div>
+      <div id="springZeilen">
+      <div class="zeile">
+        <div class="zeilenName">Es reiten mit</div>
+        <div class="knoepfe"><span id="werReitet"></span><button class="wahl" type="button" data-zeige="kleider">ändern</button></div>
+      </div>
+      <div class="zeile">
+        <div class="zeilenName">Parcours</div>
+        <div class="knoepfe" id="parcoursWahl"></div>
+      </div>
+      <div class="zeile">
+        <div class="zeilenName">Computergegner im Turnier</div>
+        <div class="knoepfe" id="gegnerZahl"></div>
+        <div class="knoepfe abstand" id="gegnerStufe"></div>
+      </div>
+      <div class="zeile">
+        <div class="zeilenName">Steuerung</div>
+        <div class="knoepfe spalte" id="steuerungWahl"></div>
+      </div>
+      <p class="hilfe" id="hilfeText"></p>
+      <div class="zeile">
+        <div class="zeilenName">Stadion</div>
+        <div class="knoepfe" id="stadionWahl"></div>
+      </div>
+      <div id="auswahlPferd"></div>
+      </div>
+      <div id="startKnoepfe">
+        <button id="modusStart" class="gross" type="button">Los geht's</button>
+        <button id="turnier" class="gross" type="button">🏆 Turnier starten</button>
+        <button id="training" class="zweit" type="button">Training (allein üben)</button>
+      </div>
     </div>
-    <div id="auswahl"></div>
-    <div id="springZeilen">
-    <div class="zeile">
-      <div class="zeilenName">Parcours</div>
-      <div class="knoepfe" id="parcoursWahl"></div>
-    </div>
-    <div class="zeile">
-      <div class="zeilenName">Computergegner im Turnier</div>
-      <div class="knoepfe" id="gegnerZahl"></div>
-      <div class="knoepfe abstand" id="gegnerStufe"></div>
-    </div>
-    <div class="zeile">
-      <div class="zeilenName">Steuerung</div>
-      <div class="knoepfe spalte" id="steuerungWahl"></div>
-    </div>
-    <div class="zeile">
-      <div class="zeilenName">Stadion</div>
-      <div class="knoepfe" id="stadionWahl"></div>
-    </div>
-    <div class="zeile">
-      <div class="zeilenName">Landschaft</div>
-      <div class="knoepfe" id="modellWahl"></div>
-    </div>
-    <p class="hilfe" id="hilfeText"></p>
-    </div>
-    <p class="hilfe dank">3D-Modelle: Pferd „Animated Rigged Horse With Saddle“ von Ayan, Hindernisse „Show jumping“ von Every 3D (beide Sketchfab, Lizenz CC BY 4.0). Geräusche: Freesound.org (Lizenz CC0), Liste in sounds/CREDITS.md. Musik: Freesound.org (Lizenz CC0), Liste in musik/CREDITS.md.</p>
-    <div id="startKnoepfe">
-      <button id="modusStart" class="gross" type="button">Los geht's</button>
-      <button id="turnier" class="gross" type="button">🏆 Turnier starten</button>
-      <button id="training" class="zweit" type="button">Training (allein üben)</button>
+
+    <div class="mseite" data-s="mehr">
+      <button class="zurueck" type="button" data-zeige="start">← Zurück</button>
+      <h2>⚙️ Einstellungen</h2>
+      <div class="zeile">
+        <div class="zeilenName">Wer spielt? Jedes Kind hat seinen eigenen Hof.</div>
+        <div class="knoepfe"><button id="profilKnopf" class="wahl" type="button">👤 Wechseln oder sichern</button></div>
+      </div>
+      <div class="zeile">
+        <div class="zeilenName">Landschaft</div>
+        <div class="knoepfe" id="modellWahl"></div>
+      </div>
+      <p class="hilfe dank">3D-Modelle: Pferd „Animated Rigged Horse With Saddle“ von Ayan, Hindernisse „Show jumping“ von Every 3D (beide Sketchfab, Lizenz CC BY 4.0). Geräusche: Freesound.org (Lizenz CC0), Liste in sounds/CREDITS.md. Musik: Freesound.org (Lizenz CC0), Liste in musik/CREDITS.md.</p>
     </div>
   </div>
 
@@ -130,7 +163,7 @@
     </div>
   </div>
 
-  <div id="laden">Pferd wird gesattelt …</div>
+  <div id="laden"><b>Reitturnier</b><span>Der Hof wacht auf …</span></div>
 
   <script src="js/three.min.js"></script>
   <script src="js/gltf-lader.js"></script>
@@ -227,6 +260,7 @@
   <script src="js/insel.js"></script>
   <script src="js/inselgaeste.js"></script>
   <script src="js/technik.js"></script>
+  <script src="js/startbild.js"></script>
   <script src="js/spiel.js"></script>
   <script>
     // Zum Home-Bildschirm hinzugefügt: Dateien merken, damit das Spiel auch ohne Internet läuft (nicht in der App nötig).

@@ -123,7 +123,9 @@ button { font-family: inherit; cursor: pointer; }
   #hud { flex-wrap: wrap; }
 }
 
-#laden { position: fixed; left: 16px; bottom: 16px; background: rgba(255, 250, 240, 0.92); border-radius: 12px; padding: 8px 14px; font-size: 15px; pointer-events: none; }
+/* Ladebild: ein Bild vom Hof über den ganzen Bildschirm, bis der echte Hof fertig gebaut ist */
+#laden { position: fixed; z-index: 60; top: calc(0px - var(--rand-o)); right: calc(0px - var(--rand-r)); bottom: calc(0px - var(--rand-u)); left: calc(0px - var(--rand-l)); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding-bottom: 9vh; background: #9fd3f0 url(../icons/startbild.webp) center / cover no-repeat; color: #fff; text-shadow: 0 2px 10px rgba(40, 20, 0, 0.75); font-size: 19px; }
+#laden b { font-size: 46px; }
 .hilfe.dank { font-size: 11px; color: #9a8a76; margin-top: 8px; }
 
 /* Auf Touch-Geraeten wird gewischt, die Pfeilknoepfe braucht es dort nicht */
@@ -362,6 +364,8 @@ body.foto #tanzTafel { display: none; }
 #planChip .weg { float: right; margin-left: 8px; }
 #planChip.leer { display: none; }
 body.am-tisch #planChip, body.foto #planChip, body.mit-rede #planChip, body.zuschauer #planChip, body.welt-fahrt #planChip, body.welt-dressur #planChip { display: none; }
+/* Der Plan-Knopf gehört auf den Hof und nach draußen, nicht ins Menü und nicht in den Turniersport */
+body:not(.im-welt) #planChip { display: none; }
 .uhrwahl { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 10px 0 6px; font-size: 24px; color: #7a3b12; }
 .uhrwahl b { min-width: 130px; }
 .uhrwahl button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: #e0a52e; color: #fff; font-family: inherit; font-size: 28px; font-weight: 700; line-height: 1; cursor: pointer; }
@@ -414,3 +418,48 @@ body.foto #festText { display: none; }
 .gebwahl { display: flex; justify-content: center; gap: 8px; margin: 6px 0; }
 .gebwahl select { min-height: 44px; padding: 4px 12px; border-radius: 12px; border: 2px solid #d9b98a; background: #fff; color: #3a2a1c; font: inherit; }
 #gebBild { max-height: 46vh; object-fit: contain; }
+
+/* ---------- Startbildschirm (js/startbild.js) ----------
+   Seite „start“: Karten schweben über dem Bild vom Hof. Die anderen Seiten sind wie früher eine helle Leiste rechts. */
+.mseite { display: none; }
+#menue[data-seite="start"] .mseite[data-s="start"], #menue[data-seite="kleider"] .mseite[data-s="kleider"],
+#menue[data-seite="sport"] .mseite[data-s="sport"], #menue[data-seite="mehr"] .mseite[data-s="mehr"] { display: block; }
+#hofStill { display: none; }
+body.im-menue[data-hofbild="still"]:not([data-startseite="sport"]) #hofStill { display: block; position: fixed; top: calc(0px - var(--rand-o)); right: calc(0px - var(--rand-r)); bottom: calc(0px - var(--rand-u)); left: calc(0px - var(--rand-l)); background: url(../icons/startbild.webp) 35% center / cover no-repeat; }
+#menue h1 { position: fixed; pointer-events: auto; left: 26px; top: 20px; font-size: 54px; line-height: 1; color: #fffaf0; text-shadow: 0 3px 0 #7a3b12, 0 5px 16px rgba(60, 25, 0, 0.55); }
+#menue h1 small { display: block; margin-top: 9px; font-size: 19px; text-shadow: 0 1px 0 #7a3b12, 0 2px 8px rgba(60, 25, 0, 0.7); }
+#menue:not([data-seite="start"]) h1 { display: none; }
+#menue h2 { margin: 6px 0 10px; font-size: 24px; color: #7a3b12; }
+.zurueck { border: none; background: #f3e4c8; color: #7a3b12; font-weight: bold; font-size: 16px; padding: 10px 16px; border-radius: 14px; }
+#menue[data-seite="start"] { background: none; box-shadow: none; display: flex; align-items: flex-end; pointer-events: none; padding-bottom: calc(26px + var(--rand-u)); }
+#menue[data-seite="start"] > .mseite { width: 100%; pointer-events: auto; }
+.im-spiel #menue[data-seite="start"], .im-warten #menue[data-seite="start"], .im-ehrung #menue[data-seite="start"], .im-welt #menue[data-seite="start"] { display: none; }
+.sbOben { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.sbOben .wahl, .sbOben #menueMuenzen { background: rgba(255, 250, 240, 0.95); border: none; border-radius: 16px; padding: 9px 15px; font-size: 16px; font-weight: bold; box-shadow: 0 3px 10px rgba(60, 30, 0, 0.25); margin: 0; }
+#hofKarte { background: rgba(255, 250, 240, 0.95); border-radius: 20px; padding: 15px 18px 13px; box-shadow: 0 6px 20px rgba(60, 30, 0, 0.28); }
+#hofKarte p { margin: 6px 0 2px; font-size: 16px; line-height: 1.4; }
+.sbGruss { font-size: 23px; font-weight: bold; color: #7a3b12; }
+.sbTag { margin: 3px 0 7px; font-size: 15px; color: #7d6750; }
+.sbZeile { display: flex; gap: 9px; align-items: center; padding: 6px 0; border-top: 1px solid #eadcc2; font-size: 16px; }
+.sbZeile span { font-size: 21px; width: 27px; text-align: center; }
+.sbZeile i { font-style: normal; color: #b06a2c; font-weight: bold; white-space: nowrap; }
+#hofStart { font-size: 26px; padding: 18px; }
+.sbNeben { display: flex; gap: 9px; margin-top: 16px; }
+.sbNeben button { flex: 1; min-width: 0; padding: 9px 2px; border: none; border-radius: 16px; background: rgba(255, 250, 240, 0.95); color: #3a2a1c; font-size: 14px; box-shadow: 0 3px 10px rgba(60, 30, 0, 0.25); }
+.sbNeben b { display: block; font-size: 25px; line-height: 1.25; font-weight: normal; }
+#werReitet { align-self: center; font-size: 15px; }
+@media (max-width: 760px) {
+  #menue h1 { left: 0; right: 0; top: 16px; text-align: center; font-size: 42px; }
+  #menue h1 small { font-size: 16px; margin-top: 7px; }
+  #menue[data-seite="start"] { height: auto; max-height: 72%; padding-bottom: calc(16px + var(--rand-u)); }
+  .sbNeben { margin-top: 14px; }
+}
+/* iPhone quer: wenig Höhe, alles etwas kleiner */
+@media (max-height: 500px) and (min-width: 761px) {
+  #menue { width: calc(350px + var(--rand-r)); }
+  #menue h1 { font-size: 36px; top: 14px; } #menue h1 small { font-size: 14px; margin-top: 5px; }
+  #menue[data-seite="start"] { padding-top: 8px; padding-bottom: calc(10px + var(--rand-u)); }
+  #hofKarte { padding: 9px 14px 7px; } .sbGruss { font-size: 18px; } .sbTag { font-size: 13px; margin: 2px 0 4px; } .sbZeile { font-size: 14px; padding: 3px 0; } .sbZeile span { font-size: 17px; }
+  .sbOben { margin-bottom: 6px; } .sbOben .wahl, .sbOben #menueMuenzen { padding: 6px 12px; font-size: 14px; }
+  #hofStart { font-size: 20px; padding: 10px; margin-top: 8px; } .sbNeben { margin-top: 11px; } .sbNeben { gap: 6px; } .sbNeben button { padding: 7px 0; font-size: 12px; } .sbNeben b { display: inline; font-size: 14px; margin-right: 3px; }
+}

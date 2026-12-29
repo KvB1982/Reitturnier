@@ -80,6 +80,7 @@ var BAU = (function () {
     var b = textBild(text, opt);
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: b.textur, depthTest: opt.immerSichtbar ? false : true, transparent: true }));
     s.scale.set(hoehe * b.seiten, hoehe, 1);
+    s.userData.text = true; s.layers.set(BAU.schildEbene || 0);      // das Startbild blendet Schildchen so aus (js/startbild.js)
     return s;
   }
   // feste Tafel (z.B. an einer Wand oder auf zwei Pfosten)

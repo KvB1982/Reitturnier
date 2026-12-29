@@ -68,6 +68,8 @@ async function neueSeite(browser) {
 async function starte(p, w) {
   // Auf die Insel kommt man nur mit der Fähre vom Hafen im Ausritt: hier gleich an Bord
   if (w === 'insel') return p.evaluate(() => WELTEN.insel.start({ pferd: PFERDE.alle()[0], mitPferd: true, zurueck: { hof: true } }));
+  if (w === 'hof') return p.click('#hofStart');
+  await p.click('.mseite[data-s=start] [data-zeige=sport]');
   await p.evaluate(name => { const k = [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes(name)); if (!k) throw new Error('Knopf fehlt: ' + name); k.click(); }, KNOPF[w]);
   await p.click(w === 'springen' ? '#training' : '#modusStart');
 }

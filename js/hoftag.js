@@ -240,7 +240,7 @@ var HOFTAG = (function () {
     // Flugbahn für geworfenen Mist und Futter
     for (i = 0; i < 5; i++) { var f = BAU.netz(new THREE.DodecahedronGeometry(0.13, 0), 0x4a3320, szene); f.visible = false; flieger.push({ m: f, t: 9 }); }
     // Pferdeäpfel auf dem Hof
-    HOFMIST_ORTE.forEach(function (o) { var m = BAU.netz(new THREE.DodecahedronGeometry(0.17, 0), 0x4a3320, szene, o[0], 0.12, o[1]); m.scale.y = 0.6; m.visible = false; hofMist.push(m); });
+    HOFMIST_ORTE.forEach(function (o) { var m = BAU.netz(new THREE.DodecahedronGeometry(0.17, 0), 0x4a3320, szene, o[0], 0.12, o[1]); m.name = 'hofmist'; m.scale.y = 0.6; m.visible = false; hofMist.push(m); });
     if (typeof d.hofMist !== 'number') d.hofMist = 2;
     zeigeHofMist();
   }
@@ -935,7 +935,7 @@ var HOFTAG = (function () {
   }
 
   return {
-    baue: baue, nebenher: nebenher, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
+    baue: baue, nebenher: nebenher, zeigeBello: function (v) { if (bello) bello.g.visible = v; }, imHaus: imHaus, zeigeDach: function (v) { if (hausDach) hausDach.visible = v; }, aktionen: aktionen, schritt: schritt,
     zaehle: zaehle, nacht: nacht, neuerTag: neuerTag, aufgabenHtml: aufgabenHtml, schlafe: schlafe, blende: blende, zeigeAufgaben: zeigeAufgaben, zeigeZimmer: zeigeZimmer,
     schiebt: function () { return !!schiebt(); }, loslassen: function () { stelleKarreAb(); stelleGabelWeg(true); },
     pose: function () { return schaufelZeit > 0 ? 'schaufeln' : schiebt() ? 'schieben' : gabel && gabel.inHand ? 'gabel' : null; },

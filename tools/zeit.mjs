@@ -22,8 +22,7 @@ p.on('pageerror', e => fehler.push(String(e.stack || e).slice(0, 400)));
 await p.addInitScript(() => localStorage.setItem('reitturnier_hof', JSON.stringify({ begruesst: true, neuigkeiten6: true, neuigkeiten7: true, neuigkeiten8: true, neuigkeiten9: true, neues: { garten: true, heuhotel: true, geburtstag: true }, tag: 1, stunde: 7.5, wetter: 'sonne', wetterRest: 9999 })));
 await p.goto(seite);
 await p.waitForFunction(() => window.SPIEL && window.TECHNIK && document.getElementById('laden').style.display === 'none', null, { timeout: 120000 });
-await p.evaluate(() => { [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes('Pferdehof')).click(); });
-await p.click('#modusStart');
+await p.click('#hofStart');
 await p.waitForTimeout(9000);
 // Das Spiel selbst anhalten und von Hand weiterdrehen: vor(Sekunden) rechnet Hof und Uhr, liefert die vergangenen Spielstunden
 await p.evaluate(() => {
