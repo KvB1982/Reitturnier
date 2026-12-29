@@ -27,7 +27,7 @@ var MODELLE3D = (function () {
       new THREE.GLTFLoader().parse(puffer(daten[name]), '', function (g) {
         daten[name] = null;
         var kiste = new THREE.Box3().setFromObject(g.scene), mitte = kiste.getCenter(new THREE.Vector3()), masse = kiste.getSize(new THREE.Vector3());
-        g.scene.position.set(-mitte.x, -kiste.min.y, -mitte.z);
+        if (!g.scene.getObjectByName('genau')) g.scene.position.set(-mitte.x, -kiste.min.y, -mitte.z);      // „genau“ = schon an der richtigen Stelle gebaut (tools/wagen)
         g.scene.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         var huelle = new THREE.Group(); huelle.add(g.scene);
         fertig[name] = { szene: huelle, masse: masse };

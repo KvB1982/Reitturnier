@@ -124,7 +124,7 @@ WELTEN.hof = (function () {
     var ctx = { szene: szene, waende: waende, kreise: kreise, ORT: ORT, S: S, pferde: pferde, herde: herde, karte: karte, zeigeZustand: zeigeZustand,
       frei: function () { KERN.schliesseKarte(); modus = 'frei'; }, setzeModus: function (m, wer) { modus = m; if (m === 'tisch') buehne = wer || TISCH; },      // 'tisch' = eine Szene mit fester Kamera (Essen, Tisch decken, Backen); wer = das Programm, das sie spielt
       inBoxVon: inBoxVon, inBox: inBox, maedchen: maedchen, boxen: boxen, fuettereWagen: fuettereWagen, mistModell: function () { return orte.mistModell; }, zeigeMeins: zeigeMeins, setzeKamera: function (k, weich) { kamFest = k; if (!weich) kamSprung = true; }, kamera: function () { return kamera; }, zeigeWerkzeug: zeigeWerkzeug, haltFinger: function (an) { API.ohneKnueppel = an; KERN.stoppeFinger(); }, bringeHeim: bringeHeim,
-      losreiten: function (welt, ort, opt) { losreiten(welt, ort, opt); }, steigeAb: function (still) { steigeAb(still); }, stellePferd: stellePferd };
+      losreiten: function (welt, ort, opt) { losreiten(welt, ort, opt); }, nimm: function (P) { nimm(P); }, aufKoppel: aufKoppel, steigeAb: function (still) { steigeAb(still); }, stellePferd: stellePferd };
     HOFLEBEN.baue(ctx);
     STURM.baueHof(ctx);
     HOFTAG.baue(ctx);
@@ -754,6 +754,7 @@ WELTEN.hof = (function () {
       } }]);
   }
   function inBox(P) {
+    if (P.gast) { PAPA.heim(P); return; }                  // Das Papa-Pferd hat keine Box, sondern seine Koppel (js/papa.js)
     var b = P.box;
     P.ort = 'box'; P.x = b.xc; P.z = b.zc + b.v * 0.9; P.kurs = Math.PI / 2; P.tempo = 0; P.gang = 'steh';
     P.hoch = 0; P.nick = 0; P.sprungQ = -1;
@@ -763,6 +764,7 @@ WELTEN.hof = (function () {
   function zeigeZustand(P, alles) {
     var st = P.st, b = P.box;
     if (alles) { P.tier.setzeSchmutz(st.schmutz); P.tier.setzeAusruestung(st.ausruestung); }
+    if (P.gast) return;                                    // keine Box, kein Boxenschild
     b.stroh.setze(st.stroh);
     b.hafer.visible = (st.hafer || 0) > 0; b.heu.visible = (st.heu || 0) > 0;
     // Mistaepfel in der Box
@@ -791,6 +793,7 @@ WELTEN.hof = (function () {
 
   function bewegePferde(dt) {
     pferde.forEach(function (P) {
+      if (P.ort === 'papa' || P.ort === 'wagen') { if (P.seil) P.seil.weg(); return; }      // Das Papa-Pferd auf seiner Koppel oder im Anhänger bewegt js/papa.js
       if (P.ort === 'fort') { P.tier.wurzel.visible = false; return; }       // ausgerissen (js/ausreisser.js): nicht auf dem Hof
       var t = P.tier, alt = { x: P.x, z: P.z };
       // Ein Pferd, das gerade ein Hofkind hat (ort 'kind'), macht das, was in kindArt steht: an der Hand gehen, Longe, Weide …
@@ -1020,6 +1023,7 @@ WELTEN.hof = (function () {
     if (Math.random() < 0.4) return null;
     var schlimm = null, wert = 0.55, was = '';
     pferde.forEach(function (P) {
+      if (P.gast) return;
       if (P.st.hunger > wert) { wert = P.st.hunger; schlimm = P; was = ' hat Hunger!'; }
       if (P.st.schmutz > wert) { wert = P.st.schmutz; schlimm = P; was = ' ist ganz schmutzig!'; }
       if (P.st.mist > wert + 0.1) { wert = P.st.mist; schlimm = P; was = ': Die Box muss gemistet werden!'; }
@@ -1127,7 +1131,7 @@ WELTEN.hof = (function () {
     if (modus !== 'frei' || S.reitet) return null;
     if (S.fuehrt) return S.fuehrt;
     var best = null, bd = 2.6;
-    pferde.forEach(function (P) { if (P.ort !== 'weide' && P.ort !== 'baum') return; var e = Math.hypot(P.x - S.x, P.z - S.z); if (e < bd) { bd = e; best = P; } });
+    pferde.forEach(function (P) { if (P.ort !== 'weide' && P.ort !== 'baum' && !PAPA.erreichbar(P)) return; var e = Math.hypot(P.x - S.x, P.z - S.z); if (e < bd) { bd = e; best = P; } });
     return best;
   }
   function imStall() { return (S.x > STALL.x0 - 1 && S.x < STALL.x1 + 1 && S.z > STALL.z0 - 1 && S.z < STALL.z1 + 1) || HOFTAG.imHaus(S.x, S.z) || !!HAEUSER.imHaus(S.x, S.z) || STALLBAU.imFluegel(S.x, S.z); }
@@ -1383,7 +1387,8 @@ WELTEN.hof = (function () {
         else if (!P && !HOFTAG.schiebt() && !HOFTAG.hatGabel()) vor(B.x, B.z, 9, '🧽 ' + B.def.name + ' pflegen', function () { PFLEGE.start(API, B); });
       }
     } else if (P && Math.abs(S.z) < STALL.gang && S.x > STALL.x0 && S.x < 0) {
-      vor(P.box.xc, P.box.zVorn, 2.2, null, null, P.def.name + ' wohnt in dieser Box. Geh hinein, um ' + P.def.name + ' abzustellen.');
+      if (P.gast) vor(S.x, S.z, 9, null, null, P.def.name + ' ist zu Besuch und hat hier keine Box. Er wohnt auf der Papa-Koppel westlich vom Stall.');
+      else vor(P.box.xc, P.box.zVorn, 2.2, null, null, P.def.name + ' wohnt in dieser Box. Geh hinein, um ' + P.def.name + ' abzustellen.');
     }
     // Vorratsraum
     if (S.z < -STALL.gang && S.z > STALL.z0 && S.x > 0 && S.x < STALL.x1 && !HOFTAG.schiebt() && !HOFTAG.hatGabel()) {
@@ -1410,7 +1415,8 @@ WELTEN.hof = (function () {
     else if (P && ZUCHT.schont(P)) vor(ORT.maschine.tor[0], ORT.maschine.tor[1], 3, null, null, P.def.name + ' wird geschont und geht heute nicht in die Schrittmaschine.');
     else tor(ORT.maschine.tor, 3, 'In die Schrittmaschine stellen', function () { stelleAb(P, 'maschine'); });
     var aufWeide = pferde.filter(function (p) { return p.ort === 'weide'; });
-    if (P) vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, '🌿 ' + P.def.name + ' auf die Weide lassen', function () { stelleAb(P, 'weide'); });
+    if (P && P.gast) PAPA.weideTor(vor, ORT.weide.tor);
+    else if (P) vor(ORT.weide.tor[0], ORT.weide.tor[1], 3, '🌿 ' + P.def.name + ' auf die Weide lassen', function () { stelleAb(P, 'weide'); });
     else if (aufWeide.length) {
       var naechstes = aufWeide.sort(function (a, c) { return Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(c.x - S.x, c.z - S.z); })[0];
       vor(naechstes.x, naechstes.z, 2.6, naechstes.def.name + ' von der Weide holen', function () { nimm(naechstes); });
@@ -1425,7 +1431,7 @@ WELTEN.hof = (function () {
     REITSCHULE.aktionen(vor, S, P);                    // Reitstunde rufen, beim Halftern helfen, beginnen
     FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); }, function () {
       HOFTAG.loslassen(); trage(null); KERN.schliesseKarte(); modus = 'frei';
-      WELTEN.fahrt.start({ hof: true, pferde: pferde.map(pferdDaten), zurueck: function (erg) {
+      WELTEN.fahrt.start({ hof: true, pferde: auswahl().map(pferdDaten), zurueck: function (erg) {
         var d = erg && erg.durch; HOFTAG.vergeht(d && typeof d === 'object' ? Math.min(0.5, (erg.dauer || 0) / UHR.sekProStunde) : erg ? 0.5 : 0);
         API.start({ zurueckVon: d ? 'ausritt' : 'fahrt', durch: d });
       } });
@@ -1473,7 +1479,8 @@ WELTEN.hof = (function () {
     P.tier.setzeKopfTief(0); P.blick = 0;
     S.fuehrt = P;
     trage(null);
-    STAND.daten.gewaehlt = P.def.id; STAND.speichere();
+    if (!P.gast) STAND.daten.gewaehlt = P.def.id;
+    STAND.speichere();
     KERN.ton(660, 0.1, 'triangle', 0.15);
   }
   function stelleAb(P, wohin) {
@@ -1532,6 +1539,8 @@ WELTEN.hof = (function () {
     return '<div class="details"><b>' + d.name + '</b>, ' + d.art + '<br>Tempo ' + sterne(d.tempo) + ' · Springen ' + sterne(d.sprung) + ' · Ausdauer ' + sterne(d.ausdauer) +
       '<br>Laune ' + REITEN.messer(STAND.laune(d.id)) + (STAND.laune(d.id) < 0.5 ? '<br><small>' + d.name + ' ist nicht gut gelaunt. Putzen und Füttern hilft!</small>' : '') + '</div>';
   }
+  // Diese Pferde stehen unterwegs zur Wahl. Das Papa-Pferd ist nur dabei, wenn man mit ihm losreitet.
+  function auswahl(mit) { return pferde.filter(function (P) { return !P.gast || P === mit; }); }
   function losreiten(welt, ort, opt) {
     if (S.reitet) steigeAb(true);
     var P = S.fuehrt;
@@ -1560,7 +1569,7 @@ WELTEN.hof = (function () {
     }
     if (welt === 'springen') KERN.springen({ turnier: !!opt.turnier, pferd: daten, zurueck: zurueck });
     else {
-      var o = { pferd: daten, zurueck: zurueck, turnier: !!opt.turnier, hof: true, pferde: pferde.map(pferdDaten) };
+      var o = { pferd: daten, zurueck: zurueck, turnier: !!opt.turnier, hof: true, pferde: auswahl(P).map(pferdDaten) };
       for (var k in (opt.extra || {})) o[k] = opt.extra[k];
       WELTEN[welt].start(o);
     }
@@ -1610,7 +1619,7 @@ WELTEN.hof = (function () {
     REITSCHULE.alleHeim(); HOFKINDER.alleHeim(); FERIEN.alleHeim();               // die Hofkinder haben ihre Pferde selbst weggebracht
     if (HOFLEBEN.fohlenHeim()) namen.push(STAND.daten.fohlen.name || 'das Fohlen');
     if (S.reitet) steigeAb(true);
-    pferde.forEach(function (P) { if (P !== mit && P.ort !== 'box' && P.ort !== 'fort') { namen.push(P.def.name); inBox(P); } });
+    pferde.forEach(function (P) { if (P !== mit && P.ort !== 'box' && P.ort !== 'fort' && P.ort !== 'papa') { namen.push(P.def.name); inBox(P); } });
     S.fuehrt = mit; orte.longePferd = null;
     return namen;
   }
@@ -1924,12 +1933,12 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     KALENDERSEITEN.chip();
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
-    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || REITSCHULE.marke() || KRANKENWAGEN.marke() || LOTTETURNIER.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || INSELGAESTE.marke() || EREIGNISSE.marke() || REITSCHULE.leiseMarke() : null;
+    var EM = modus === 'frei' ? AUSREISSER.marke() || DIEBSTAHL.marke() || NACHT.marke() || REITSCHULE.marke() || KRANKENWAGEN.marke() || LOTTETURNIER.marke() || FERIEN.marke() || MALBILD.marke() || ZUCHT.marke() || STALLBAU.marke() || INSELGAESTE.marke() || PAPA.marke() || EREIGNISSE.marke() || REITSCHULE.leiseMarke() : null;
     if (EM && !marke) { marke = BAU.schwebeText('❗', 0.55, { schrift: 60, immerSichtbar: true }); marke.renderOrder = 6; szene.add(marke); }
     if (marke) { marke.visible = !!EM; if (EM) marke.position.set(EM.x, (EM.art === 'person' ? 2.75 : 1.1) + Math.sin(zeit * 4) * 0.12, EM.z); }
     orte.zeiger.visible = !!(aktion && aktion.text);

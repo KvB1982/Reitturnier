@@ -361,7 +361,7 @@ body.foto #tanzTafel { display: none; }
 #planChip small { display: block; font-size: 12px; font-weight: 500; opacity: 0.8; }
 #planChip .weg { float: right; margin-left: 8px; }
 #planChip.leer { display: none; }
-body.am-tisch #planChip, body.foto #planChip, body.mit-rede #planChip, body.zuschauer #planChip { display: none; }
+body.am-tisch #planChip, body.foto #planChip, body.mit-rede #planChip, body.zuschauer #planChip, body.welt-fahrt #planChip { display: none; }
 .uhrwahl { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 10px 0 6px; font-size: 24px; color: #7a3b12; }
 .uhrwahl b { min-width: 130px; }
 .uhrwahl button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: #e0a52e; color: #fff; font-family: inherit; font-size: 28px; font-weight: 700; line-height: 1; cursor: pointer; }

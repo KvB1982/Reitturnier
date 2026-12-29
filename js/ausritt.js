@@ -2610,6 +2610,7 @@ WELTEN.ausritt = (function () {
       mitPferd = !opt.ohnePferd && !nacht; mitFreundin = (mitPferd && !wieHof) || nacht;
       // alle Hofpferde stehen zur Wahl; geritten wird das mitgebrachte (oder das zuletzt gewählte)
       alle = PFERDE.mitFluegel().filter(function (def) { return !INSELGAESTE.fort(def.id); }).map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
+      if (opt.pferd && opt.pferd.def && !alle.some(function (p) { return p.id === opt.pferd.id; })) alle.push(opt.pferd);      // ein Gast, zum Beispiel das Papa-Pferd (js/papa.js)
       var wunsch = opt.pferd ? opt.pferd.id : STAND.daten.gewaehlt;
       mein = alle.filter(function (p) { return p.id === wunsch; })[0] || alle[0];
       startId = mein.id;
