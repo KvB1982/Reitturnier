@@ -78,6 +78,7 @@ WELTEN.hof = (function () {
 
     // Boden
     // die Wiese des Hofs; rundherum geht das große Land weiter (js/land.js, gebaut in js/hoftag.js)
+    baueFigur.boden = function (w) { return w.parent === szene && w.position.y === 0 ? bodenHoehe(w.position.x, w.position.z) : 0; };      // für die Füße aller Leute auf dem Hof
     var HR = LAND.HOFR, wiese = BAU.netz(new THREE.PlaneGeometry(HR.x1 - HR.x0 + 4, HR.z1 - HR.z0 + 4), 0x7cc35a, szene, (HR.x0 + HR.x1) / 2, 0, (HR.z0 + HR.z1) / 2 + LAND.DZ);
     wiese.rotation.x = -Math.PI / 2; wiese.castShadow = false; NATUR.koernig(wiese.material);
     function flaeche(x0, z0, x1, z1, farbe, y) {
@@ -297,7 +298,6 @@ WELTEN.hof = (function () {
     for (var st = 0; st < 3; st++) tribAlt.push(BAU.kasten(18, 0.5, 1.2, 0xb9b2a4, szene, 37, 0.25 + st * 0.5, 34.2 + st * 1.2));
     waende.push([28, 33.6, 46, 38.6]);
     [31, 37, 43].forEach(function (tx, i) { MODELLE3D.setze('tribuene', szene, { x: tx, z: 36.1, dreh: Math.PI / 2, masse: [5.0, 4.2, 5.9], statt: i ? [] : tribAlt }); });
-    [[25.5, 34.6, Math.PI / 2], [48.5, 34.6, Math.PI / 2], [54.2, 17, Math.PI], [54.2, 27, Math.PI]].forEach(function (z) { MODELLE3D.setze('zuschauer', szene, { x: z[0], z: z[1], dreh: z[2], hoehe: 1.75 }); });
     MODELLE3D.setze('richter', szene, { x: 54.6, z: 22, dreh: -Math.PI / 2, hoehe: 3.0 }); kreise.push([54.6, 22, 1.3, 0, 0]);
     ['#e5412d', '#f1c40f', '#1f6fd0', '#27ae60', '#e84393'].forEach(function (f, i) { var fl = BAU.flagge(f, 3.4); fl.position.set(24 + i * 6.5, 0, 11.4); szene.add(fl); });
 
@@ -383,6 +383,8 @@ WELTEN.hof = (function () {
     wiesentor(RX0, twz, 1); wiesentor(RX1, toz, -1);
     var wt1 = BAU.wegweiser('🌼 Zu den Wiesen', { hoehe: 0.7, fuss: 1.9 }); wt1.position.set(RX0 + 2.2, 0, twz + 4.4); wt1.rotation.y = Math.PI / 2; szene.add(wt1);
     var wt2 = BAU.wegweiser('🌲 Zum großen Wald', { hoehe: 0.7, fuss: 1.9 }); wt2.position.set(RX1 - 2.2, 0, toz + 4.4); wt2.rotation.y = -Math.PI / 2; szene.add(wt2);
+    // am Südtor: So geht es zum Hafen (js/hafen.js). Wer davorsteht, kann sich den Weg erklären lassen.
+    szene.add(HAFEN.schild(HAFENSCHILD[0], 0, HAFENSCHILD[1], [0, HAFENSCHILD[1]]));
     bauePutzplatz();
 
     // Baeume rundherum, Blumen, Baenke, Heuballen
@@ -884,7 +886,7 @@ WELTEN.hof = (function () {
       // Hufschlag, wenn auf der Koppel getrabt oder galoppiert wird
       if (P.ort !== 'kind' && (art === 'geritten' || art === 'weide') && P.tempo > 2.7 && !(P.hoch > 0.05) && Math.floor(phaseAlt / Math.PI) !== Math.floor(P.phase / Math.PI) && Math.hypot(P.x - S.x, P.z - S.z) < 25) SOUND.boden(hufBoden(P.x, P.z)), KERN.huf(art === 'geritten' ? 0.13 : 0.06, 190 + (Math.floor(P.phase / Math.PI) % 2) * 40);
       // hoch, nick und sprungQ setzt hofkinder.js, wenn das Pferd über ein Hindernis springt
-      t.wurzel.position.set(P.x, P.hoch || 0, P.z);
+      t.wurzel.position.set(P.x, (P.hoch || 0) + bodenHoehe(P.x, P.z), P.z);
       t.wurzel.rotation.y = P.kurs;
       if (P.nick !== undefined) t.koerper.rotation.x = P.nick;
       t.bewege(P.gang, P.phase, 1, P.sprungQ >= 0 ? P.sprungQ : -1, dt);
@@ -1032,6 +1034,20 @@ WELTEN.hof = (function () {
     if (x > STALL.x0 && x < STALL.x1 && z > STALL.z0 && z < STALL.z1) return 'stein';
     if (drin(ORT.training.platz) || drin(ORT.turnier.platz) || Math.hypot(x - ORT.longe.mitte[0], z - ORT.longe.mitte[1]) < ORT.longe.r) return 'sand';
     return HUF_KIES.some(drin) ? 'weg' : 'gras';
+  }
+  // Wie hoch liegt der Boden hier? Kies, Sand, Dielen, Pflaster und Stroh sind dünne Schichten, die etwas über der Wiese (Höhe 0) liegen.
+  // Danach richten sich alle Füße und Hufe auf dem Hof (js/figur.js, stelleAufBoden). Ein neuer Raum oder ein dicker Belag ist eine Zeile in BELAG.
+  var HAFENSCHILD = [-7.4, 45.5];                          // das Schild „Zum Hafen“ am Südtor
+  var BELAG = [[8.9, -21, 17.1, -13.8, 0.036],      // das eigene Zimmer mit seinen Teppichen
+    [26.35, -8.3, 30.85, -4.7, 0.065],              // Steinboden der Schmiede
+    [-16, 2, -12.2, 6.2, 0.04],                     // Stroh in der Fohlenbox
+    [37, -26, 51, -17.85, 0.044], [38.4, -3.3, 49.6, 3.7, 0.044],      // Bauernhaus, Gästehaus mit Veranda
+    [2.2, 1.9, 7.6, 6.3, 0.046], [2.2, -6.3, 7.6, -1.9, 0.046],      // Reitladen und Vorratsraum im Stall
+    [-20.1, -13.7, -13.9, -8.3, 0.146]];            // Betonplatte vom Misthaufen
+  function bodenHoehe(x, z) {
+    for (var i = 0; i < BELAG.length; i++) { var b = BELAG[i]; if (x > b[0] && x < b[2] && z > b[1] && z < b[3]) return b[4]; }
+    if (x > STALL.x0 - 0.3 && x < STALL.x1 + 0.3 && z > STALL.z0 && z < STALL.z1) return 0.034;
+    return 0.014;
   }
   function stoss(o, r) {
     var i, w;
@@ -1886,6 +1902,7 @@ WELTEN.hof = (function () {
       if (nahe) zw.push({ text: '💬 Mit ' + nahe.name + ' reden', tun: (function (id) { return function () { REDEN.starte(id); }; })(nahe.id) });
       var AT = amBaum(); if (AT) zw.push({ text: '🪢 Anbinden', tun: function () { bindeAn(S.fuehrt, AT); } });
       zw = zw.concat(KRANKENWAGEN.zweit(), LOTTETURNIER.zweit(), REITSCHULE.zweit(), HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit(), PAPA.zweit());
+      if (Math.hypot(S.x - HAFENSCHILD[0], S.z - HAFENSCHILD[1]) < 4) zw.push({ text: '⛴️ Wie komme ich zum Hafen?', tun: function () { HAFEN.erklaere(function (h, k) { karte(h, k, true); }, function () { KERN.schliesseKarte(); modus = 'frei'; }); } });
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
       // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.
       if (S.rad) zw = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
