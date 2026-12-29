@@ -379,10 +379,12 @@ var PAPA = (function () {
     return null;
   }
   function hinweis() { var D = dran(); return D ? D.text : null; }
+  // geht vor allen anderen Sätzen, solange er im Anhänger wartet oder man ihn gerade führt
+  function dringend() { return papa && papa.ort !== 'papa' ? hinweis() : null; }
   function marke() { var D = dran(); return D && D.x !== undefined ? { x: D.x, z: D.z, art: 'person' } : null; }
 
   return {
-    hinweis: hinweis, marke: marke, heim: heim, erreichbar: erreichbar, weideTor: weideTor, abholText: abholText,
+    hinweis: hinweis, dringend: dringend, marke: marke, heim: heim, erreichbar: erreichbar, weideTor: weideTor, abholText: abholText,
     neu: function () { return !!papa && !d().koppel; },             // gerade ausgestiegen und noch nie auf seiner Koppel gewesen
     imWagen: function () { return !!papa && papa.ort === 'wagen'; },
     baueHof: function (ctx) { H = ctx; }, hofStart: function () { if (!H) return; fotoAn = false; if (d().da) kommt(); else if (papa) geht(); pruefe = d().wagen ? 0.8 : 3; },
