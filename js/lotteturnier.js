@@ -109,13 +109,13 @@ var LOTTETURNIER = (function () {
     if (!C || !heute()) return '';
     var s = stand();
     if (s.platz) return s.danach || !lotte().figur.wurzel.visible ? '' : '🏅 Lotte ist vom Turnier zurück. Frag sie, wie es war!';
-    if (!offen()) return '';
+    if (!offen() || !TERMINE.dabei('turnier')) return '';
     if (WETTER.gewitter()) return '⛈️ Lottes Turnier wartet, bis das Gewitter vorbei ist.';
     return d.stunde >= AB ? '🏟️ Lottes Turnier hat begonnen! Sie wartet am Turnierplatz auf dich (❗).' : d.stunde >= TREFF ? '🏇 Gleich reitet Lotte beim Springturnier (' + AB + ' Uhr, am Turnierplatz).' : s.glueck ? '' : '🏇 Heute um ' + AB + ' Uhr reitet Lotte beim Turnier. Wünsch ihr Glück!';
   }
   function marke() {
     if (!C || !heute() || !lotte().figur.wurzel.visible) return null;
-    var s = stand(); if (s.platz ? s.danach : !(offen() && (d.stunde >= AB || !s.glueck))) return null;
+    var s = stand(); if (s.platz ? s.danach : !(TERMINE.dabei('turnier') && offen() && (d.stunde >= AB || !s.glueck))) return null;
     return { x: lotte().x, z: lotte().z, art: 'person' };
   }
   function termin(tag) {
@@ -137,7 +137,7 @@ var LOTTETURNIER = (function () {
   function rang(liste) { return liste.filter(function (t) { return t.erg; }).sort(function (a, b) { return b.erg.punkte - a.erg.punkte || a.erg.abweichung - b.erg.abweichung; }); }
   function eintragen(liste, gesehen) {
     var s = stand(), r = rang(liste), i = r.map(function (t) { return !!t.lotte; }).indexOf(true);
-    s.platz = i + 1; s.punkte = r[i].erg.punkte; s.gesehen = gesehen; if (s.platz === 1) s.pokale++;
+    s.platz = i + 1; s.punkte = r[i].erg.punkte; s.gesehen = gesehen; if (gesehen) TERMINE.erlebt('turnier'); if (s.platz === 1) s.pokale++;
     if (gesehen) STAND.tagebuch('lotteturnier'); STAND.speichere(); return r;
   }
   // Ohne Zuschauen: die Punkte einfach auswürfeln, mit denselben Regeln wie beim Reiten

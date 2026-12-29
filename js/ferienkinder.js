@@ -538,7 +538,7 @@ var FERIEN = (function () {
   return {
     GAESTE: GAESTE, sag: sag, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
-    besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
+    BLEIBEN: BLEIBEN, besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
     kinder: function () { return kinder; }, bus: function () { return bus; }, wagenBei: function (x, z) { wagen = x === undefined ? null : [x, z]; }, lage: lage
   };
 })();
