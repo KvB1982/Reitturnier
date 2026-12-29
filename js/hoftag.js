@@ -78,6 +78,7 @@ var HOFTAG = (function () {
   // Die Nacht vergeht und ein neuer Spieltag beginnt (auch nach einer Nacht in der Waldhütte, js/ausritt.js)
   // behalte = das Pferd, mit dem man unterwegs ist, bleibt bei einem (es übernachtet mit an der Waldhütte)
   function neuerTag(behalte) {
+    GASSI.ende();                          // Bello schläft zu Hause
     TERMINE.nacht();                       // aufschreiben, was heute im Kalender geschafft wurde
     var gestern = geschafft(), anzahl = d.aufgaben.liste.length, heim = C.bringeHeim(behalte);
     // über Nacht: die Pferde bekommen Hunger, die Boxen werden schmutzig
@@ -719,6 +720,7 @@ var HOFTAG = (function () {
   }
   function bewegeBello(dt) {
     var B = bello, K = B.echt;
+    if (GASSI.an()) { B.kreis[0] = 9999; return; }              // er ist an der Leine unterwegs (js/gassi.js)
     if (!K.da) return;
     var name = 'steh', mal = 1, soll = 0, ziel = null, weit = Math.hypot(S.x - B.x, S.z - B.z);
     B.streichel = Math.max(0, B.streichel - dt);
@@ -886,7 +888,7 @@ var HOFTAG = (function () {
     if (d.besitz.z_schaukel) vor(14.4, -15.9, 1.0, '🎠 Schaukelpferd anschubsen', function () { gemuetlich.schubs = 1; KERN.ton(300, 0.08, 'triangle', 0.1); KERN.ton(360, 0.08, 'triangle', 0.1, 0.3); });
     vor(RAD[0], RAD[1], 2.0, '🚲 Nach Hause fahren', function () { fragSchlafen('rad'); });
     if (!P) vor(katze.x, katze.z, 1.5, '🐱 Minka streicheln', streichle);
-    if (!P && bello.da) vor(bello.x, bello.z, 1.6, '🐶 Bello streicheln', streichleBello);
+    if (!P && bello.da && !GASSI.an()) vor(bello.x, bello.z, 1.6, '🐶 Bello streicheln', streichleBello);
   }
 
   // Mühle und Ballon bewegen sich auch, wenn man gerade draußen im Land ist und den Hof nur von weitem sieht
@@ -938,6 +940,7 @@ var HOFTAG = (function () {
     schiebt: function () { return !!schiebt(); }, loslassen: function () { stelleKarreAb(); stelleGabelWeg(true); },
     pose: function () { return schaufelZeit > 0 ? 'schaufeln' : schiebt() ? 'schieben' : gabel && gabel.inHand ? 'gabel' : null; },
     // weitere Knöpfe neben dem Aktionsknopf
+    bello: function () { return bello && bello.da && bello.echt.da ? bello : null; },
     zweit: function () {
       var K = schiebt();
       if (K) return [{ text: K.art === 'mist' ? '🛒 Abstellen' : '🛒 Abstellen', tun: function () { stelleKarreAb(); } }];
