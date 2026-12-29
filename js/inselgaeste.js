@@ -165,7 +165,7 @@ var INSELGAESTE = (function () {
     if (torDreh) torDreh.rotation.y += ((Math.hypot(S.x - TOR.x, S.z - TOR.z) < 2.2 && !S.reitet ? -1.7 : 0) - torDreh.rotation.y) * Math.min(1, dt * 4);
     if (pose) {                                    // beim Pflegen stellt es sich zurecht: für die Flasche von vorn, sonst mit der Seite
       P.ziel = null; P.warte = 2; P.kopfZiel = 0;
-      var seite = pose === 'flasche' ? 0 : 1, vorn = !seite ? 0 : pose === 'pfluecken' ? 0.3 : 0.52, quer = !seite ? 1.02 : pose === 'pfluecken' ? 0.72 : 0.56, soll = winkel(halt[2] + (seite ? Math.PI / 2 : Math.PI)), q = Math.min(1, dt * 3.2);
+      var seite = pose === 'flasche' ? 0 : 1, vorn = !seite ? 0 : pose === 'pfluecken' ? 0.3 : 0.52, quer = !seite ? 1.32 : pose === 'pfluecken' ? 0.72 : 0.56, soll = winkel(halt[2] + (seite ? Math.PI / 2 : Math.PI)), q = Math.min(1, dt * 3.2);
       var zx = halt[0] + Math.sin(halt[2]) * quer - Math.sin(soll) * vorn, zz = halt[1] + Math.cos(halt[2]) * quer - Math.cos(soll) * vorn, l = Math.hypot(zx - P.x, zz - P.z), dreh = winkel(soll - P.kurs);
       P.x += (zx - P.x) * q; P.z += (zz - P.z) * q; P.kurs += dreh * q; P.tempo = l > 0.06 || Math.abs(dreh) > 0.12 ? 0.7 : 0; if (!P.tempo) bereit = true;
     } else if (drin && d < 3.2) { P.kopfZiel = 0; P.ziel = null; P.warte = 2; P.tempo = 0; P.kurs += winkel(Math.atan2(S.x - P.x, S.z - P.z) - P.kurs) * Math.min(1, dt * 3); }
@@ -357,9 +357,9 @@ var INSELGAESTE = (function () {
     if (treff) { treff -= dt; if (treff <= 0 || modus !== 'fuss' || tempo > 3) treff = null; }
     fam.forEach(function (Q, n) {
       var R = Q.R, zx, zz, v;
-      if (treff) { var w = Math.atan2(M.x - p[0], M.z - p[1]) + [0, 0.75, -0.75][n], r = Q.gross < 1 ? 1.5 : 2; zx = p[0] + Math.sin(w) * r; zz = p[1] + Math.cos(w) * r; v = 4.8; if (T.schicke(Q, zx, zz, v, 0.5) < 0.6) R.kurs += T.winkel(Math.atan2(p[0] - R.x, p[1] - R.z) - R.kurs) * Math.min(1, dt * 2); Q.kopfZiel = 0; }
+      if (treff) { var w = Math.atan2(M.x - p[0], M.z - p[1]) + [0, 1.05, -1.05][n], r = Q.gross < 1 ? 1.5 : 2; zx = p[0] + Math.sin(w) * r; zz = p[1] + Math.cos(w) * r; v = 4.8; if (T.schicke(Q, zx, zz, v, 0.5) < 0.6) R.kurs += T.winkel(Math.atan2(p[0] - R.x, p[1] - R.z) - R.kurs) * Math.min(1, dt * 2); Q.kopfZiel = 0; }
       else { zx = PLATZ[ort][0] + Q.dx; zz = PLATZ[ort][1] + Q.dz; var l = Math.hypot(zx - R.x, zz - R.z); if (l > 5 || Q.lief && l > 1.6) { Q.lief = true; Q.kopfZiel = 0; T.schicke(Q, zx, zz, fam.schnell || 2, 1.2); } else { Q.lief = false; if (ort === 1 && Q.gross < 1) { var a = zeit * 1.1; Q.kopfZiel = 0; T.schicke(Q, M.x + Math.sin(a) * 6, M.z + Math.cos(a) * 6, 4.6, 0.5); } else T.grase(Q, dt, null); } }
-      fam.forEach(function (Y) { if (Y !== Q) T.ab(R, Y.R.x, Y.R.z, Q.gross < 1 || Y.gross < 1 ? 1.15 : 1.75, dt); }); if (modus === 'fuss') T.ab(R, Z.I.x, Z.I.z, 1.05, dt);
+      fam.forEach(function (Y) { if (Y !== Q) T.ab(R, Y.R.x, Y.R.z, Q.gross < 1 || Y.gross < 1 ? 1.25 : 2.1, dt); }); if (modus === 'fuss') T.ab(R, Z.I.x, Z.I.z, 1.05, dt);
       bewege(Q, dt, zeit, p);
     });
   }
