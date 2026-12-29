@@ -108,9 +108,10 @@ var KALENDERSEITEN = (function () {
     var p = d.papa; if (!p || !p.da) return null;
     var P = (FAHRT.HENGSTE || []).filter(function (h) { return h.id === p.da; })[0], n = P ? P.name : 'Der Papa', h = heute();
     return { bild: '🐎', name: n + ' ist zu Besuch', schritte: schritte([
-      [n + ' wohnt auf der Koppel in der Ecke der großen Weide', true],
+      [n + ' aus dem Pferdewagen führen', !p.wagen, 'er steht östlich der Zufahrt'],
+      [n + ' auf die Papa-Koppel bringen', !p.wagen && p.koppel !== false, 'die Ecke der großen Weide, mit Schild'],
       ['Am Zaun beschnuppern: Mama und Fohlen auf die Weide lassen', !!p.nahe, 'sobald beide auf der Weide sind'],
-      ['Das Koppeltor aufmachen, damit alle zusammen laufen', !!p.offen, h > p.seit ? 'jetzt möglich' : 'ab morgen'],
+      ['Das Koppeltor offen lassen, damit alle zusammen laufen', !!p.offen, h > p.seit ? 'jetzt möglich' : 'ab morgen'],
       ['Ein Familienfoto machen', !!p.foto, 'wann du magst, solange er da ist'],
       ['Abschied: ' + n + ' geht zurück ins Gestüt', false, wannTag(p.bis, '9 bis 20 Uhr')]]) };
   });

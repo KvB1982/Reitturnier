@@ -38,7 +38,7 @@ var HENGSTHOF = (function () {
     [798, 271.3, 6, 1.4, [0xe5392f, 0xffcf33]], [798, 285, 6, 1.4, [0x9a6fe0, 0xffffff]], [805.5, 249, 1.5, 5, [0xff8b2e, 0xffcf33]], [805.5, 260, 1.5, 5, [0xffffff, 0x5a86e8]]];
   var RUND = [[790, 263.5, 2.3, [0xffffff, 0xe5392f, 0xffcf33]], [784, 298, 2.4, [0xffcf33, 0xf47fb0, 0x9a6fe0]]];
   var STALLR = [CX + S.x0, CZ + S.z0, CX + S.x1, CZ + S.z1];
-  var HEU = [727, 290], MIST = [741, 301], WAGEN = [760, 262], STAND_L = [766, 255];
+  var HEU = [727, 290], MIST = [741, 301], WAGEN_ORT = [760, 262], STAND_L = [766, 255];
 
   // ---------- Kleine Helfer ----------
   function winkel(w) { return Math.atan2(Math.sin(w), Math.cos(w)); }
@@ -419,7 +419,7 @@ var HENGSTHOF = (function () {
     if (hand) {
       H = hand; var n = H.nr, name = H.def.name;
       if (PAPA.wunsch() === H.def.id && gespann && !gespann.opt.pferd) {
-        if (weit(x, z, WAGEN[0], WAGEN[1] - 7) < 3.4) { out.aktion = zwei('🚚 ' + name + ' einladen und heimfahren', nimmPapaMit); return out; }
+        if (weit(x, z, WAGEN_ORT[0], WAGEN_ORT[1] - 7) < 3.4) { out.aktion = zwei('🚚 ' + name + ' einladen und heimfahren', nimmPapaMit); return out; }
         hinweis = '💙 Führ ' + name + ' zum Anhänger auf dem Hofplatz und lade ihn hinten ein.';
       }
       if (drin(KOPPEL[n], x, z, 0) && drin(KOPPEL[n], H.x, H.z, 0)) out.aktion = zwei('🌿 ' + name + ' auf der Koppel lassen', function () { lasse(H); });
@@ -445,7 +445,7 @@ var HENGSTHOF = (function () {
       if (innen && bei < 6 && H.ort === 'koppel') { H.halt = 0.6; H.ziel = null; H.warte = 2; H.kurs += winkel(Math.atan2(x - H.x, z - H.z) - H.kurs) * Math.min(1, dt * (bei > 2 ? 1.2 : 0)); }
       if (innen && bei < 2.9) { nahBei(H, out); return out; }
     }
-    if (gespann && weit(x, z, WAGEN[0], WAGEN[1] - 7) < 3.4) { out.aktion = zwei('🚚 ' + (gespann.opt.pferd ? esc(gespann.opt.pferd.name) + ' einladen und heimfahren' : 'Heimfahren'), heimfahren); return out; }
+    if (gespann && weit(x, z, WAGEN_ORT[0], WAGEN_ORT[1] - 7) < 3.4) { out.aktion = zwei('🚚 ' + (gespann.opt.pferd ? esc(gespann.opt.pferd.name) + ' einladen und heimfahren' : 'Heimfahren'), heimfahren); return out; }
     var M = ctx.pferd();
     if (M.da && !M.fuehrt && drin(GAST, M.x, M.z) && weit(x, z, M.x, M.z) < 9 && drin(GAST, x, z, 2)) { out.zweit.push(zwei('🐴 ' + M.name + ' holen', function () { ctx.fuehre(true); })); return out; }
     // vor dem Koppeltor: Man kann einfach hinein
@@ -754,14 +754,11 @@ var HENGSTHOF = (function () {
   function stelleGespann(G) {
     var W = aktiv; if (!W) return;
     if (G && !W.wagen) {
-      W.wagen = new THREE.Group(); W.wagen.position.set(WAGEN[0], 0, WAGEN[1]); W.nah.add(W.wagen);
-      MODELLE3D.setze('gelaendewagen', W.wagen, { vordreh: -Math.PI / 2, masse: [2.0, 2.2, 4.4], statt: [BAU.kasten(1.9, 1.6, 4.3, 0x2f5a3a, W.wagen, 0, 1.0, 0)] });
-      var a = new THREE.Group(); a.position.set(0, 0, -4.55); W.wagen.add(a);
-      MODELLE3D.setze('anhaenger', a, { vordreh: -Math.PI / 2, masse: [1.9, 2.5, 4.6], statt: [BAU.kasten(1.8, 2.1, 3.4, 0xe9e4d8, a, 0, 1.45, -0.5)] });
-      BAU.kasten(1.56, 1.6, 0.07, 0x8a8f96, a, 0, 1.25, -2.33);
+      W.wagen = new THREE.Group(); W.wagen.position.set(WAGEN_ORT[0], 0, WAGEN_ORT[1]); W.nah.add(W.wagen);
+      WAGEN.geparkt(W.wagen);
     }
     if (W.wagen) W.wagen.visible = !!G;
-    W.gespann = G ? { r: [WAGEN[0] - 1.05, WAGEN[1] - 6.9, WAGEN[0] + 1.05, WAGEN[1] + 2.25] } : null;
+    W.gespann = G ? { r: [WAGEN_ORT[0] - 1.05, WAGEN_ORT[1] - 6.9, WAGEN_ORT[0] + 1.05, WAGEN_ORT[1] + 2.25] } : null;
   }
   // ausgestiegen: G = { opt (von js/fahrt.js), ruhe, heim(opt) }
   function mitWagen(G) {
