@@ -42,7 +42,7 @@ Nicht `gltf-transform simplify` benutzen, das zerstört die kleinen Augen.
 Mädchen und Junge aus MakeHuman sahen aus wie kleine Erwachsene. Zwei Skripte formen sie in Blender nach (ohne Fenster:
 `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python <Skript> -- …`, die Angaben stehen oben im Skript):
 
-- `kind.py`: runderes Gesicht, größere Augen, kleinere Nase, schmalere Schultern, zierlicherer Körper.
+- `kind.py`: baut das Kindergesicht neu (glatte Fläche mit Stupsnase und kleinem Mund, Nase und Mund als eigenes Netz, gemalte Haut, größere Augen weiter vorn), dazu schmalere Schultern und ein zierlicherer Körper. Danach immer von vorn, schräg und von der Seite ansehen, mit und ohne Helm.
 - `kindhaar.py`: Pferdeschwanz mit Pony, losen Strähnen und Haargummi (nimmt die Farbe der Jacke, Material `band_haar`)
   und die verstrubbelten Haare für Jungen (`haar_jungs.js`).
 

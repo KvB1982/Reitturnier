@@ -149,9 +149,17 @@ var REITHELM = (function () {
       var s = a * 2 - 1, w = s < 0 ? 0 : Math.PI, q = punkt(w, Math.abs(s) * 0.97, 0.0035), quer = (b - 0.5) * 2;
       return [-quer * 0.017 * (1 - 0.35 * Math.abs(s)), q[1] - Math.pow(Math.abs(quer), 4) * 0.005 * (1 - Math.abs(s) * 0.6), q[2] - Math.pow(Math.abs(quer), 4) * 0.005 * s * (s < 0 ? -1 : 1) * (s < 0 ? 1 : -1)];
     });
-    // Kinnriemen: von beiden Seiten vor den Ohren unter das Kinn
-    dunkel.schnur([[0.093, 0.122, 0.055], [0.092, 0.075, 0.058], [0.08, 0.025, 0.068], [0.047, -0.008, 0.09], [0, -0.017, 0.1], [-0.047, -0.008, 0.09], [-0.08, 0.025, 0.068], [-0.092, 0.075, 0.058], [-0.093, 0.122, 0.055]], false, 0.0035, 26);
-    fertig = { schale: schale.form(), dunkel: dunkel.form() };
+    // Kinnriemen: von beiden Seiten vor den Ohren unter das Kinn. Kinder haben ein schmaleres Kinn (gemessen am Kopf aus tools/figur/kind.py).
+    // Hier steht nur die rechte Seite, die linke ist das Spiegelbild.
+    function mitRiemen(seite, kinn) {
+      var n = new Netz(), links = seite.map(function (q) { return [-q[0], q[1], q[2]]; }).reverse();
+      n.p = dunkel.p.slice(); n.i = dunkel.i.slice();
+      n.schnur(seite.concat([kinn], links), false, 0.0035, 26);
+      return n.form();
+    }
+    fertig = { schale: schale.form(),
+      dunkel: mitRiemen([[0.093, 0.122, 0.055], [0.092, 0.075, 0.058], [0.08, 0.025, 0.068], [0.047, -0.008, 0.09]], [0, -0.017, 0.1]),
+      dunkelKind: mitRiemen([[0.093, 0.122, 0.055], [0.083, 0.088, 0.056], [0.077, 0.053, 0.06], [0.064, 0.02, 0.069], [0.036, -0.003, 0.075]], [0, -0.012, 0.078]) };
     // Vorn treffen sich Anfang und Ende der Schale: gleiche Richtung für das Licht, sonst sieht man dort einen Strich. Am Scheitel zeigt alles nach oben.
     var N = fertig.schale.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3(), e = 28 * 12;
     for (i = 0; i < 12; i++) {
@@ -288,7 +296,7 @@ function baueFigur(outfit, opt) {
     o.children.forEach(sammle);
   })(ganz);
   var menschArt = (outfit && outfit.art) || opt.art || 'maedchen';
-  function menschHolen(o) { return MENSCH.haenge({
+  function menschHolen(o) { return MENSCH.haenge({ helm: helm,
     wurzel: wurzel, huefte: huefte, G: G, teile: teile, opt: opt, frisur: frisur,
     outfit: function () { return aktOutfit; },
     helmAn: function () { return helm.visible; },

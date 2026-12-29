@@ -263,10 +263,11 @@ var MENSCH = (function () {
       };
       if (F.helmAn) zustand.helmAn = F.helmAn();
       var kindlich = art === 'maedchen' || art === 'junge';      // Kinder haben hellere Augenbrauen
+      if (kindlich) F.helm.children.forEach(function (n) { if (n.geometry === REITHELM.formen().dunkel) n.geometry = REITHELM.formen().dunkelKind; });      // Kinnriemen fürs schmale Kinn
       zustand.farben = function (o) {
         k.netze.forEach(function (m) {
           var teil = (m.material.name || '').split('_')[0], schluessel = FARBE[teil];
-          if (schluessel && o[schluessel]) { m.material.color.set(o[schluessel]); if (teil === 'brauen') m.material.color.multiplyScalar(kindlich ? 0.9 : 0.55); }
+          if (schluessel && o[schluessel]) { m.material.color.set(o[schluessel]); if (teil === 'brauen') m.material.color.multiplyScalar(kindlich ? 0.62 : 0.55); }
         });
         setzeHaar(art === 'junge' ? 'jungs' : art === 'mann' ? 'kurzj' : FRISUR[o.frisur] || 'kurz', o.haare, o.jacke);
       };
