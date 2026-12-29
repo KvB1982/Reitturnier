@@ -6,7 +6,7 @@
 //    2. Beete mit Steinrand, dunkler Erde, Blumen in Reihen und rund geschnittenen Buchsbäumen
 //    3. eine runde Baumscheibe mit Steinrand um jeden Baum
 //  Ein Beet wird nur gebaut, wenn dort wirklich Platz ist (kein Weg, kein Baum, kein Schild).
-//  Ein neues Beet: eine Zeile in BEET eintragen.
+//  Ein neues Beet: eine Zeile in BEET eintragen. Das Gestüt (js/hengsthof.js) bringt eigene Listen mit (o.beete, o.rund).
 // ============================================================
 var BEETE = (function () {
   'use strict';
@@ -39,7 +39,7 @@ var BEETE = (function () {
     }
     function buchs(x, z, r) { K.farbe(BUCHS, 0.9 + zf() * 0.2).kugel(r, x, 0.06 + r * 0.8, z, 1, 0.95, 1, 9, 6); }
 
-    BEET.forEach(function (b) {
+    (o.beete || BEET).forEach(function (b) {
       var x = b[0], z = b[1], hx = b[2] / 2, hz = b[3] / 2, i, j, ok = baumFrei(x, z, 0.5);
       for (i = -1; i <= 1 && ok; i++) for (j = -1; j <= 1; j++) if (!o.platz(x + i * (hx + 0.35), z + j * (hz + 0.35)) || !baumFrei(x + i * hx, z + j * hz, 0.2)) ok = false;
       if (!ok) return;
@@ -58,7 +58,7 @@ var BEETE = (function () {
       });
       for (l = -lang + 0.4; l <= lang - 0.3; l += 0.9) { var Q = ort(l, 0); o.kreise.push([Q[0], Q[1], quer - 0.1, 0, 0]); }       // hier läuft niemand durch die Blumen
     });
-    RUND.forEach(function (b) {
+    (o.rund || RUND).forEach(function (b) {
       var x = b[0], z = b[1], r = b[2], i, k, w, ok = baumFrei(x, z, r);
       for (i = 0; i < 8 && ok; i++) if (!o.platz(x + Math.cos(i * 0.785) * (r + 0.4), z + Math.sin(i * 0.785) * (r + 0.4))) ok = false;
       if (!ok) return;

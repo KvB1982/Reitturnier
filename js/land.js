@@ -746,7 +746,7 @@ var LAND = (function () {
       }
       if (!pos.length) return null;
       // Schürze rundherum (nur dort, wo innen Boden ist)
-      function schuerze(i1a, k1a, i2a, k2a) { ecke(i1a, k1a); ecke(i2a, k2a); ecke(i1a, k1a, 4); ecke(i1a, k1a, 4); ecke(i2a, k2a); ecke(i2a, k2a, 4); ecke(i2a, k2a); ecke(i1a, k1a); ecke(i1a, k1a, 4); ecke(i2a, k2a); ecke(i1a, k1a, 4); ecke(i2a, k2a, 4); }
+      function schuerze(i1a, k1a, i2a, k2a) { ecke(i1a, k1a, 0.12); ecke(i2a, k2a, 0.12); ecke(i1a, k1a, 4); ecke(i1a, k1a, 4); ecke(i2a, k2a, 0.12); ecke(i2a, k2a, 4); ecke(i2a, k2a, 0.12); ecke(i1a, k1a, 0.12); ecke(i1a, k1a, 4); ecke(i2a, k2a, 0.12); ecke(i1a, k1a, 4); ecke(i2a, k2a, 4); }      // 12 cm tiefer als der Boden, sonst sieht man sie als dünnen dunklen Strich in der Wiese
       for (q = 0; q < spalten.length - 1; q++) { if (da[q + ',0']) schuerze(spalten[q], k0, spalten[q + 1], k0); if (da[q + ',' + (zeilen.length - 2)]) schuerze(spalten[q], k1, spalten[q + 1], k1); }
       for (r = 0; r < zeilen.length - 1; r++) { if (da['0,' + r]) schuerze(i0, zeilen[r], i0, zeilen[r + 1]); if (da[(spalten.length - 2) + ',' + r]) schuerze(i1, zeilen[r], i1, zeilen[r + 1]); }
       var geo = new THREE.BufferGeometry();

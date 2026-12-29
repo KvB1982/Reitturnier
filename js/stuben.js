@@ -350,6 +350,8 @@ var STUBEN = (function () {
   // x 0…8, die Türen bei x 3,1…4,9. Gibt zurück, was im Weg steht: [x0, z0, x1, z1]
   function gestuet(g) {
     var S = new Sammler(), DECKEN = [0x2e6b4f, 0xb03a48, 0x2a4f8a], i;
+    S.ort(4, 0, 0);          // Boden aus Dielen
+    for (i = 0; i < 16; i++) [-4, 4].forEach(function (z) { S.K(0.49, 0.06, 5, i % 2 ? HOLZ : HOLZ_H, -3.75 + i * 0.5, 0.03, z); });
     // Sattelkammer: Sättel und Trensen an der Ostwand, Putzkästen im Regal, Bank, Stiefel und Kappen
     S.ort(7.9, 4, -Math.PI / 2);
     S.K(4.4, 2.3, 0.05, HOLZ_D, 0, 1.25, 0.03);

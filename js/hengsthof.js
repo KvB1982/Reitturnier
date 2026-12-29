@@ -33,6 +33,10 @@ var HENGSTHOF = (function () {
   var CX = 762, CZ = 296;                  // Mitte vom Hengststall. Er ist gebaut wie der Stall auf dem Hof (js/stall.js)
   var S = { x0: -12, x1: 8, z0: -6.5, z1: 6.5, gang: 1.5 };
   var BOXX = [752, 756, 760], BOXZ = 292;  // die Boxen der drei Hengste
+  // Beete wie auf dem Hof: Mitte x, z, Länge in x und in z, zwei Blumenfarben. RUND: Mitte x, z, Halbmesser, Farben
+  var BEET = [[743, 239.3, 5, 1.4, [0xe5392f, 0xffffff]], [750.5, 239.3, 5, 1.4, [0xffcf33, 0x9a6fe0]], [793, 239.3, 6, 1.4, [0xf47fb0, 0xffffff]],
+    [798, 271.3, 6, 1.4, [0xe5392f, 0xffcf33]], [798, 285, 6, 1.4, [0x9a6fe0, 0xffffff]], [805.5, 249, 1.5, 5, [0xff8b2e, 0xffcf33]], [805.5, 260, 1.5, 5, [0xffffff, 0x5a86e8]]];
+  var RUND = [[790, 263.5, 2.3, [0xffffff, 0xe5392f, 0xffcf33]], [784, 298, 2.4, [0xffcf33, 0xf47fb0, 0x9a6fe0]]];
   var STALLR = [CX + S.x0, CZ + S.z0, CX + S.x1, CZ + S.z1];
   var HEU = [727, 290], MIST = [741, 301], WAGEN = [760, 262], STAND_L = [766, 255];
 
@@ -53,6 +57,12 @@ var HENGSTHOF = (function () {
     return g;
   }
   function vertrauen(id) { return daten().vertrauen[id] || 0; }
+  // Tafel, die man von beiden Seiten richtig herum lesen kann
+  function doppelt(text, hoch, opt, hinten) {
+    var g = new THREE.Group();
+    [0, 1].forEach(function (k) { var t = BAU.tafel(k && hinten ? hinten : text, hoch, { farbe: '#7a3b12', grund: opt && opt.grund, schrift: opt && opt.schrift }); t.material.side = THREE.FrontSide; t.position.z = k ? -0.03 : 0.03; t.rotation.y = k * Math.PI; g.add(t); });
+    return g;
+  }
   function herzen(id) { var n = Math.floor(vertrauen(id) / 20 + 0.001); return '❤️❤️❤️❤️❤️'.slice(0, n * 2) + '🤍🤍🤍🤍🤍'.slice(0, (5 - n) * 2); }
   // Der Hengst mag, was man für ihn tut. Jedes zählt einmal am Tag.
   function mag(H, was) {
@@ -105,8 +115,7 @@ var HENGSTHOF = (function () {
     wand(t[0] - 3.4, t[1], t[0] - 3.4, t[1] + 0.6, 0.3); wand(t[0] + 3.4, t[1], t[0] + 3.4, t[1] + 0.6, 0.3);
     var bogenAlt = [BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] - 3.4, 2.2, t[1]), BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, g, t[0] + 3.4, 2.2, t[1]), BAU.kasten(7.2, 0.5, 0.4, 0x7a4a2a, g, t[0], 4.3, t[1])];
     MODELLE3D.setze('torbogen', g, { x: t[0], z: t[1], vordreh: Math.PI / 2, masse: [7.6, 4.8, 0.7], statt: bogenAlt });
-    var schild = BAU.tafel('🐴 ' + LAND.GESTUET.name, 0.62, { grund: '#fff5dc', farbe: '#7a3b12', schrift: 60 }); schild.position.set(t[0], 5.35, t[1] - 0.5); schild.rotation.y = Math.PI; g.add(schild);
-    var schild2 = BAU.tafel('Gute Heimreise!', 0.5, { grund: '#fff5dc', farbe: '#7a3b12', schrift: 60 }); schild2.position.set(t[0], 5.35, t[1] + 0.5); nah.add(schild2);
+    var schild = doppelt('Gute Heimreise!', 0.62, { grund: '#fff5dc', schrift: 60 }, '🐴 ' + LAND.GESTUET.name); schild.position.set(t[0], 5.35, t[1]); g.add(schild);
     var hausAlt = [BAU.kasten(9, 6, 10, 0xe9dcc3, g, 798, 3, 278)];
     MODELLE3D.setze('wohnhaus', g, { x: 798, z: 278, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2], statt: hausAlt });
     wand(793, 273.2, 803, 282.8);
@@ -147,20 +156,22 @@ var HENGSTHOF = (function () {
     MODELLE3D.setze('wassertrog', nah, { x: 780.5, z: 283.5, dreh: Math.PI / 2, masse: [1.0, 0.75, 2.3] }); wand(779.8, 282.2, 781.2, 284.8);
     KOPPEL.forEach(function (r) { MODELLE3D.setze('wassertrog', nah, { x: r[0] + 1, z: r[1] + 2.4, masse: [0.7, 0.6, 1.6] }); });
 
-    // ----- Gras, Blumen und Büsche an den Zäunen (die Wege bleiben frei) -----
+    // ----- innen gepflegt wie auf unserem Hof: Rasen in Mähstreifen, Beete (js/beete.js) und eine geschnittene Hecke am Zaun -----
+    var aufKoppel = function (x, z, rad) { return KOPPEL.concat([PLATZ, GAST]).some(function (r) { return drin(r, x, z, rad || 0); }) || drin([793, 273, 803, 283], x, z, rad || 0) || drin(STALLR, x, z, rad || 0); };
+    var beetKreise = [];
+    BEETE.baue(nah, { x0: Z.x0 + 1.2, x1: Z.x1 - 1.2, z0: Z.z0 + 0.6, z1: Z.z1 - 0.4, platz: function () { return true; }, koppel: aufKoppel, bach: function () { return 99; }, baeume: [], kreise: beetKreise, beete: BEET, rund: RUND });
+    beetKreise.forEach(function (k) { waende.push([k[0] - k[2] * 0.75, k[1] - k[2] * 0.75, k[0] + k[2] * 0.75, k[1] + k[2] * 0.75]); });
     var B = NATUR.bewuchs(47), bf = [0xffffff, 0xffd93b, 0xf28ab8, 0x7fb2ef], bn = 0;
-    function reihe(x0, z0, x1, z1, abstand, busch) {
-      var l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / abstand);
-      for (var j = 0; j <= k; j++) {
+    function hecke(x0, z0, x1, z1) { for (var l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / 1.15), j = 0; j <= k; j++) B.busch(x0 + (x1 - x0) * j / k, z0 + (z1 - z0) * j / k, 0.82); }
+    hecke(716, 306.9, 810.4, 306.9); hecke(810.6, 240, 810.6, 305.6); hecke(715.2, 240, 715.2, 305.6);
+    // draußen vor dem Zaun darf es wachsen
+    function wild(x0, z0, x1, z1) {
+      for (var l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / 1.3), j = 0; j <= k; j++) {
         var u = j / k, x = x0 + (x1 - x0) * u + Math.sin(j * 7.3) * 0.25, z = z0 + (z1 - z0) * u + Math.cos(j * 5.1) * 0.25; bn++;
-        if (busch && j % 5 === 1) B.busch(x, z, 0.9 + (j % 3) * 0.2); else { B.halme(x, z, 0.9 + (j % 3) * 0.2); B.halme(x + 0.3, z + 0.2, 0.8); }
-        if (j % 3 === 0) B.blume(x + 0.2, z - 0.2, bf[bn % 4], 1.4);
+        B.halme(x, z, 0.9 + (j % 3) * 0.2); if (j % 3 === 0) B.blume(x + 0.2, z - 0.2, bf[bn % 4], 1.4);
       }
     }
-    reihe(Z.x0 + 1, 238, 733, 238, 1.1, true); reihe(740, 238.2, 754, 238.2, 1.1, true); reihe(786, 238.4, 810, 238.4, 1.2, true);
-    reihe(715.6, 240, 715.6, 305, 1.3, true); reihe(716, 306.8, 810, 306.8, 1.4, true); reihe(810.6, 240, 810.6, 306, 1.4, true);
-    KOPPEL.forEach(function (r) { reihe(r[0], r[3] + 1.4, r[2] - 0.5, r[3] + 1.4, 1.2); });
-    reihe(752, 303.6, 769, 303.6, 0.9, true); reihe(786, 257, 800, 257, 1.1); reihe(792, 284.4, 804, 284.4, 0.8, true);
+    wild(Z.x0, Z.z0 - 0.8, 754, Z.z0 - 0.8); wild(766, Z.z0 - 0.8, Z.x1, Z.z0 - 0.8); wild(Z.x0 - 0.8, Z.z0, Z.x0 - 0.8, Z.z1); wild(Z.x1 + 0.8, Z.z0, Z.x1 + 0.8, Z.z1); wild(Z.x0, Z.z1 + 0.8, Z.x1, Z.z1 + 0.8);
     B.fertig(nah);
 
     // ----- der Hengststall -----
@@ -176,12 +187,12 @@ var HENGSTHOF = (function () {
       var hinten = i < 3, xc = -10 + 4 * (i % 3), v = hinten ? -1 : 1, zV = v * q, zH = hinten ? S.z0 : S.z1;
       swand(xc - 2, zV, xc - 0.8, zV); swand(xc + 0.8, zV, xc + 2, zV); if (i % 3 < 2) swand(xc + 2, zV, xc + 2, zH);
       W.boxen.push({ nr: i, xc: CX + xc, zc: CZ + (zV + zH) / 2, front: W.stall.fronten[i], stroh: STREU.einstreu(h, xc, (zV + zH) / 2, 3.7, 4.7), aepfel: [] });
-      if (hinten) { var nt = BAU.tafel(FAHRT.HENGSTE[i].name, 0.3, { farbe: '#7a3b12' }); nt.position.set(xc, 2.62, -q + 0.12); h.add(nt); }
+      if (hinten) { var nt = doppelt(FAHRT.HENGSTE[i].name, 0.34); nt.position.set(xc, 2.62, -q + 0.12); h.add(nt); }
     }
     swand(0, S.z0, 0, -q); swand(0, q, 0, S.z1);
     [-1, 1].forEach(function (v2) { swand(0, v2 * q, 3.1, v2 * q); swand(4.9, v2 * q, S.x1, v2 * q); });
-    var t1 = BAU.tafel('Futterkammer', 0.38, { farbe: '#7a3b12' }); t1.position.set(4, 2.68, -q + 0.16); h.add(t1);
-    var t2 = BAU.tafel('Sattelkammer', 0.38, { farbe: '#7a3b12' }); t2.position.set(4, 2.68, q - 0.16); t2.rotation.y = Math.PI; h.add(t2);
+    var t1 = doppelt('Futterkammer', 0.38); t1.position.set(4, 2.68, -q + 0.16); h.add(t1);
+    var t2 = doppelt('Sattelkammer', 0.38); t2.position.set(4, 2.68, q - 0.16); h.add(t2);
     STUBEN.gestuet(h).forEach(function (w) { swand(w[0], w[1], w[2], w[3]); });
     [[S.x1 + 0.35, Math.PI / 2], [S.x0 - 0.35, -Math.PI / 2]].forEach(function (e) { var s = BAU.tafel('🐴 Hengststall', 0.62, { farbe: '#7a3b12' }); s.position.set(e[0], 3.12, 0); s.rotation.y = e[1]; W.stall.dach.add(s); });
 
@@ -384,7 +395,7 @@ var HENGSTHOF = (function () {
   }
   // Der Boden im Stall und auf den Sandwegen liegt ein paar Zentimeter höher als die Wiese: So versinken keine Füße
   function bodenY(x, z) {
-    if (drin(STALLR, x, z)) return z < CZ - 1.6 && x < 762 || z > CZ + 1.6 && x < 762 ? 0.09 : 0.045;
+    if (drin(STALLR, x, z)) return z < CZ - 1.6 && x < 762 || z > CZ + 1.6 && x < 762 ? 0.09 : Math.abs(z - CZ) > 1.6 ? 0.07 : 0.045;
     return drin([757, 236.5, 783.5, 288.6], x, z) || drin([735, 238, 776, 288.8], x, z) || drin([740.6, 288, 750, 299], x, z) || drin([770, 285, 776, 300], x, z) ? 0.03 : 0;
   }
   function besetzt() { return !!(ritt || longe || pflegt); }
@@ -626,7 +637,7 @@ var HENGSTHOF = (function () {
   function jobSchritt(dt, I, out) {
     var x = I.x, z = I.z, W = aktiv, i;
     if (job.art === 'fuettern') {
-      if (!trag) { hinweis = '🌾 Hol Heu: Das Lager ist im Westen hinter den Koppeln (' + job.n + ' von 3 gefüttert).'; if (weit(x, z, HEU[0], HEU[1]) < 2.6) out.aktion = zwei('🌾 Heu nehmen', function () { traegt('heu'); KERN.ton(420, 0.08, 'triangle', 0.12); }); return; }
+      if (!trag) { hinweis = '🌾 Hol Heu: Das Lager ist im Westen hinter den Koppeln (' + job.n + ' von 3 gefüttert).'; if (weit(x, z, HEU[0], HEU[1]) < 3.6) out.aktion = zwei('🌾 Heu nehmen', function () { traegt('heu'); KERN.ton(420, 0.08, 'triangle', 0.12); }); return; }
       var offen = W.hengste.filter(function (H) { return !job.da[H.nr]; });
       hinweis = 'Bring das Heu zu ' + offen.map(function (H) { return H.def.name; }).join(', ') + '. ' + (offen[0].ort === 'box' ? 'Die Hengste stehen im Stall.' : 'Geh dazu ans Koppeltor.');
       offen.forEach(function (H) {
@@ -649,7 +660,7 @@ var HENGSTHOF = (function () {
         }); }); });
       } else if (job.voll === 1) {
         hinweis = '🧹 Der Eimer ist voll. Bring ihn zum Misthaufen, westlich vom Stall.';
-        if (weit(x, z, MIST[0], MIST[1]) < 3) out.aktion = zwei('🪣 Ausleeren', function () { traegt('stroh'); job.voll = 2; KERN.ton(180, 0.15, 'square', 0.06); KERN.meldung('Jetzt noch frisches Stroh in die Boxen!', 'gut'); });
+        if (weit(x, z, MIST[0], MIST[1]) < 5.6) out.aktion = zwei('🪣 Ausleeren', function () { traegt('stroh'); job.voll = 2; KERN.ton(180, 0.15, 'square', 0.06); KERN.meldung('Jetzt noch frisches Stroh in die Boxen!', 'gut'); });
       } else {
         hinweis = '🌾 Streu in den drei Boxen frisches Stroh ein (' + job.n + ' von 3).';
         W.boxen.slice(0, 3).forEach(function (b, k) { if (!job.da[k] && z < 294.7 && z > 289 && Math.abs(x - b.xc) < 2) out.aktion = zwei('🌾 Einstreuen', function () { b.stroh.setze(1); job.da[k] = true; job.n++; ctx.pose('schaufeln', 0.8); KERN.ton(300, 0.12, 'triangle', 0.08); mag(W.hengste[k], 'box'); if (job && job.n >= 3) jobFertig(); }); });
