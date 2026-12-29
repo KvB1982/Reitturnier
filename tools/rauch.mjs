@@ -65,13 +65,24 @@ async function neueSeite(browser) {
   await p.waitForFunction(() => window.SPIEL && window.TECHNIK && document.getElementById('laden').style.display === 'none', null, { timeout: 120000 });
   return p;
 }
+// Drückt einen Knopf. p.click würde auf ruhige Bilder warten: Hinter dem Menü lebt jetzt der ganze Hof, und ohne Grafikkarte
+// dauert dort ein Bild Sekunden. Deshalb prüfen wir selbst, dass der Knopf zu sehen ist und nichts darüber liegt.
+function druecke(p, wahl) {
+  return p.evaluate(wahl => {
+    const k = document.querySelector(wahl); if (!k) throw new Error('Knopf fehlt: ' + wahl);
+    k.scrollIntoView({ block: 'nearest' });
+    const r = k.getBoundingClientRect(), oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!r.width || !oben || !(k === oben || k.contains(oben))) throw new Error('Knopf ist nicht zu sehen oder verdeckt: ' + wahl);
+    k.click();
+  }, wahl);
+}
 async function starte(p, w) {
   // Auf die Insel kommt man nur mit der Fähre vom Hafen im Ausritt: hier gleich an Bord
   if (w === 'insel') return p.evaluate(() => WELTEN.insel.start({ pferd: PFERDE.alle()[0], mitPferd: true, zurueck: { hof: true } }));
-  if (w === 'hof') return p.click('#hofStart');
-  await p.click('.mseite[data-s=start] [data-zeige=sport]');
+  if (w === 'hof') return druecke(p, '#hofStart');
+  await druecke(p, '.mseite[data-s=start] [data-zeige=sport]');
   await p.evaluate(name => { const k = [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes(name)); if (!k) throw new Error('Knopf fehlt: ' + name); k.click(); }, KNOPF[w]);
-  await p.click(w === 'springen' ? '#training' : '#modusStart');
+  await druecke(p, w === 'springen' ? '#training' : '#modusStart');
 }
 // Spult eine Minute vor (mal = wie oft 10 Sekunden, in der Welt mit Wetter) und liest dann die Zahlen des letzten gemalten Bildes
 async function messe(p, mal = 6) {
