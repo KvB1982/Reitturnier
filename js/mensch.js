@@ -223,12 +223,12 @@ var MENSCH = (function () {
 
       // Farben: Jacke, Hose, Stiefel und Haare bekommen die Farbe aus dem Outfit
       var FARBE = { oberteil: 'jacke', hose: 'hose', schuhe: 'stiefel', haare: 'haare', brauen: 'haare' };
-      var haar = new THREE.Group(), haarName = null, haarMat = null;
+      var haar = new THREE.Group(), haarName = null, haarMat = null, bandMat = null;
       G.kopf.add(haar);
       F.frisur.visible = false;      // die Frisur aus Kloetzen bleibt weg, der Mensch hat echte Haare
-      function setzeHaar(name, farbe) {
+      function setzeHaar(name, farbe, band) {
         if (name !== haarName) {
-          haarName = name;
+          haarName = name; haarMat = bandMat = null;
           lade('haar_' + name, function (H) {
             if (haarName !== name) return;
             while (haar.children.length) haar.remove(haar.children[0]);
@@ -238,7 +238,8 @@ var MENSCH = (function () {
             haar.scale.setScalar(V.kopfHoehe / H.kopfhoch);      // auf die Groesse dieses Kopfes bringen
             kopie.traverse(function (o) {
               if (!o.isMesh) return;
-              o.material = haarMat = o.material.clone();
+              o.material = o.material.clone();
+              if (/^band/.test(o.material.name)) bandMat = o.material; else haarMat = o.material;      // das Haargummi hat die Farbe vom Oberteil
               // zweite Form für unter dem Reithelm (einmal je Frisur ausgerechnet, alle Köpfe teilen sie sich)
               var frei = o.geometry;
               o.userData.frei = frei;
@@ -248,10 +249,12 @@ var MENSCH = (function () {
             haar.add(kopie);
             zustand.helm();
             if (zustand.haarFarbe) haarMat.color.set(zustand.haarFarbe);
+            if (zustand.bandFarbe && bandMat) bandMat.color.set(zustand.bandFarbe);
           });
         }
-        zustand.haarFarbe = farbe;
+        zustand.haarFarbe = farbe; zustand.bandFarbe = band;
         if (haarMat && farbe) haarMat.color.set(farbe);
+        if (bandMat && band) bandMat.color.set(band);
       }
       // Helm auf oder ab: die passende Form der Haare zeigen
       zustand.helm = function (an) {
@@ -259,12 +262,14 @@ var MENSCH = (function () {
         haar.traverse(function (o) { if (o.userData.frei) o.geometry = zustand.helmAn ? o.userData.frei.userData.helm : o.userData.frei; });
       };
       if (F.helmAn) zustand.helmAn = F.helmAn();
+      var kindlich = art === 'maedchen' || art === 'junge';      // Kinder haben hellere Augenbrauen
+      if (kindlich) F.helm.children.forEach(function (n) { if (n.geometry === REITHELM.formen().dunkel) n.geometry = REITHELM.formen().dunkelKind; });      // Kinnriemen fürs schmale Kinn
       zustand.farben = function (o) {
         k.netze.forEach(function (m) {
           var teil = (m.material.name || '').split('_')[0], schluessel = FARBE[teil];
-          if (schluessel && o[schluessel]) { m.material.color.set(o[schluessel]); if (teil === 'brauen') m.material.color.multiplyScalar(0.55); }
+          if (schluessel && o[schluessel]) { m.material.color.set(o[schluessel]); if (teil === 'brauen') m.material.color.multiplyScalar(kindlich ? 0.62 : 0.55); }
         });
-        setzeHaar(art === 'junge' || art === 'mann' ? 'kurzj' : FRISUR[o.frisur] || 'kurz', o.haare);
+        setzeHaar(art === 'junge' ? 'jungs' : art === 'mann' ? 'kurzj' : FRISUR[o.frisur] || 'kurz', o.haare, o.jacke);
       };
       zustand.weg = function () { zustand.fort = true; F.wurzel.remove(halter); G.kopf.remove(haar); zustand.folge = zustand.farben = function () {}; };
       zustand.netze = k.netze; zustand.halter = halter; zustand.V = V;

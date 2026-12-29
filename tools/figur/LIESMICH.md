@@ -37,6 +37,15 @@ node tools/figur/pack.mjs maedchen.glb modelle/menschen/maedchen.js maedchen
 
 Nicht `gltf-transform simplify` benutzen, das zerstört die kleinen Augen.
 
+## Kindlicher Körper, Pferdeschwanz und Jungenhaare (seit 29.12.2026)
+
+Mädchen und Junge aus MakeHuman sahen aus wie kleine Erwachsene. Zwei Skripte formen sie in Blender nach (ohne Fenster:
+`/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python <Skript> -- …`, die Angaben stehen oben im Skript):
+
+- `kind.py`: baut das Kindergesicht neu (glatte Fläche mit Stupsnase und kleinem Mund, Nase und Mund als eigenes Netz, gemalte Haut, größere Augen weiter vorn), dazu schmalere Schultern und ein zierlicherer Körper. Danach immer von vorn, schräg und von der Seite ansehen, mit und ohne Helm.
+- `kindhaar.py`: Pferdeschwanz mit Pony, losen Strähnen und Haargummi (nimmt die Farbe der Jacke, Material `band_haar`)
+  und die verstrubbelten Haare für Jungen (`haar_jungs.js`).
+
 ## Bekannte Grenzen (Stand 21.11.2026)
 
 - Nur als Standbilder im Test-Browser angesehen (Posen nebeneinander, Hof, Menü, Galopprennen), nicht in Bewegung und nicht auf dem iPad.

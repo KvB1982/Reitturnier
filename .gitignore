@@ -3,3 +3,4 @@ www/
 .DS_Store
 tools/rauch/
 tools/land.svg
+__pycache__/
