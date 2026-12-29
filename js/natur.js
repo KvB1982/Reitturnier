@@ -480,5 +480,43 @@ var NATUR = (function () {
     return mat;
   }
 
-  return { himmel: himmel, dunst: dunst, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
+  // ---------- Das Meer (js/insel.js) ----------
+  // tief = Bild mit der Bodenhöhe rund um die Insel (quadratisch, breit Meter, Mitte 0/0): Danach richten sich Farbe,
+  // Durchsicht und die Schaumlinien, die auf den Strand zulaufen. hoch.value = wie hoch das Wasser gerade steht.
+  function meer(tief, breit, hoch) {
+    var mat = new THREE.MeshStandardMaterial({ color: 0x1f78ad, transparent: true, roughness: 0.12, metalness: 0 });
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.kornBild = { value: korn() }; sh.uniforms.wasserUhr = uhr; sh.uniforms.tiefBild = { value: tief }; sh.uniforms.meerHoch = hoch;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKornOrt;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKornOrt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kornBild;\nuniform sampler2D tiefBild;\nuniform float wasserUhr;\nuniform float meerHoch;\nvarying vec3 vKornOrt;')
+        .replace('#include <color_fragment>', [
+          '#include <color_fragment>',
+          'vec2 wO = vKornOrt.xz; float wT = wasserUhr;',
+          'float w1 = texture2D(kornBild, wO * 0.021 + vec2(wT * 0.010, wT * 0.006)).g;',
+          'float w2 = texture2D(kornBild, wO * 0.083 - vec2(wT * 0.015, -wT * 0.010)).g;',
+          'float w3 = texture2D(kornBild, wO * 0.31 + vec2(wT * 0.028, wT * 0.019)).r;',
+          'float wWelle = (w1 + w2) * 0.5;',
+          'vec4 wKarte = texture2D(tiefBild, wO / ' + breit.toFixed(1) + ' + 0.5); float wTief = max(0.0, meerHoch - wKarte.r);',
+          'vec3 wBlick = normalize(cameraPosition - vKornOrt); float wFlach = pow(1.0 - clamp(wBlick.y, 0.0, 1.0), 3.0);',
+          'float wT1 = smoothstep(0.0, 0.9, wTief), wT2 = smoothstep(0.7, 2.8, wTief);',
+          'vec3 wFarbe = mix(vec3(0.36, 0.74, 0.66), vec3(0.09, 0.50, 0.56), wT1);',              // flach: türkis
+          'wFarbe = mix(wFarbe, diffuseColor.rgb, wT2) * (0.82 + wWelle * 0.36);',               // draußen: tiefblau
+          'wFarbe = mix(wFarbe, vec3(0.55, 0.76, 0.92), wFlach * 0.5);',
+          'wFarbe += vec3(0.8) * smoothstep(0.80, 0.93, w3 * 0.6 + wWelle * 0.5) * (0.15 + 0.4 * wFlach);',
+          // Schaum: eine Kante am Strand und zwei Wellenkämme, die herankommen und auslaufen
+          'float wKamm = fract(wTief * 0.85 + wT * 0.10 + (w1 - 0.5) * 0.9);',
+          'float wSchaum = smoothstep(0.86, 0.97, wKamm) * smoothstep(1.0, 0.985, wKamm) * smoothstep(1.7, 0.5, wTief) * smoothstep(0.32, 0.6, w3 + w2 * 0.3) * (1.0 - wKarte.g);',
+          'wSchaum = max(wSchaum, smoothstep(0.16, 0.02, wTief + (w3 - 0.5) * 0.12) * (0.85 - 0.5 * wKarte.g));',
+          'wFarbe = mix(wFarbe, vec3(0.95, 0.98, 0.98), clamp(wSchaum, 0.0, 1.0));',
+          'diffuseColor.rgb = wFarbe;',
+          'diffuseColor.a = max(mix(0.30, 1.0, smoothstep(0.0, 1.5, wTief)), wSchaum * 0.9) * smoothstep(0.0, 0.03, wTief);'
+        ].join('\n'))
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4((w1 - 0.5) * 0.5, 0.0, (w2 - 0.5) * 0.5, 0.0)).xyz);');
+    };
+    mat.customProgramCacheKey = function () { return 'meer' + breit; };
+    return mat;
+  }
+
+  return { meer: meer, himmel: himmel, dunst: dunst, berge: berge, tier: tier, koernig: koernig, saum: saum, bewuchs: bewuchs, wasser: wasser, uhr: uhr };
 })();

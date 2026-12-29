@@ -428,6 +428,7 @@ WELTEN.ausritt = (function () {
       frisst: function () { meins.setzeKopfTief(1); dorfFrisst = 3; } });
     STADT.baue({ szene: szene, hoehe: hoehe, huellen: landG.userData.stadtHuellen });        // Läden, Café und Feste in der Altstadt (js/stadtleben.js)
     // Pferde, die in ein neues Zuhause gezogen sind, stehen auf der Weide ihres Hofs (js/stallbau.js)
+    HAFEN.baue({ szene: szene, hoehe: hoehe });        // der Fährhafen (js/hafen.js)
     STALLBAU.landBaue({ szene: szene, hoehe: hoehe,
       karte: function (html, knoepfe) { if (modus !== 'karte') dorfVorher = modus; dorfOffen = true; modus = 'karte'; M.eigen = 0; M.wunsch = 0; KERN.zeigeKarte('mitte', html, knoepfe); },
       zu: function () { KERN.schliesseKarte(); dorfOffen = false; if (modus === 'karte') modus = dorfVorher; } });
@@ -1378,6 +1379,7 @@ WELTEN.ausritt = (function () {
     }
     kastenGrenze(r, rad);
     STADT.grenze(r, rad);                                 // Wände und Möbel der Läden in der Altstadt (js/stadtleben.js)
+    HAFEN.grenze(r, rad);                                 // Geländer und Bude am Fährhafen (js/hafen.js)
     HENGSTHOF.grenze(r, rad);                             // Zäune, Wände und Tore im Gestüt (js/hengsthof.js)
     huetteGrenze(r, r.radius ? r.radius : 1.0);           // Pferde (ohne radius) sind zu breit für die Hüttentür
     for (i = 0; i < kreise.length; i++) { t = kreise[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
@@ -1620,7 +1622,7 @@ WELTEN.ausritt = (function () {
     aktuell = rennen && rennen.phase === 'frage' ? { text: '🏁 Wettreiten!', tun: starteRennen } : amTor ? { text: '🏡 Nach Hause reiten', tun: nachHause } : null;
     if (!aktuell && !rennen && !slalom) aktuell = hengstAktion(M.x, M.z, 14);
     if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = DORF.aktion(M.x, M.z, false);
-    if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = STALLBAU.landAktion(M.x, M.z, false);
+    if (!aktuell && !rennen && !slalom && !nacht && M.tempo < 1.2) aktuell = HAFEN.aktion(M.x, M.z, false) || STALLBAU.landAktion(M.x, M.z, false);
     zweitListe = (wieHof || M.tempo < 0.7) && tief < 0.3 && !rennen ? [{ text: '🥾 Absteigen', tun: function () { steigeAb(); } }] : [];
     if (wieHof) {
       if (gang > gangMax()) gang = gangMax();
@@ -2016,6 +2018,7 @@ WELTEN.ausritt = (function () {
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     STADT.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    HAFEN.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     STALLBAU.landSchritt(dt, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (dorfFrisst > 0) { dorfFrisst -= dt; if (dorfFrisst <= 0 && modus === 'ritt') meins.setzeKopfTief(0); }
     // Anzeige oben: Entdeckungen, Tiere, Gangart, Richtung zum Hof
@@ -2301,7 +2304,7 @@ WELTEN.ausritt = (function () {
       if (!aktuell) aktuell = tiefwaldAktion();
       if (!aktuell && !imGestuet) aktuell = hengstAktion(I.x, I.z, 9);
       if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
-      if (!aktuell && !nacht) aktuell = STALLBAU.landAktion(I.x, I.z, true);
+      if (!aktuell && !nacht) aktuell = HAFEN.aktion(I.x, I.z, true) || STALLBAU.landAktion(I.x, I.z, true);
     }
     if (GS && I.poseZeit <= 0) zweitListe = GS.zweit;
     if (SF && I.poseZeit <= 0) { zweitListe = zweitListe.concat(SF.zweit); if (SF.drin) return; }
@@ -2336,7 +2339,7 @@ WELTEN.ausritt = (function () {
        { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o = opt; raeumeAuf(); REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id } : null); } }]);
   }
   // ohne Halt zurück auf den Hof (durch das Tor oder über die Zufahrt)
-  var gsZeit = 0;
+  var gsZeit = 0, hafenAlt = 'fuss';
   function heimDurch(durch) {
     if (HENGSTHOF.wagenDa()) tippHof = '🚚 Frau Hollmann bringt den Pferdewagen später vorbei.';
     dauer = Math.max(0, dauer - gsZeit);
@@ -2497,6 +2500,7 @@ WELTEN.ausritt = (function () {
     });
     if (termine.length) { var leg = document.getElementById('landkarteHeute'); if (leg) leg.innerHTML = '📅 Heute: ' + termine.map(function (T) { return T.bild + ' ' + T.uhr + ' Uhr ' + KERN.esc(T.name); }).join(' · '); }
     STALLBAU.pins().forEach(function (T) { var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🐴', q[0], q[1]); if (!ganz) schrift(T.text.replace('🐴 ', ''), q[0], q[1] + 20, 14); });      // umgezogene Pferde (js/stallbau.js)
+    HAFEN.pins().forEach(function (T) { var q = P(T.x, T.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 18 : 24) + 'px sans-serif'; g.fillText(T.bild, q[0], q[1]); if (!ganz) schrift(T.text, q[0], q[1] + 22, 15); });
     DORF.maerkte().forEach(function (Mk) { var q = P(Mk.x, Mk.z); if (q[0] < -10 || q[0] > 730 || q[1] < -10 || q[1] > 730) return; g.font = (ganz ? 15 : 22) + 'px sans-serif'; g.fillText('🧺', q[0] + (ganz ? 12 : 0), q[1] + (ganz ? 12 : 0)); if (!ganz) schrift('Markt', q[0], q[1] + 20, 14); });
     var bz = DORF.boteZiel();
     if (bz) { var qb = P(bz.x, bz.z); qb[0] = Math.max(16, Math.min(704, qb[0])); qb[1] = Math.max(16, Math.min(704, qb[1])); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(qb[0], qb[1], 17, 0, 6.2832); g.fill(); g.strokeStyle = '#d11f3a'; g.lineWidth = 3; g.stroke(); g.font = '22px sans-serif'; g.fillText('📦', qb[0], qb[1] + 1); schrift('Hierhin bringen', Math.max(80, Math.min(640, qb[0])), qb[1] + 28, 14); }
@@ -2583,6 +2587,11 @@ WELTEN.ausritt = (function () {
         zu: function () { KERN.schliesseKarte(); modus = 'fuss'; }, api: API,
         karte: function (text, knoepfe) { modus = 'karte'; I.tempo = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
         mitLotte: function () { return mitFreundin && !nacht; }, freundin: freundin, fuehrt: function () { return fuehrt; }, mitPferd: function () { return mitPferd; }, zuFuss: function () { return modus === 'fuss' || (modus !== 'ritt' && warFuss); } });
+      HAFEN.start({ tipp: function (t, sek) { tipp(t, sek, true); }, lohn: lohn, pose: pose, zu: function () { KERN.schliesseKarte(); modus = hafenAlt; },
+        karte: function (text, knoepfe) { if (modus !== 'karte') hafenAlt = modus; modus = 'karte'; I.tempo = 0; M.eigen = 0; M.wunsch = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
+        mitLotte: function () { return mitFreundin && !nacht; },
+        pferd: function () { return { da: mitPferd, name: mein && mein.name, def: mein && mein.def, x: M.x, z: M.z, reitet: hafenAlt === 'ritt' || modus === 'ritt' }; },
+        reise: function () { var o = opt; raeumeAuf(); return o; } });
       if (WETTER.gewitter() && !AUSREISSER.jagd()) WETTER.setze(null, 'wolken');       // bei der Jagd nach dem Gewitter-Ausreißer bleibt das Unwetter
       // ein Gewitter unterwegs kommt nur ab und zu (seit 01.12.2026 seltener: 15 % statt 40 % der Ausritte, nicht kurz nach dem letzten)
       sturmLauf = null; sturmIn = nacht || AUSREISSER.jagd() || !WETTER.gewitterErlaubt() ? 1e9 : Math.random() < 0.15 ? 110 + Math.random() * 200 : 1e9;
