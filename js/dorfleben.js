@@ -435,7 +435,7 @@ var DORF = (function () {
     if (W.was === 'strauss') { waehleBeschenkte(St, W); return; }
     if ((W.was === 'moehren' || W.was === 'leckerli') && !C.pferd()) { KERN.meldung('Das ist für dein Pferd. Komm mit einem Pferd wieder!', 'knapp'); return; }
     if (!STAND.zahle(W.preis)) { KERN.meldung('Das kostet ' + W.preis + ' 🪙. So viele Münzen hast du nicht.', 'knapp'); return; }
-    KERN.klang('perfekt');
+    KERN.klang('perfekt'); TERMINE.erlebt('markt');
     if (W.was === 'essen') { C.zu(); C.iss(); KERN.meldung(W.bild + ' Mmmh, lecker!', 'perfekt'); sprich(St.def.wer, 'danke'); return; }
     if (W.was === 'moehren' || W.was === 'leckerli') {
       var p = STAND.pferd(C.pferd().id); p.hunger = Math.max(0, p.hunger - (W.was === 'leckerli' ? 0.45 : 0.3)); if (W.was === 'leckerli') p.fit = Math.min(1, (p.fit || 0) + 0.08);

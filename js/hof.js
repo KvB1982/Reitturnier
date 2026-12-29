@@ -1738,8 +1738,15 @@ WELTEN.hof = (function () {
   function kamKnoepfe() {
     if (KERN.el('kamKnoepfe')) return;
     var k = document.createElement('div'); k.id = 'kamKnoepfe';
-    [['aufgaben', '📋', 'Aufgaben für heute'], ['kalender', '📅', 'Kalender: was ist wann und wo?'], ['zeit', '⏩', 'Zeit vergehen lassen'], ['karte', '🗺️', 'Übersicht'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = e[1]; b.title = e[2]; b.setAttribute('aria-label', e[2]);
+    // Die vier oberen Knöpfe haben ein Wort darunter. Die sechs Kamera-Knöpfe lassen sich mit 🎥 ein- und ausklappen (gemerkt auf dem Gerät).
+    var zu = null; try { zu = localStorage.getItem('reitturnier_kamzu'); } catch (err) {}
+    if (zu === null) zu = Math.min(window.innerWidth, window.innerHeight) < 520 ? '1' : '0';      // auf dem iPhone zuerst eingeklappt
+    k.classList.toggle('zu', zu === '1');
+    [['aufgaben', '📋', 'Aufgaben für heute', 'Aufgaben'], ['kalender', '📅', 'Kalender: was ist wann und wo?', 'Kalender'], ['zeit', '⏩', 'Zeit vergehen lassen', 'Vorspulen'], ['karte', '🗺️', 'Übersicht', 'Übersicht'], ['klappe', '🎥', 'Kamera-Knöpfe zeigen oder verstecken', 'Kamera'], ['links', '⟲', 'Kamera nach links drehen'], ['rechts', '⟳', 'Kamera nach rechts drehen'], ['nah', '＋', 'näher'], ['fern', '－', 'weiter weg'], ['hoch', '▲', 'Kamera höher, mehr von oben'], ['flach', '▼', 'Kamera flacher, mehr von der Seite']].forEach(function (e) {
+      var b = document.createElement('button'); b.type = 'button'; b.title = e[2]; b.setAttribute('aria-label', e[2]);
+      if (e[3]) { b.className = 'wort' + (e[0] === 'klappe' ? ' klappe' : ''); var bi = document.createElement('span'); bi.textContent = e[1]; var wo = document.createElement('small'); wo.textContent = e[3]; b.appendChild(bi); b.appendChild(wo); } else { b.textContent = e[1]; b.className = 'kam'; }
+      if (e[0] === 'klappe') b.addEventListener('click', function () { var z = !k.classList.contains('zu'); k.classList.toggle('zu', z); kam.taste = null; try { localStorage.setItem('reitturnier_kamzu', z ? '1' : '0'); } catch (err) {} });
+      else
       if (e[0] === 'aufgaben') b.addEventListener('click', function () { if (modus === 'frei') HOFTAG.zeigeAufgaben(); });
       else if (e[0] === 'kalender') b.addEventListener('click', zeigeTermine);
       else if (e[0] === 'zeit') b.addEventListener('click', function () { if (modus === 'frei') ZEIT.zeige(); });
@@ -1894,7 +1901,7 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || EREIGNISSE.hinweis() || REITSCHULE.einladung() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || EREIGNISSE.hinweis() || REITSCHULE.einladung() || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);
     // Ausrufezeichen über der Stelle oder der Person, bei der eine Geschichte weitergeht
@@ -1926,6 +1933,15 @@ WELTEN.hof = (function () {
   }
 
   // Was neu ist (Karte beim ersten Besuch nach dem Update)
+  var NEU8 = '• <b>📅 Jeden Tag ist etwas los:</b> Im Kalender (Knopf rechts) steht für jeden Tag etwas. An ruhigen Tagen hat Lotte einen <b>Tipp des Tages</b>. Wer ihn macht, bekommt ein kleines Dankeschön.<br>' +
+    '• <b>🎪 Feste in Lindenau:</b> Jeden Mittwoch ab 14 Uhr ist Fest auf dem Marktplatz, passend zur Jahreszeit: Frühlingsfest mit Maibaum, Sommerfest, Halloween, Weihnachtsmarkt. Im Herbst kommt montags das Erntefest dazu.<br>' +
+    '• <b>🏘️ Altstadt Lindenau:</b> Enge Gassen, Bäckerei, Eisdiele und Café zum Hineingehen. Lotte sitzt oft dort.<br>' +
+    '• <b>⛴️ Hafen und Insel:</b> Im Südwesten fährt Fährmann Hinnerk zur Insel der Wildpferde. Geh leise, dann fassen sie Vertrauen.<br>' +
+    '• <b>🏠 Zu Hause bei Lotte:</b> Frühstück und Abendbrot am Tisch, Kekse backen, Tisch decken, samstags Übernachtungsparty.<br>' +
+    '• <b>🐴 Reitschule:</b> Gib den Ferienkindern Reitunterricht. Sonntags reitet Lotte beim Turnier, und du feuerst sie von der Tribüne an.<br>' +
+    '• <b>🐎 Gestüt Sonnenwiese:</b> Hengste putzen, führen, reiten und jeden Tag kleine Jobs.<br>' +
+    '• <b>⏩ Zeit vergehen lassen:</b> Mit dem Knopf rechts spulst du bis zum nächsten Termin vor.<br>' +
+    '• Auf der <b>🗺️ Landkarte</b> draußen findest du alle Orte.';
   var NEU7 = '• <b>Die Hofkinder</b> Emma, Jonas, Hanna, Ben, Lina und Paul kommen morgens, holen ihre Pferde aus den Boxen und gehen reiten: Springen auf dem Trainingsplatz, Turnier, Longieren, Schrittmaschine, Weide, Putzplatz oder ein Ausritt. Am Boxenschild steht, wo ein Pferd gerade ist.<br>' +
     '• <b>Echte Sprünge:</b> Auf den Plätzen springen die Pferde jetzt wirklich über die Hindernisse. Durch ein Hindernis kann niemand mehr hindurchlaufen.<br>' +
     '• <b>🌧️ Regen und Gewitter:</b> Alle bringen ihre Pferde in die Box und stellen sich im Stall unter.<br>' +
@@ -1967,14 +1983,20 @@ WELTEN.hof = (function () {
         if (S.fuehrt) { S.fuehrt.x = S.x + 1.2; S.fuehrt.z = S.z + 1.8; }
         if (d && S.fuehrt) { S.fuehrt.x = S.x - Math.sin(S.kurs) * 1.8 + Math.cos(S.kurs) * 0.9; S.fuehrt.z = S.z - Math.cos(S.kurs) * 1.8 - Math.sin(S.kurs) * 0.9; S.fuehrt.kurs = S.kurs; }
       }
+      if (STAND.daten.begruesst && STAND.daten.neuigkeiten7 && !STAND.daten.neuigkeiten8) {
+        STAND.daten.neuigkeiten8 = true; STAND.speichere();
+        modus = 'karte';
+        KERN.zeigeKarte('mitte', '<h2>✨ So viel Neues rund um den Hof!</h2><div class="details" style="text-align:left">' + NEU8 + '</div>',
+          [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }, { text: '📅 Kalender ansehen', klasse: 'zweit', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; zeigeTermine(); } }]);
+      }
       if (STAND.daten.begruesst && STAND.daten.neuigkeiten6 && !STAND.daten.neuigkeiten7) {
-        STAND.daten.neuigkeiten7 = true; STAND.speichere();
+        STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>✨ Mehr Leben auf dem Hof!</h2><div class="details" style="text-align:left">' + NEU7 + '</div>',
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
       if (STAND.daten.begruesst && !STAND.daten.neuigkeiten6) {
-        STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
+        STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.daten.neuigkeiten8 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>✨ Neu auf dem Pferdehof!</h2><div class="details" style="text-align:left">' +
           '• <b>⛈️ Gewitter:</b> Manchmal zieht ein Unwetter auf, auf dem Hof oder beim Ausritt. Dann schnell nach Hause und die Pferde in den Stall! Schlägt der Blitz in die Strohballen ein, holst du den <b>🚒 Löschschlauch</b> am Putzplatz und löschst das Feuer.<br>' +
@@ -1990,7 +2012,7 @@ WELTEN.hof = (function () {
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
       if (!STAND.daten.begruesst) {
-        STAND.daten.begruesst = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
+        STAND.daten.begruesst = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
         modus = 'karte';
         KERN.zeigeKarte('mitte', '<h2>🏡 Willkommen auf dem Pferdehof!</h2><div class="details" style="text-align:left">' +
           '• Lauf mit den <b>Pfeiltasten</b> (oder WASD). Auf dem iPad: <b>Finger auflegen und ziehen</b>.<br>' +

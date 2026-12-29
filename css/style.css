@@ -217,6 +217,14 @@ body.foto #fotoBlitz.an { display: block; position: fixed; inset: 0; background:
 /* draußen im Land (frei vom Hof gekommen): dieselben Kamera-Knöpfe, unter der runden Karte; Aufgaben, Kalender und Übersicht gibt es nur auf dem Hof */
 .im-welt.wie-hof #kamKnoepfe { display: grid; grid-template-columns: 44px 44px; top: 236px; right: 30px; }
 .im-welt.wie-hof #kamKnoepfe button:nth-child(-n+4) { display: none; }
+/* Knöpfe mit Wort darunter; 🎥 klappt die sechs Kamera-Knöpfe ein und aus */
+#kamKnoepfe button.wort { font-size: 17px; line-height: 19px; padding: 2px 0 0; }
+#kamKnoepfe button.wort small { display: block; font-size: 8.5px; line-height: 10px; font-weight: 700; letter-spacing: -0.2px; }
+#kamKnoepfe button.klappe { grid-column: 1 / span 2; width: 94px; height: 34px; }
+#kamKnoepfe button.klappe span, #kamKnoepfe button.klappe small { display: inline; font-size: 11px; }
+#kamKnoepfe button.klappe span { font-size: 15px; margin-right: 4px; }
+#kamKnoepfe.zu button.kam { display: none; }
+#kamKnoepfe.zu button.klappe { opacity: 0.8; }
 @media (max-width: 700px), (max-height: 520px) { .im-welt.wie-hof #kamKnoepfe { top: 196px; right: 16px; } }
 body.foto #kamKnoepfe, .im-welt.welt-hof.mit-werkzeug #kamKnoepfe, .im-welt.welt-hof.am-tisch #kamKnoepfe { display: none; }
 #kamKnoepfe button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(255, 250, 240, 0.92); font-size: 20px; font-weight: bold; color: #5a3418; box-shadow: 0 3px 0 rgba(0,0,0,0.22); cursor: pointer; touch-action: none; }

@@ -349,7 +349,7 @@ var STADT = (function () {
     var k = kugeln.length < 3 ? SORTEN.map(function (s) { return { text: s.name, klasse: 'zweit', aktion: function () { KERN.ton(500 + kugeln.length * 120, 0.09, 'triangle', 0.14); eisfrau(kugeln.concat([s]), becher); } }; }) : [];
     if (kugeln.length) k.unshift({ text: '✔ Fertig (' + kugeln.length + ' 🪙)', aktion: function () {
       if (!STAND.zahle(kugeln.length)) { KERN.meldung('So viele Münzen hast du nicht.', 'knapp'); return; }
-      ctx.zu(); KERN.klang('perfekt'); inDieHand({ kugeln: kugeln.slice(), becher: becher, rest: kugeln.length * 2 });
+      ctx.zu(); KERN.klang('perfekt'); TERMINE.erlebt('eis'); inDieHand({ kugeln: kugeln.slice(), becher: becher, rest: kugeln.length * 2 });
       ctx.tipp(lotte && kugeln.length === 3 ? 'Lotte: „Drei Kugeln! Da musst du aber schnell schlecken.“' : 'Frau Schleck: „Bitte schön! Schnell schlecken, sonst tropft es.“', 4);
     } });
     k.push({ text: 'Doch nicht', klasse: 'zweit', aktion: function () { ctx.zu(); } });

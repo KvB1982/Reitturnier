@@ -271,7 +271,8 @@ var INSELGAESTE = (function () {
     if (mitPapa && d.papa && d.papa.da === F.hengst.id) { d.papa.da = null; d.papa.war = tag(); d.papa.offen = false; }      // war er gerade bei uns zu Besuch, fährt er von hier mit
     if (mitPapa && d.papa) d.papa.tipp = true;            // jetzt kennt das Fohlen seinen Papa ja
     STAND.speichere(); KERN.klang('fanfare'); KERN.meldung('⛴️ ' + F.stuteName + ' und ' + F.name + ' fahren in den Sommer!', 'perfekt');
-    if (A && A.C) A.C.tipp('Hinnerk holt sie mit dem Anhänger ab. Fahr mit, dann kannst du ihnen beim Baden zusehen!', 8);
+    var er = s.ersatz ? PFERDE.hol(s.ersatz) : null, em = s.meins ? PFERDE.hol(s.meins) : null;
+    if (A && A.C) A.C.tipp('Hinnerk holt sie mit dem Anhänger ab. Fahr mit, dann kannst du ihnen beim Baden zusehen!' + (er ? ' Solange ' + (em ? em.name : 'dein Pferd') + ' Ferien macht, ist ⭐ ' + er.name + ' dein Pferd. Danach tauscht ihr zurück.' : ''), er ? 12 : 8);
   }
   function holeHeim() {
     var D = I(), s = D.sommer, d = STAND.daten; if (!s) return;
