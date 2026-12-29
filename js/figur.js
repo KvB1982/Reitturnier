@@ -387,6 +387,26 @@ function baueFigur(outfit, opt) {
     huefte.position.set(mcP[0] * 0.8 * mcW, hoeheIst * (1 + (mcP[1] - 1) * mcW), mcP[2] * 0.8 * mcW);
     return art === 'geh' || art === 'clip';
   }
+  // SOHLE: Die Stiefel sind unten etwas dünner als gerechnet, ohne diese Zahl würde die Figur 2 cm schweben (ausgemessen).
+  // Die Füße stehen AUF dem Boden, nie darin. Zuerst fragen wir den Hof, ob hier Dielen, Pflaster oder ein Teppich liegen (baueFigur.boden).
+  // Dann rechnen wir für beide Schuhe aus, wo Ferse und Zehenspitze gerade sind. Steckt eine im Boden, heben wir die ganze Figur ein Stück an.
+  var SOHLE = -0.014, FERSE = -0.085, ZEHE = 0.175, belag = 0, fv = new THREE.Vector3();
+  function tiefsterSchuh() {
+    var tief = 9;
+    ['L', 'R'].forEach(function (s) {
+      var bein = G['bein' + s], knie = G['knie' + s], lang = 0.8 + bein.position.y + knie.position.y;      // vom Knie bis zur Sohle
+      [FERSE, ZEHE].forEach(function (vor) {
+        fv.set(0, -lang, vor).applyQuaternion(knie.quaternion).add(knie.position).applyQuaternion(bein.quaternion).add(bein.position).applyQuaternion(huefte.quaternion);
+        tief = Math.min(tief, fv.y + huefte.position.y);
+      });
+    });
+    return tief;
+  }
+  function stelleAufBoden(dt) {
+    var soll = baueFigur.boden ? baueFigur.boden(wurzel) / (wurzel.scale.y || 1) : 0;
+    belag += (soll - belag) * Math.min(1, dt * 14);
+    huefte.position.y += Math.max(-0.03, SOHLE - tiefsterSchuh()) + belag;      // höchstens 3 cm hinunter: Beim Laufen darf man kurz in der Luft sein
+  }
   function bewege(dt) {
     var k = Math.min(1, dt * 9), i, n;
     for (i = 0; i < NAMEN.length; i++) {
@@ -406,6 +426,7 @@ function baueFigur(outfit, opt) {
       if (Math.abs(ziel.armR[0]) < 0.3) G.armR.rotation.x += -s * a * 0.8;
       huefte.position.y += Math.abs(c) * 0.025 * gehStaerke;
     }
+    if (hoeheZiel > 0.78 && hoeheZiel < 0.82) stelleAufBoden(dt);
     for (i = 0; i < frisur.children.length; i++) {
       var h = frisur.children[i];
       if (h.name === 'wackel') h.rotation.x = Math.sin(gehPhase * 2) * 0.15 * gehStaerke + (typeof STURM !== 'undefined' ? STURM.wehen() * 0.9 : 0);
@@ -420,7 +441,7 @@ function baueFigur(outfit, opt) {
   return {
     wurzel: wurzel, huefte: huefte, gelenke: G, material: M,
     setzeOutfit: setzeOutfit, setzePose: setzePose, gehe: gehe, bewege: bewege, spiele: spiele, mensch: function () { return mensch; },
-    spielt: function () { return !!mcClip; },
+    spielt: function () { return !!mcClip; }, tiefsterSchuh: tiefsterSchuh,
     setzeHelm: helmAuf,
     setzeHoehe: function (y, sofort) { hoeheZiel = y; if (sofort) { hoeheIst = y; huefte.position.y = y; } }
   };
