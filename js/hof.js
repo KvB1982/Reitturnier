@@ -431,7 +431,7 @@ WELTEN.hof = (function () {
     }
     var sb;
     for (sb = RX0 + 5; sb < -22; sb += 12) strassenBaum(sb + (zuf2() - 0.5) * 3, -27.1 + (zuf2() - 0.5) * 0.5);
-    for (sb = RX0 - 10; sb < RX1 + 12; sb += 10.5) { strassenBaum(sb + (zuf2() - 0.5) * 4, -41.2 + (zuf2() - 0.5) * 1.6); if (zuf2() < 0.3) strassenBaum(sb + (zuf2() - 0.5) * 6, -47 - zuf2() * 7); }
+    for (sb = RX0 - 10; sb < RX1 + 12; sb += 10.5) { strassenBaum(sb + (zuf2() - 0.5) * 4, -45 + (zuf2() - 0.5) * 1.6); if (zuf2() < 0.3) strassenBaum(sb + (zuf2() - 0.5) * 6, -47 - zuf2() * 7); }
     // Weiter hinten stehen ein paar Baumgruppen (Feldgehölze), damit es drüben nicht nur ein Streifen ist.
     // GEHOELZE: Mitte x, z und wie viele Bäume. Um dieselben Stellen wachsen unten beim Bewuchs die Büsche.
     var GEHOELZE = [[-96, -62, 1], [-58, -74, 2], [-24, -58, 1], [8, -78, 1], [46, -64, 2], [84, -76, 1]];

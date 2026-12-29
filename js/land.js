@@ -81,6 +81,14 @@ var LAND = (function () {
 
   // Der Weg zum Fährhafen und der Holzkai dort (js/hafen.js). y = Höhe der Bretter. Der Weg kommt ganz hinten in die Liste,
   // damit sich an den anderen Straßen und an den Bäumen nichts verschiebt.
+  // Fuß- und Radwege: Neben jeder großen Straße läuft auf EINER Seite ein eigener Weg für alle ohne Auto (zu Fuß, mit dem Rad, zu Pferd).
+  // Seite: 1 = links, -1 = rechts, wenn man in Richtung der Punkte oben schaut. vorn = so viele Meter fängt er früher an
+  // (dann führt er noch über die Straße hinüber, von der sie abzweigt). Gerechnet wird in radwegeBauen, gemalt in baue.
+  var RADWEGE = { 'Landstraße': { seite: 1 }, 'Lindenauer Straße': { seite: -1 }, 'Westweg': { seite: 1, vorn: 7 }, 'Südstraße West': { seite: -1 },
+    'Südstraße Ost': { seite: 1 }, 'Oststraße': { seite: 1, vorn: 7 }, 'Gestütsweg': { seite: 1 } };
+  var RAD_BREIT = 2.6;
+  // Zebrastreifen: am Hof (von der Zufahrt hinüber) und überall, wo ein Radweg eine andere große Straße kreuzt (rechnet radwegeBauen dazu)
+  var ZEBRA_HOF = [20.7, -210.5];
   var HAFENWEG = ['Fährweg', [[-436, 252], [-426, 250], [-416, 246.5], [-407, 246]], 3, 'forst'];
   var KAI = { x: -400, z: 246, rx: 1, rz: 0, lang: 19, breit: 20, y: 0.62, art: 'kai' };
   function amHafen(x, z) { return x > -438 && x < -374 && z > 231 && z < 262; }
@@ -143,7 +151,11 @@ var LAND = (function () {
       }
     }
     p.push(punkte[n - 1].slice());
-    var kisten = [];
+    return linieAus(p);
+  }
+  // eine Linie aus fertigen Punkten, mit schneller Suche nach dem Abstand
+  function linieAus(p) {
+    var kisten = [], i, k;
     for (i = 0; i < p.length - 1; i += 8) {
       var x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (k = i; k <= Math.min(p.length - 1, i + 8); k++) { x0 = Math.min(x0, p[k][0]); x1 = Math.max(x1, p[k][0]); z0 = Math.min(z0, p[k][1]); z1 = Math.max(z1, p[k][1]); }
@@ -168,7 +180,7 @@ var LAND = (function () {
   }
 
   // ---------- Vorbereiten (Linien, Wasserstand, Brücken): einmal, ohne Grafik ----------
-  var fertig = false, wasser = [], strassen = [], bruecken = [];
+  var fertig = false, wasser = [], strassen = [], bruecken = [], radwege = [], zebras = [];
   function vorbereiten() {
     if (fertig) return;
     fertig = true;
@@ -209,8 +221,67 @@ var LAND = (function () {
         if (y > S.prof[i]) S.prof[i] = y;
       }
     });
+    radwegeBauen();
     reihe = strassen.slice().sort(function (a, b) { return (RANG[b.art] - RANG[a.art]) || ((b.muendet ? 1 : 0) - (a.muendet ? 1 : 0)); });
     profFertig = true;
+  }
+  // ---------- Fuß- und Radwege neben den Straßen ----------
+  // So weit liegt die Mitte des Wegs neben dem Straßenrand: draußen mit einem Grasstreifen dazwischen, im Dorf dicht an der Straße (dort sind Vorgärten)
+  function radVersatz(S, x, z) {
+    var t = 0;
+    DOERFER.forEach(function (D) { if (!D.altstadt) t = Math.max(t, glatt(D.r + 30, D.r + 6, Math.hypot(x - D.x, z - D.z))); });
+    return S.breit / 2 + 3.0 - 0.85 * t;
+  }
+  function radwegeBauen() {
+    strassen.forEach(function (S) {
+      var W = RADWEGE[S.name]; if (!W) return;
+      var stuecke = [[]], n = S.p.length;
+      // In der Altstadt von Lindenau gibt es keinen eigenen Weg: Dort gehen und reiten alle übers Pflaster. Also hört er davor auf und fängt dahinter neu an.
+      function dazu(x, z, dx, dz) { var v = radVersatz(S, x, z) * W.seite, wx = x + dz * v, wz = z - dx * v; if (ALTSTADT.gebiet(wx, wz)) { if (stuecke[stuecke.length - 1].length) stuecke.push([]); } else stuecke[stuecke.length - 1].push([wx, wz]); }
+      S.p.forEach(function (q, i) {
+        var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+        if (!i && W.vorn) dazu(q[0] - dx * W.vorn, q[1] - dz * W.vorn, dx, dz);
+        if (rechteckAbstand(GESTUET, q[0], q[1]) < 3) return;                                    // am Tor vom Gestüt ist Schluss
+        dazu(q[0], q[1], dx, dz);
+      });
+      var bs = [];
+      // eigene Holzbrücke neben jeder Straßenbrücke, genauso hoch
+      bruecken.filter(function (b) { return b.S === S; }).forEach(function (b) {
+        var v = (S.breit / 2 + 3.0) * W.seite, bx = b.x + b.rz * v, bz = b.z - b.rx * v, bw = 1e9, wo = 0;
+        for (var t = -8; t <= 8; t++) wasser.forEach(function (F) { var d = F.abstand(bx + b.rx * t, bz + b.rz * t, 12) + Math.abs(t) * 0.01; if (d < bw && d < 11) { bw = d; wo = t; } });      // fließt der Bach schräg, liegt die Mitte ein Stück weiter
+        bx += b.rx * wo; bz += b.rz * wo;
+        bs.push({ x: bx, z: bz, rx: b.rx, rz: b.rz, lang: b.lang + 1, breit: RAD_BREIT + 0.9, y: b.y, art: 'holz', strasse: 'Radweg ' + S.name, S: S });
+      });
+      bs.forEach(function (b) {
+        bruecken.push(b);
+        stuecke.forEach(function (p) { p.forEach(function (q) {
+          var dx = q[0] - b.x, dz = q[1] - b.z, l = Math.abs(dx * b.rx + dz * b.rz); if (Math.abs(-dx * b.rz + dz * b.rx) > b.breit || l > b.lang / 2 + 30) return;
+          var y = b.y - 0.06 - Math.max(0, l - b.lang / 2) * 0.04; if (q.rampe === undefined || y > q.rampe) q.rampe = y;
+        }); });
+      });
+      stuecke.forEach(function (p) { if (p.length < 3) return; var L = linieAus(p); L.name = 'Radweg ' + S.name; L.breit = RAD_BREIT; L.art = 'rad'; L.S = S; L.seite = W.seite; radwege.push(L); });
+    });
+    // Zebrastreifen: wo die Mitte eines Radwegs über eine andere große Straße führt
+    zebras.push({ x: ZEBRA_HOF[0], z: ZEBRA_HOF[1], S: strassen[0], hof: true });
+    radwege.forEach(function (L) {
+      strassen.forEach(function (T) {
+        if (T === L.S || T.art !== 'strasse') return;
+        var ab = RADWEGE[L.S.name].vorn ? 1 : 3;                                                 // fängt der Weg erst an der Straße an, führt er nicht hinüber
+        for (var i = ab; i < L.p.length; i++) {
+          var a = L.p[i - 1], b = L.p[i], best = null;
+          for (var k = 0; k < 10; k++) { var x = a[0] + (b[0] - a[0]) * k / 10, z = a[1] + (b[1] - a[1]) * k / 10, d = T.abstand(x, z, 6); if (d < 0.5 && (!best || d < best.d)) best = { d: d, x: x, z: z }; }
+          if (best && !zebras.some(function (Z) { return Math.hypot(Z.x - best.x, Z.z - best.z) < 9; })) zebras.push({ x: best.x, z: best.z, S: T });
+        }
+      });
+    });
+  }
+  // wie weit ist es bis zum nächsten Radweg (Rand)? und wo genau liegt er?
+  function radAbstand(x, z, bis) { var m = bis; for (var i = 0; i < radwege.length; i++) { var d = radwege[i].abstand(x, z, m + RAD_BREIT / 2) - RAD_BREIT / 2; if (d < m) m = d; } return m; }
+  function radwegBei(x, z, bis) {
+    vorbereiten();
+    var m = bis || 12, b = null;
+    radwege.forEach(function (L) { var d = L.abstand(x, z, m); if (d < m) { m = d; var q = L.p[L.nr], w = L.p[L.nr + 1]; b = [q[0] + (w[0] - q[0]) * L.t, q[1] + (w[1] - q[1]) * L.t]; } });
+    return b;
   }
   // ---------- das Höhenprofil jeder Straße ----------
   // Eine Straße soll nicht jede Bodenwelle mitmachen und nicht schief am Hang kleben. Deshalb bekommt jede Straße
@@ -249,7 +320,7 @@ var LAND = (function () {
     });
   }
   // Feldweg, Forstweg und Waldweg: ohne Asphalt, mit Holzbrücken, nicht fürs Auto
-  function istWeg(art) { return art === 'weg' || art === 'forst' || art === 'pfad'; }
+  function istWeg(art) { return art === 'weg' || art === 'forst' || art === 'pfad' || art === 'rad'; }
   function neueBruecke(S, W, i) {
     var a = S.p[Math.max(0, i - 1)], b = S.p[Math.min(S.p.length - 1, i + 1)], q = S.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     if (Q && innen(Q, q[0], q[1])) return;                       // im Ausrittquadrat baut der Ausritt selbst
@@ -385,6 +456,7 @@ var LAND = (function () {
       if (!istWeg(S.art)) return 'stein';
       gefunden = 'weg';
     }
+    if (!gefunden && radAbstand(x, z, 1) < 0.2) gefunden = 'weg';
     return gefunden;
   }
   function wasserAbstand(x, z, bis) {
@@ -675,6 +747,76 @@ var LAND = (function () {
     quer = quer || 0;
     return (q.yl + q.yr) / 2 + (q.yl - q.yr) / 2 * quer + extra;
   }
+  // ein Zebrastreifen quer über die Straße Zb.S; beim Hof führt dahinter ein kurzes Stück Pflaster bis zum Radweg
+  function zebraBauen(G, Zb, weiss, stoff) {
+    var S = Zb.S; S.abstand(Zb.x, Zb.z, 12);
+    var i = Math.min(S.nr, S.p.length - 2), a = S.p[i], b = S.p[i + 1], t = S.t, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l;
+    var mx = a[0] + (b[0] - a[0]) * t, mz = a[1] + (b[1] - a[1]) * t, pos = [], idx = [], uv = [];
+    function platte(q0, q1, lang, P, I, U, hoch) {                                             // q = Meter nach links von der Straßenmitte
+      var n = P.length / 3;
+      [[q0, -1], [q1, -1], [q0, 1], [q1, 1]].forEach(function (e) {
+        var x = mx + rz * e[0] + rx * e[1] * lang / 2, z = mz - rx * e[0] + rz * e[1] * lang / 2, y;
+        if (hoch) y = netzHoehe(x, z) + hoch;
+        else { S.abstand(x, z, 12); var j = Math.min(S.nr, S.p.length - 2), g = S.t, qu = e[0] / (S.breit / 2 + 1.1); y = strassenHoehe(S, S.p[j], j, 0.13, qu) * (1 - g) + strassenHoehe(S, S.p[j + 1], j + 1, 0.13, qu) * g; }
+        P.push(x, y, z); U.push(e[0] / 3, e[1]);
+      });
+      I.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+    }
+    function netz(P, I, U, m) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); var n = new THREE.Mesh(g, m); n.receiveShadow = true; n.userData.band = true; G.add(n); }
+    var halb = S.breit / 2 - 0.65;
+    for (var q = -halb; q < halb - 0.2; q += 1) platte(q, q + 0.5, 3, pos, idx, uv);
+    netz(pos, idx, uv, weiss);
+    if (Zb.hof) { var P2 = [], I2 = [], U2 = []; platte(S.breit / 2 - 0.1, S.breit / 2 + 1.9, 3, P2, I2, U2, 0.1); netz(P2, I2, U2, stoff); }
+  }
+  // die runden blauen Schilder „Fuß- und Radweg“ mit Zusatzschild „Pferd frei“ und die Zebra-Schilder: alle zusammen eine Form mit einem gemalten Bild
+  function radSchilder() {
+    var bild = document.createElement('canvas'); bild.width = 512; bild.height = 256;
+    var c = bild.getContext('2d'); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(128, 96, 92, 0, 6.2832); c.fill(); c.fillStyle = '#1f62b5'; c.beginPath(); c.arc(128, 96, 85, 0, 6.2832); c.fill();
+    c.strokeStyle = '#ffffff'; c.fillStyle = '#ffffff'; c.lineCap = c.lineJoin = 'round';
+    // oben Mutter und Kind, unten ein Fahrrad
+    function mensch(x, y, g) { c.beginPath(); c.arc(x, y - 27 * g, 6.5 * g, 0, 6.2832); c.fill(); c.lineWidth = 11 * g; c.beginPath(); c.moveTo(x, y - 14 * g); c.lineTo(x, y + 3 * g); c.stroke(); c.lineWidth = 5.5 * g; c.beginPath(); c.moveTo(x - 7 * g, y + 23 * g); c.lineTo(x, y + 3 * g); c.lineTo(x + 7 * g, y + 23 * g); c.moveTo(x - 11 * g, y + 1 * g); c.lineTo(x, y - 14 * g); c.lineTo(x + 11 * g, y + 1 * g); c.stroke(); }
+    mensch(114, 60, 1); mensch(144, 68, 0.72);
+    c.lineWidth = 5; c.beginPath(); c.moveTo(52, 98); c.lineTo(204, 98); c.stroke();
+    c.beginPath(); c.arc(101, 143, 17, 0, 6.2832); c.stroke(); c.beginPath(); c.arc(155, 143, 17, 0, 6.2832); c.stroke();
+    c.beginPath(); c.moveTo(101, 143); c.lineTo(115, 119); c.lineTo(145, 119); c.lineTo(126, 143); c.lineTo(101, 143); c.moveTo(126, 143); c.lineTo(112, 113); c.moveTo(106, 113); c.lineTo(119, 113); c.moveTo(155, 143); c.lineTo(142, 110); c.lineTo(152, 110); c.stroke();
+    c.fillStyle = '#ffffff'; c.fillRect(34, 200, 188, 52); c.strokeStyle = '#222222'; c.lineWidth = 4; c.strokeRect(37, 203, 182, 46); c.fillStyle = '#222222'; c.font = 'bold 34px sans-serif'; c.fillText('Pferd frei', 128, 228);
+    // Zebra-Schild: blaues Quadrat, weißes Dreieck, gehende Person
+    c.fillStyle = '#ffffff'; c.fillRect(290, 6, 188, 188); c.fillStyle = '#1f62b5'; c.fillRect(296, 12, 176, 176); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(384, 28); c.lineTo(460, 172); c.lineTo(308, 172); c.fill();
+    c.fillStyle = c.strokeStyle = '#222222'; mensch(384, 126, 1.25); c.lineWidth = 6; for (var k = 0; k < 5; k++) { c.beginPath(); c.moveTo(338 + k * 22, 162); c.lineTo(346 + k * 22, 162); c.stroke(); }
+    var T = new THREE.CanvasTexture(bild); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4;
+    var pos = [], uv = [], idx = [], nor = [];
+    function flaeche(ex, ez, nx, nz, x, y, z, b, h, u0, v0, u1, v1) { var n = pos.length / 3; [[-1, 0, u0, v0], [1, 0, u1, v0], [-1, 1, u0, v1], [1, 1, u1, v1]].forEach(function (e) { pos.push(x + ex * e[0] * b / 2, y + e[1] * h, z + ez * e[0] * b / 2); uv.push(e[2], e[3]); nor.push(nx, 0, nz); }); idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
+    // kurs = Blickrichtung des Schilds (dorthin schaut das Bild)
+    function schild(x, z, kurs, zebra) {
+      if (innen(Q, x, z)) return;
+      var y = netzHoehe(x, z), sx = Math.sin(kurs), cx = Math.cos(kurs), eins = 1 / 512;
+      [[cx, -sx, sx, cx], [-cx, sx, -sx, -cx]].forEach(function (e) {                         // vorn und hinten bedruckt
+        var o = 0.03, px = x + e[2] * o, pz = z + e[3] * o;
+        if (zebra) flaeche(e[0], e[1], e[2], e[3], px, y + 1.9, pz, 0.62, 0.62, 288 * eins, 1 - 196 / 256, 480 * eins, 1 - 4 / 256);
+        else flaeche(e[0], e[1], e[2], e[3], px, y + 1.65, pz, 0.72, 0.72, 0, 0, 0.5, 1);
+      });
+      // der Pfosten nimmt eine weiße Stelle vom Bild
+      [[0.03, 0, 0, 1], [-0.03, 0, 0, -1], [0, 0.03, 1, 0], [0, -0.03, -1, 0]].forEach(function (e, n) { var w = n < 2 ? 1 : 0; flaeche(w ? e[3] : 0, w ? 0 : -e[2], e[2], e[3], x + (w ? 0 : e[1]), y, z + (w ? e[0] : 0), 0.05, 1.95, 60 / 512, 1 - 244 / 256, 62 / 512, 1 - 243 / 256); });
+    }
+    radwege.forEach(function (L) {
+      var s = 0, naechst = 14;
+      for (var i = 2; i < L.p.length - 2; i++) {
+        var a = L.p[i - 1], b = L.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; s += l;
+        if (s < naechst || aufBruecke(b[0], b[1]) || zebras.some(function (Z) { return Math.hypot(Z.x - b[0], Z.z - b[1]) < 9; })) continue;
+        var rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l, v = (L.breit / 2 + 0.3) * -L.seite, x = b[0] + rz * v, z = b[1] - rx * v;       // im Grasstreifen zwischen Weg und Straße
+        if (strassenAbstandAusser(x, z, L.S, 3, true) < 1 || imDorf(x, z, 20)) continue;
+        naechst = s + 230; schild(x, z, Math.atan2(rx, rz));
+      }
+    });
+    zebras.forEach(function (Z) {
+      Z.S.abstand(Z.x, Z.z, 12); var a = Z.S.p[Z.S.nr], b = Z.S.p[Z.S.nr + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l;
+      [-1, 1].forEach(function (s) { var v = s * (Z.S.breit / 2 + 0.75), x = Z.x + rz * v + rx * s * 2.2, z = Z.z - rx * v + rz * s * 2.2; schild(x, z, Math.atan2(rx, rz), true); });
+    });
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: T, alphaTest: 0.5, roughness: 0.7 })); m.castShadow = false; m.name = 'radschilder';
+    return m;
+  }
   // Striche auf der Straße (Mittelstriche) als eine Form
   function striche(L, material, gr) {
     var liste = [], s = 0, naechst = 4;
@@ -850,13 +992,21 @@ var LAND = (function () {
           var q = S.p[i]; if (innen(Q, q[0], q[1]) || imDorf(q[0], q[1], 10)) continue;
           var a2 = S.p[i - 1], b3 = S.p[i + 1], ll = Math.hypot(b3[0] - a2[0], b3[1] - a2[1]) || 1, nnx = (b3[1] - a2[1]) / ll, nnz = -(b3[0] - a2[0]) / ll;
           [-1, 1].forEach(function (s) {
-            var px = q[0] + nnx * s * (S.breit / 2 + 1.3), pz = q[1] + nnz * s * (S.breit / 2 + 1.3); if (Math.hypot(px - 20.7, pz + 206) < 6) return;
+            var pab = S.breit / 2 + (RADWEGE[S.name] && RADWEGE[S.name].seite === s ? 0.75 : 1.3), px = q[0] + nnx * s * pab, pz = q[1] + nnz * s * pab; if (Math.hypot(px - 20.7, pz + 206) < 6) return;
             if (strassenAbstandAusser(px, pz, S, 3, true) < 1.5) return;                   // nicht mitten in einer Einmündung
             K.form(kastenForm, 0xf4f1e8, px, hoeheOhne(px, pz) + 0.5, pz, 0, 0, 0, 0.12, 1.0, 0.12); K.form(kastenForm, 0x111111, px, hoeheOhne(px, pz) + 0.85, pz, 0, 0, 0, 0.13, 0.15, 0.13);
           });
         }
       }
     });
+    // Fuß- und Radwege: rötliches Pflaster. Wo der Weg über eine andere Straße führt, liegt deren Asphalt obenauf, dort sind Zebrastreifen.
+    var radstoff = belag(0xb98a72, 3.5);
+    radwege.forEach(function (L) {
+      var teil = { p: L.p.filter(function (q) { return !innen(Q, q[0], q[1]); }), breit: L.breit, art: 'rad' };
+      if (teil.p.length > 1) G.add(band(teil, L.breit, radstoff, function (q, j, seit) { var y0 = strassenHoehe(teil, q, j, 0.095); return seit ? strassenHoehe(teil, q, j, 0.095, seit / q.halb) : y0; }));
+    });
+    zebras.forEach(function (Zb) { zebraBauen(G, Zb, weiss, radstoff); });
+    G.add(radSchilder());
     // Brücken
     bruecken.forEach(function (b) {
       var kurs = Math.atan2(b.rx, b.rz), holz = b.art === 'holz';
@@ -902,6 +1052,7 @@ var LAND = (function () {
       for (var gi = 0; gi < fest.length; gi++) if (Math.abs(x - fest[gi].x) < 40 && Math.abs(z - fest[gi].z) < 40 && rInnen(fest[gi], x, z, 1.5)) return false;
       if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || rechteckAbstand(GESTUET, x, z) < 10 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
       if (wasserAbstand(x, z, 4) < 3 || strassenAbstand(x, z, 4) < 2.5 || imDorf(x, z, -8) || amHof(x, z, 4) || aufBruecke(x, z)) return false;
+      if (radAbstand(x, z, 3) < 1.1) { liste.push(null); return false; }     // kein Baum auf dem Radweg (auch hier bleibt der Platz leer, damit der Rest vom Wald gleich bleibt)
       if (amHafen(x, z)) { liste.push(null); return false; }                 // am Fährhafen bleibt es frei (js/hafen.js); der leere Platz hält die Zählung gleich
       liste.push([x, hoeheOhne(x, z) - 0.1, z, gr, tanne]);
       baumMelden(x, z, 0.45 * gr, (tanne ? 0.17 : 0.25) * gr, tanne ? 1.8 * gr : 0);
@@ -922,7 +1073,7 @@ var LAND = (function () {
         if (hash(n, Math.floor(i / 25)) < 0.45) continue;           // nur Stücke, nicht überall
         var q = S.p[i], a3 = S.p[i - 1], b4 = S.p[i + 1], l3 = Math.hypot(b4[0] - a3[0], b4[1] - a3[1]) || 1;
         var px = (b4[1] - a3[1]) / l3, pz = -(b4[0] - a3[0]) / l3;
-        [-1, 1].forEach(function (s) { if (zuf() < 0.85) setzeBaum(q[0] + px * s * seite, q[1] + pz * s * seite, 1.1 + zuf() * 0.5, false); });
+        [-1, 1].forEach(function (s) { var se = seite + (RADWEGE[S.name] && RADWEGE[S.name].seite === s ? 2.6 : 0); if (zuf() < 0.85) setzeBaum(q[0] + px * s * se, q[1] + pz * s * se, 1.1 + zuf() * 0.5, false); });
       }
     });
     // einzelne Bäume und Büsche auf den Feldrainen
@@ -994,7 +1145,7 @@ var LAND = (function () {
           var d0 = Math.hypot(S.p[i - 1][0] - D.x, S.p[i - 1][1] - D.z), d1 = Math.hypot(S.p[i][0] - D.x, S.p[i][1] - D.z), grenze = D.r + 12;
           if ((d0 - grenze) * (d1 - grenze) > 0) continue;
           var q = S.p[i], a4 = S.p[i - 1], l4 = Math.hypot(q[0] - a4[0], q[1] - a4[1]) || 1, px = (q[1] - a4[1]) / l4, pz = -(q[0] - a4[0]) / l4;
-          var schild = new THREE.Group(), sx2 = q[0] + px * (S.breit / 2 + 1.6), sz2 = q[1] + pz * (S.breit / 2 + 1.6);
+          var schild = new THREE.Group(), sab = (S.breit / 2 + 1.6) * (RADWEGE[S.name] && RADWEGE[S.name].seite > 0 ? -1 : 1), sx2 = q[0] + px * sab, sz2 = q[1] + pz * sab;      // nicht auf dem Radweg
           schild.position.set(sx2, hoeheOhne(sx2, sz2), sz2); schild.rotation.y = Math.atan2(q[0] - a4[0], q[1] - a4[1]) + (d1 < d0 ? Math.PI : 0); G.add(schild);
           var t2 = BAU.tafel(D.name, 0.6, { grund: '#f5c518', farbe: '#111111', schrift: 70 }); t2.position.y = 2.1; schild.add(t2);
           BAU.walze(0.05, 0.05, 2.1, 0x8a8a8a, schild, 0, 1.05, -0.03, 6);
@@ -1126,11 +1277,22 @@ var LAND = (function () {
             naechst = lang[i] + hb + 4.5 + wurf() * 4;
           }
         });
+        // Steht ein Haus dem Radweg einer anderen Straße im Weg? Dann rückt es an seiner Straße ein Stück weiter.
+        P.haeuser.forEach(function (H) {
+          if (H.strasse !== S.name || H.stadt) return;
+          function stoert(x, z) { for (var u = -1; u <= 1; u += 0.25) for (var v = -1; v <= 1; v++) { var a = u * (H.b / 2 + 0.7), b = v * H.t / 2; if (radAbstand(x + a * Math.cos(H.dreh) + b * Math.sin(H.dreh), z - a * Math.sin(H.dreh) + b * Math.cos(H.dreh), 1) < 0.1) return true; } return false; }
+          if (!stoert(H.x, H.z)) return;
+          for (var w2 = 0.5; w2 < 6; w2 += 0.5) for (var s5 = -1; s5 <= 1; s5 += 2) {
+            var ex = Math.cos(H.dreh) * w2 * s5, ez = -Math.sin(H.dreh) * w2 * s5; if (stoert(H.x + ex, H.z + ez)) continue;
+            H.x += ex; H.z += ez; H.R.x += ex; H.R.z += ez; return;
+          }
+        });
         for (i = 4; i < S.p.length - 4; i += 6) {
           var q2 = S.p[i]; if (Math.hypot(q2[0] - D.x, q2[1] - D.z) > D.r) continue;
           var a2 = S.p[i - 1], b2 = S.p[i + 1], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) || 1, s3 = (i / 6) % 2 ? 1 : -1;
-          var lx2 = q2[0] + (b2[1] - a2[1]) / l2 * s3 * (S.breit / 2 + 1.3), lz2 = q2[1] - (b2[0] - a2[0]) / l2 * s3 * (S.breit / 2 + 1.3);
-          if (strassenAbstandAusser(lx2, lz2, S, 3, true) > 1 && !(D.altstadt && S.art === 'dorf' && ALTSTADT.gebiet(lx2, lz2))) P.laternen.push([lx2, lz2]);
+          var lab = S.breit / 2 + (RADWEGE[S.name] && RADWEGE[S.name].seite === s3 ? 0.55 : 1.3);              // neben dem Radweg steht sie dichter an der Straße
+          var lx2 = q2[0] + (b2[1] - a2[1]) / l2 * s3 * lab, lz2 = q2[1] - (b2[0] - a2[0]) / l2 * s3 * lab;
+          if (strassenAbstandAusser(lx2, lz2, S, 3, true) > 1 && radAbstand(lx2, lz2, 1) > 0.1 && !(D.altstadt && S.art === 'dorf' && ALTSTADT.gebiet(lx2, lz2))) P.laternen.push([lx2, lz2]);
         }
       });
     });
@@ -1197,7 +1359,8 @@ var LAND = (function () {
       if (G_sperreKasten) G_sperreKasten(hx, hz, dreh, M.b, M.t);        // die Hauswand hält genau auf – auch an den Ecken
       else {       sperre(hx, hz, rr * 0.75); sperre(hx + Math.cos(dreh) * M.b * 0.32, hz - Math.sin(dreh) * M.b * 0.32, rr * 0.6); sperre(hx - Math.cos(dreh) * M.b * 0.32, hz + Math.sin(dreh) * M.b * 0.32, rr * 0.6); }
       // Vorgarten mit Zaun oder Hecke
-      var vor = M.t / 2 + 2.6, zaunF = zuf() < 0.5 ? 0xf4f1e8 : 0x8a5a33, hecke = zuf() < 0.4;
+      var rad = radAbstand(hx + Math.sin(dreh) * (M.t / 2 + 2.6), hz + Math.cos(dreh) * (M.t / 2 + 2.6), 3) < 0.4;      // vor diesem Haus läuft der Radweg: Der Vorgarten ist schmaler
+      var vor = M.t / 2 + (rad ? 1.05 : 2.6), zaunF = zuf() < 0.5 ? 0xf4f1e8 : 0x8a5a33, hecke = zuf() < 0.4;
       function da(lx, lz) { return [hx + lx * Math.cos(dreh) + lz * Math.sin(dreh), hz - lx * Math.sin(dreh) + lz * Math.cos(dreh)]; }
       [-1, 1].forEach(function (s2) {
         var lx = s2 * (M.b / 4 + 1.2);
@@ -1205,9 +1368,9 @@ var LAND = (function () {
         else { K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.75, vor, hx, hy + 0.15, hz, dreh); K.kasten(M.b / 2 - 1.6, 0.08, 0.06, zaunF, lx, 0.35, vor, hx, hy + 0.15, hz, dreh); for (var p2 = 0; p2 < 5; p2++) K.kasten(0.1, 0.95, 0.06, zaunF, lx - (M.b / 4 - 0.8) + p2 * (M.b / 2 - 1.6) / 4, 0.47, vor, hx, hy + 0.15, hz, dreh); }
       });
       // Gartenweg von der Haustür zur Straße, Blumen im Vorgarten, manchmal ein Apfelbaum hinter dem Haus
-      K.kasten(1.3, 0.06, 4.4, 0xc9bfa8, 0, 0.2, M.t / 2 + 2.2, hx, hy, hz, dreh);
+      K.kasten(1.3, 0.06, rad ? 1.3 : 4.4, 0xc9bfa8, 0, 0.2, M.t / 2 + (rad ? 0.65 : 2.2), hx, hy, hz, dreh);
       for (var bl = 0; bl < 6; bl++) {
-        var bf = [0xe8413c, 0xf5c518, 0xe84393, 0xffffff, 0x9b59b6][bl % 5], bp = da((bl % 2 ? 1 : -1) * (1.3 + zuf() * (M.b / 2 - 2)), M.t / 2 + 0.6 + zuf() * 1.4);
+        var bf = [0xe8413c, 0xf5c518, 0xe84393, 0xffffff, 0x9b59b6][bl % 5], bp = da((bl % 2 ? 1 : -1) * (1.3 + zuf() * (M.b / 2 - 2)), M.t / 2 + 0.6 + zuf() * (rad ? 0.2 : 1.4));
         for (var b3 = 0; b3 < 4; b3++) K.gruen.B.blume(bp[0] + Math.cos(b3 * 1.7) * 0.2, bp[1] + Math.sin(b3 * 1.7) * 0.2, bf, 1.5, hy + 0.14);
         K.gruen.B.halme(bp[0], bp[1], 0.9, null, hy + 0.14);
       }
@@ -1302,6 +1465,7 @@ var LAND = (function () {
     strassen.forEach(function (S) { if (S.art === 'pfad') { g.setLineDash([4, 3]); zug(S.p, '#6b4a2a', Math.max(1.2, 2.5 * ma)); g.setLineDash([]); } });
     strassen.forEach(function (S) { if (!istWeg(S.art)) zug(S.p, '#ffffff', Math.max(3, (S.breit + 4) * ma)); });
     strassen.forEach(function (S) { if (!istWeg(S.art)) zug(S.p, S.art === 'dorf' ? '#a9a9a9' : '#8d9098', Math.max(2, S.breit * ma)); });
+    if (ma > 0.25) radwege.forEach(function (L) { zug(L.p, '#c98263', Math.max(1, 2.2 * ma)); });
     DOERFER.forEach(function (D) { g.fillStyle = 'rgba(181,72,47,0.35)'; g.beginPath(); g.arc(kx(D.x), kz(D.z), D.r * ma * 0.8, 0, 6.2832); g.fill(); });
     if (ohneSchrift) return;
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1330,6 +1494,7 @@ var LAND = (function () {
     strassen: function () { vorbereiten(); return strassen; },
     wasser: function () { vorbereiten(); return wasser; },
     strassenHoehe: function (S, i, quer) { vorbereiten(); return strassenHoehe(S, S.p[i], i, 0, quer); },
+    radwege: function () { vorbereiten(); return radwege; }, zebras: function () { vorbereiten(); return zebras; }, radwegBei: radwegBei, radAbstand: function (x, z, bis) { vorbereiten(); return radAbstand(x, z, bis || 10); },
     grundrisse: grundrisse, dorfPlan: dorfPlan, netzHoehe: netzHoehe,
     imDorf: imDorf, strassenAbstand: function (x, z, bis) { vorbereiten(); return strassenAbstand(x, z, bis || 20); }
   };
