@@ -143,6 +143,7 @@ WELTEN.hof = (function () {
     INSELGAESTE.baueHof(ctx);                        // Pflegefohlen und Ferien auf der Insel (js/inselgaeste.js)
     PAPA.baueHof(ctx);                               // Papa-Pferd zu Besuch (js/papa.js)
     STALLBAU.baue(ctx);                              // Stallflügel und neues Zuhause (js/stallbau.js)
+    HEUHOTEL.baue(ctx);                              // Heuboden über dem Stall (js/heuhotel.js)
     gebaut = true;
     // Das Land draußen gehört zum Bild dazu (js/verbund.js): gleich mitbauen, dann stockt später nichts
     try { WELTEN.ausritt.vorbauen(); } catch (f) { TECHNIK.merke(f, 'Ausritt vorbauen'); }
@@ -160,7 +161,7 @@ WELTEN.hof = (function () {
     // das Pferd, das man mitgenommen hat, ist jetzt draußen (dort steht sein Doppelgänger): hier unsichtbar
     if (an) { gastPferd = S.fuehrt || S.reitet || null; if (gastPferd) gastPferd.tier.wurzel.visible = false; }
     else { if (gastPferd) gastPferd.tier.wurzel.visible = true; gastPferd = null; }
-    if (an) { dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); HAEUSER.sicht(0, 0, true); szene.userData.unterDach = false; }
+    if (an) { HEUHOTEL.steige(false); dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); HAEUSER.sicht(0, 0, true); szene.userData.unterDach = false; }
     else gastZeigeAlles();
   }
   // ---------- Von draußen gesehen: Kleines und Fernes wird nicht gemalt (sonst wäre es fürs iPad zu viel) ----------
@@ -1004,7 +1005,7 @@ WELTEN.hof = (function () {
       } else M.schritt++;
       // Gruss, wenn die Spielerin in der Naehe ist
       var nah = Math.hypot(S.x - M.x, S.z - M.z) < 2.6;
-      if (nah && M.gruss <= -6 && modus === 'frei') {
+      if (nah && M.gruss <= -6 && modus === 'frei' && !HEUHOTEL.oben()) {
         M.gruss = 3;
         var spruch = HOFTAG.tipp() || HOFLEBEN.tipp() || hofTipp() || SPRUECHE[Math.floor(Math.random() * SPRUECHE.length)];
         if (M.blase) { f.wurzel.remove(M.blase); M.blase.material.map.dispose(); }
@@ -1012,7 +1013,7 @@ WELTEN.hof = (function () {
         if (!M.karre && !M.traegt) f.setzePose('winken');
       }
       M.gruss -= dt;
-      if (M.blase) M.blase.visible = M.gruss > 0;
+      if (M.blase) M.blase.visible = M.gruss > 0 && !HEUHOTEL.istOben();
       f.gehe(M.phase, laeuft);
       f.bewege(dt);
       f.wurzel.position.set(M.x, 0, M.z);
@@ -1312,21 +1313,22 @@ WELTEN.hof = (function () {
       S.kurs += diff * Math.min(1, dt * 12);
       S.x += ex / Math.max(st, 0.001) * S.tempo * dt * Math.min(1, st * 1.2);
       S.z += ez / Math.max(st, 0.001) * S.tempo * dt * Math.min(1, st * 1.2);
-      // Pferde in den Boxen stehen im Weg
-      for (var i = 0; i < pferde.length; i++) {
+      // Pferde in den Boxen stehen im Weg (oben auf dem Heuboden gelten andere Wände)
+      if (HEUHOTEL.oben()) HEUHOTEL.grenze(S);
+      else for (var i = 0; i < pferde.length; i++) {
         var P = pferde[i];
         if (P.ort !== 'box') continue;
         var dx = S.x - P.x, dz = S.z - P.z, vorn = dx, seit = dz;      // Pferd steht laengs zur x-Achse
         if (Math.abs(vorn) < 1.5 && Math.abs(seit) < 0.75) { S.z = P.z + (seit >= 0 ? 0.75 : -0.75); }
       }
-      stoss(S, 0.35); stossStamm(S, 0.35);
+      if (!HEUHOTEL.oben()) { stoss(S, 0.35); stossStamm(S, 0.35); }
       S.phase += S.tempo * dt * 4.2;
     }
     var f = S.figur;
     f.gehe(S.phase, Math.min(1, S.tempo / 3.5));
-    if (modus === 'frei') f.setzePose(STURM.pose() || INSELGAESTE.pose() || HOFTAG.pose() || GASSI.pose() || (S.traegt ? 'tragen' : S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 'fuehren' : 'steh'));
+    if (modus === 'frei') f.setzePose(STURM.pose() || INSELGAESTE.pose() || HOFTAG.pose() || HEUHOTEL.pose() || GASSI.pose() || (S.traegt ? 'tragen' : S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 'fuehren' : 'steh'));
     f.bewege(dt);
-    f.wurzel.position.set(S.x, 0, S.z);
+    f.wurzel.position.set(S.x, HEUHOTEL.hoehe(), S.z);
     f.wurzel.rotation.y = S.kurs;
     VORRAT.zeigeKorb(f, modus === 'frei' && !S.traegt && !S.fuehrt && !HOFTAG.schiebt() && !HOFTAG.hatGabel());       // der Korb hängt am linken Arm, solange etwas darin ist
     if (modus === 'frei' && raus()) { gehInsGruene(raus()); return; }
@@ -1362,10 +1364,11 @@ WELTEN.hof = (function () {
   }
   function findeAktion() {
     var beste = null, bd = 1e9;
-    function vor(x, z, r, text, tun, hinweis) {
-      var d = Math.hypot(S.x - x, S.z - z);
-      if (d < r && d < bd) { bd = d; beste = { x: x, z: z, text: text, tun: tun, hinweis: hinweis }; }
+    function vor(x, z, r, text, tun, hinweis, vorrang) {                       // vorrang: so viele Meter zählt es näher, als es ist
+      var d = Math.hypot(S.x - x, S.z - z), w = d - (vorrang || 0);
+      if (d < r && w < bd) { bd = w; beste = { x: x, z: z, text: text, tun: tun, hinweis: hinweis }; }
     }
+    HEUHOTEL.aktionen(vor); if (HEUHOTEL.oben()) { FERIEN.aktionen(vor, S); return beste; }      // auf dem Heuboden gibt es nur, was es dort oben gibt
     var b = inBoxVon(S.x, S.z), F = ORT.futter, P = S.fuehrt;
     function tor(o, r, text, tun) {
       if (P || S.reitet) vor(o[0], o[1], r, text, tun);
@@ -1844,12 +1847,13 @@ WELTEN.hof = (function () {
     SOUND.setzeDrinnen(drinnen);
     kamGlatt(dt);
     var weit = kam.d > 45;
-    dach.visible = (drinnen < 0.5 || weit) && (!kamFest || !!kamFest.dach);
+    dach.visible = (drinnen < 0.5 || weit) && (!kamFest || !!kamFest.dach) || HEUHOTEL.luke();
+    if (HEUHOTEL.sicht(kamera)) dach.visible = false;                         // oben im Heu: das Dach von innen baut js/heuhotel.js
     HOFTAG.zeigeDach(dach.visible);
     HAEUSER.sicht(S.x, S.z, weit);
     STALLBAU.sicht(S.x, S.z, weit);
     szene.userData.unterDach = !dach.visible;
-    suedWand.visible = dach.visible;
+    suedWand.visible = dach.visible || HEUHOTEL.istOben();
     if (kamFest) { kamZiel.copy(kamFest.pos); kamBlick.copy(kamFest.blick); }
     else if (modus === 'longe') {
       kamZiel.set(ORT.longe.mitte[0], 9, ORT.longe.mitte[1] + 15); kamBlick.set(ORT.longe.mitte[0], 1, ORT.longe.mitte[1]);
@@ -1859,8 +1863,8 @@ WELTEN.hof = (function () {
       var e = weit ? kam.e : kam.e + (Math.max(kam.e, 1.08) - kam.e) * drinnen;
       var d = (weit ? kam.d : kam.d + (Math.min(kam.d, 13.6) - kam.d) * drinnen) * schmal;
       var c = Math.cos(e);
-      kamZiel.set(S.x + Math.sin(kam.w) * c * d, 0.5 + Math.sin(e) * d, S.z + Math.cos(kam.w) * c * d);
-      kamBlick.set(S.x, 0.5 + Math.max(0, 0.6 - e) * 2.2, S.z);      // flache Kamera schaut etwas höher, sonst sieht man nur Boden
+      kamZiel.set(S.x + Math.sin(kam.w) * c * d, HEUHOTEL.hoehe() + 0.5 + Math.sin(e) * d, S.z + Math.cos(kam.w) * c * d);
+      kamBlick.set(S.x, HEUHOTEL.hoehe() + 0.5 + Math.max(0, 0.6 - e) * 2.2, S.z);      // flache Kamera schaut etwas höher, sonst sieht man nur Boden
     }
     if (kamSprung) { kamera.position.copy(kamZiel); blickJetzt.copy(kamBlick); kamSprung = false; }
     else { kamera.position.lerp(kamZiel, 1 - Math.exp(-6 * dt)); blickJetzt.lerp(kamBlick, 1 - Math.exp(-6 * dt)); }
@@ -1887,7 +1891,7 @@ WELTEN.hof = (function () {
       if (GASSI.mit() && (S.reitet || S.fuehrt || S.rad || S.traegt || HOFTAG.schiebt() || HOFLEBEN.fuehrtFohlen())) GASSI.laufHeim('🐶 Dafür brauchst du beide Hände. Bello läuft schon mal nach Hause.');
       GASSI.schritt(dt, gassiWelt);
     }
-    HAEUSER.schritt(dt);
+    HAEUSER.schritt(dt); HEUHOTEL.schritt(dt);
     EREIGNISSE.schritt(dt, 'hof', S.x, S.z);
     if (modus === 'frei') { AUSREISSER.hofSchritt(dt); DIEBSTAHL.hofSchritt(dt, zeit); }
     ZUCHT.hofSchritt(dt, zeit);
@@ -1944,6 +1948,7 @@ WELTEN.hof = (function () {
       meinStern.position.set(MP.x, (MP.ort === 'geritten' ? 3.5 : 2.75) + Math.sin(zeit * 3) * 0.08, MP.z);
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
+    if (HEUHOTEL.oben() && !ZEIT.schnell()) zw = [];                    // oben im Heu gehören Pferde, Rad und Leute von unten nicht dazu
     REITEN.zweit(zw);
     var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || GASSI.hinweis() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     KALENDERSEITEN.chip();
@@ -1981,7 +1986,9 @@ WELTEN.hof = (function () {
   // Ab hier als Liste (seit 29.12.2026): Etwas Neues vorstellen = ein Eintrag. Jeder wird einmal gezeigt, gemerkt in STAND.daten.neues
   var NEUES = [
     { id: 'garten', bild: '🌱', titel: 'Garten, Keller und Marktstand', html: '• <b>Gemüsegarten:</b> Rechts neben dem Bauernhaus stehen sechs Beete. Pflanzen, jeden Tag gießen, ernten!<br>• <b>Apfelbäume:</b> Rund um dein Wohnhaus kannst du Äpfel pflücken und vom Baum schütteln.<br>' +
-      '• <b>Markt:</b> An den Ständen siehst du jetzt die Auslage. Tippe an, was in den Korb soll, und bezahle mit Münzen.<br>• <b>Vorratskeller:</b> In der Küche vom Bauernhaus führt eine Luke nach unten. Dort räumst du deinen Korb ins große Regal. Mama hängt jeden Tag einen Zettel auf, was sie zum Kochen braucht.' }
+      '• <b>Markt:</b> An den Ständen siehst du jetzt die Auslage. Tippe an, was in den Korb soll, und bezahle mit Münzen.<br>• <b>Vorratskeller:</b> In der Küche vom Bauernhaus führt eine Luke nach unten. Dort räumst du deinen Korb ins große Regal. Mama hängt jeden Tag einen Zettel auf, was sie zum Kochen braucht.' },
+    { id: 'heuhotel', bild: '🌾', titel: 'Heuhotel, Bello und Radweg', html: '• <b>Heuhotel:</b> Am Ende der Stallgasse steht eine Leiter. Oben kannst du ins Heu springen und abends mit Lotte dort schlafen.<br>' +
+      '• <b>Gassi mit Bello:</b> Stell dich neben Bello und nimm ihn an die Leine. Er mag Stöckchen!<br>• <b>Fuß- und Radweg:</b> Neben den großen Straßen gibt es jetzt einen eigenen Weg für Füße, Räder und Hufe.' }
   ];
   function neuesKarte(nurMerken) {
     var g = STAND.daten.neues = STAND.daten.neues || {}, l = NEUES.filter(function (n) { return !g[n.id]; }); if (!l.length) return;

@@ -77,7 +77,7 @@ var KALENDERSEITEN = (function () {
     if (bt === FERIEN.BLEIBEN) { dazu(15.3, '🧳', 'Koffer holen'); dazu(15.6, '🚌', 'Der Bus holt sie ab'); return l.sort(function (a, b) { return a.ab - b.ab; }); }
     dazu(H.ABENDBROT, '🍲', 'Abendbrot');
     if (T.geplant(tag).some(function (t) { return t.id === 'nacht'; })) { n = NACHT.termin(tag); dazu(H.ABEND_ENDE, '🏮', 'Warten am Südtor, um ' + T.uhr(n && n.treff || 20.5) + ' Uhr beginnt die Nachtwanderung'); }
-    else { dazu(19.5, '🛏️', 'Ins Bett im Gästehaus'); dazu(19.75, '📖', 'Freuen sich über eine Gute-Nacht-Geschichte'); }
+    else { dazu(19.5, HEUHOTEL.kinderNacht(tag) ? '🌾' : '🛏️', HEUHOTEL.kinderNacht(tag) ? 'Schlafen im Heuhotel über dem großen Stall' : 'Ins Bett im Gästehaus'); dazu(19.75, '📖', 'Freuen sich über eine Gute-Nacht-Geschichte'); }
     return l.sort(function (a, b) { return a.ab - b.ab; });
   }
   function kinderHtml() {

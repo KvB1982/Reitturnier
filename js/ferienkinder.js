@@ -243,6 +243,7 @@ var FERIEN = (function () {
       if (plan[0][0] === 'geh') vorweg = vorweg.concat(HAEUSER.rausWeg(G.sitzWeg ? G.sitzWeg[0] : G.x, G.sitzWeg ? G.sitzWeg[1] : G.z));
       plan = vorweg.concat(plan);
     }
+    if (G.heu) { G.heu = false; G.x = 6.9; G.z = -0.3; G.knoten = 'gO'; G.zuKnoten = null; }           // wieder die Leiter hinunter
     G.sitzWeg = null; G.sitzt = false; G.amTisch = false; G.liegt = false;
     G.plan = plan; G.frisch = true; G.t = 0;
   }
@@ -263,7 +264,9 @@ var FERIEN = (function () {
     });
   }
   // Ins Gästehaus und ab ins eigene Stockbett
-  function bettPlan(G) { var B = HAEUSER.BETTEN[G.platz]; return zuHaus(G, 'gast').concat([['punkt', B[0] + 0.75, B[1] - 1.3], ['bett']]); }
+  // (in der zweiten Nacht: die Leiter hinauf ins Heuhotel über dem Stall, js/heuhotel.js)
+  function heuNacht() { return HEUHOTEL.kinderNacht(); }
+  function bettPlan(G) { if (heuNacht()) return [['geh', 'gO'], ['punkt', 6.9, -0.55], ['heu']]; var B = HAEUSER.BETTEN[G.platz]; return zuHaus(G, 'gast').concat([['punkt', B[0] + 0.75, B[1] - 1.3], ['bett']]); }
   // irgendwo zuschauen, wo noch kein anderes Ferienkind steht
   function neuerPlan(G) {
     var frei = ORTE.filter(function (o) { return !gruppe().some(function (A) { return A !== G && A.ort === o; }); });
@@ -299,6 +302,9 @@ var FERIEN = (function () {
         break;
       case 'bett':                   // im Stockbett liegen
         if (neu) { var B = HAEUSER.BETTEN[G.platz]; G.x = B[0]; G.z = B[1] + BETT_VOR; G.kurs = 0; G.liegt = true; G.spruch = 'Gute Nacht! Bis morgen!'; }
+        break;
+      case 'heu':                    // oben im Heu liegen (man sieht das Kind nur, wenn man selbst oben ist)
+        if (neu) { G.x = HEUHOTEL.BETTEN[G.platz]; G.z = HEUHOTEL.BETT_Z + 0.36; G.kurs = 0; G.liegt = G.heu = true; G.knoten = 'gO'; G.spruch = d.stunde > 12 ? 'Gute Nacht! Im Heu ist es so gemütlich!' : 'Schon Morgen? Ich bleibe noch ein bisschen liegen.'; }
         break;
       case 'zimmer':                 // auf der Veranda warten, bis jemand das Zimmer zeigt
         if (neu) { G.kurs = Math.PI; G.spruch = 'Wo ist denn unser Zimmer?'; }
@@ -416,18 +422,21 @@ var FERIEN = (function () {
         G.modus = was;
         if (!G.da && was !== 'nacht') {
           // steht morgens auf (oder man kommt gerade erst auf den Hof)
-          if (vorher === 'nacht') stelle(G, TUER[0] + (G.platz - 1) * 0.7, TUER[1] + 0.6, 'gast');
+          if (vorher === 'nacht' && bt === 3) stelle(G, 6.9 - G.platz * 0.9, -0.2, 'gO');            // aus dem Heuhotel
+          else if (vorher === 'nacht') stelle(G, TUER[0] + (G.platz - 1) * 0.7, TUER[1] + 0.6, 'gast');
           else { var o = ORTE[(G.platz * 3 + tag) % ORTE.length]; stelle(G, o[1], o[2], o[0]); G.kurs = Math.atan2(o[3] - o[1], o[4] - o[2]); G.spruch = o[5]; }
           zeigeGepaeck(G, 'wand');
-          G.spruch = vorher === 'nacht' ? 'Guten Morgen!' : G.spruch;
+          G.spruch = vorher === 'nacht' ? (bt === 3 ? 'Guten Morgen! Ich habe noch Heu im Haar!' : 'Guten Morgen!') : G.spruch;
         }
         if (was === 'regen') { var sp = HAEUSER.SPIELPLAETZE[G.platz]; G.ort = null; G.spruch = 'Schnell ins Gästehaus!'; nimmPlan(G, zuHaus(G, 'gast').concat([['punkt', sp[0], sp[1]], ['schutz', sp[2], sp[3]]])); }
         else if (was === 'essen') { G.ort = null; G.spruch = HAEUSER.essenszeit() === 'frueh' ? 'Frühstück!' : 'Abendbrot! Ich habe einen Bärenhunger!'; nimmPlan(G, essPlan(G)); }
-        else if (was === 'nacht') { G.ort = null; G.spruch = 'Gute Nacht! Bis morgen!'; nimmPlan(G, G.da ? bettPlan(G) : []); if (!G.da) zeigeGepaeck(G, 'wand'); }
+        else if (was === 'nacht') { G.ort = null; G.spruch = heuNacht() ? 'Heute schlafen wir im Heuhotel!' : 'Gute Nacht! Bis morgen!'; nimmPlan(G, G.da ? bettPlan(G) : []); if (!G.da) zeigeGepaeck(G, 'wand'); }
         else if (was === 'tor') { G.ort = null; G.spruch = 'Ich habe meine Laterne dabei! Wann geht es los?'; nimmPlan(G, [['geh', 'suedTor'], ['punkt', -1.4 + G.platz * 1.4, 43.2], ['warte', 9999, -1.4 + G.platz * 1.4, 50]]); }
         else if (was === 'abreise') { G.ort = null; G.spruch = 'Heute fahren wir leider schon heim.'; var Wa = WAND[G.platz]; nimmPlan(G, zuHaus(G, 'gast').concat([['punkt', Wa[0] + 0.3, Wa[1] + 0.3], ['nimm']], HAEUSER.rausWeg(44, 0), [['geh', 'bus'], ['punkt', EINSTIEG[0] - G.platz * 0.5, EINSTIEG[1] + G.platz * 0.9], ['bus']])); }
         else nimmPlan(G, []);
       }
+      // wer nachts oder früh am Morgen auf den Heuboden klettert, findet die Kinder dort noch schlafend
+      if (!G.da && was === 'nacht' && HEUHOTEL.istOben() && (heuNacht() ? d.stunde >= INS_BETT : bt === 3 && d.stunde < AUFSTEHEN)) { stelle(G, 6.9, -0.3, 'gO'); nimmPlan(G, [['heu']]); }
       if (!G.da) return;
       if (G.modus === 'kommt' && !G.plan.length) G.modus = null;        // angekommen und Gepäck abgestellt: ab jetzt wie an jedem Tag
       if (!G.plan.length) nimmPlan(G, neuerPlan(G));
@@ -439,7 +448,7 @@ var FERIEN = (function () {
       } else if (!G.steigtEin) { G.halt = 0; tu(G, dt); }
       if (!G.da) return;
       if (G.plan[0] && G.plan[0][0] === 'pause' && G.modus === 'kommt' && G.traegt && G.knoten === 'bus' && !G.zuKnoten && !f.wurzel.visible) return;       // sitzt noch im Bus
-      var zu = HAEUSER.verdeckt(G.x, G.z);          // die Spielerin ist im selben Haus ein Stockwerk höher: dann sieht man das Kind und sein Gepäck nicht
+      var zu = G.heu ? !HEUHOTEL.istOben() || HEUHOTEL.luke() : HEUHOTEL.istOben() || HAEUSER.verdeckt(G.x, G.z);          // die Spielerin ist im selben Haus ein Stockwerk höher: dann sieht man das Kind und sein Gepäck nicht
       f.wurzel.visible = !zu; if (G.wand) G.wand.position.y = HAEUSER.verdeckt(G.wand.position.x, G.wand.position.z) ? -40 : 0;
       // Gruß, wenn die Spielerin vorbeikommt
       G.gruss -= dt;
@@ -450,11 +459,11 @@ var FERIEN = (function () {
       if (G.blase) { G.blasZeit -= dt; G.blase.visible = G.blasZeit > 0 && !G.still; }
       if (G.still && !G.amTisch) G.still = false;
       G.schild.visible = !G.still;                  // bei der Tischszene reden alle in Sprechblasen, da stören die Schilder
-      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.liegt ? 'liegen' : G.amTisch ? (TISCH.redet(G) ? 'tischRedet' : TISCH.sitzPose(G.platz + 4, G.t)) : 'bank'); }
+      if (G.liegt || G.sitzt) { if (G.blase && G.gruss > 0) G.gruss = Math.min(G.gruss, 0); f.setzePose(G.heu ? HEUHOTEL.LIEG : G.liegt ? 'liegen' : G.amTisch ? (TISCH.redet(G) ? 'tischRedet' : TISCH.sitzPose(G.platz + 4, G.t)) : 'bank'); }
       else if (G.gruss <= 0) f.setzePose(G.traegt && G.wer.gepaeck === 'koffer' ? 'tragen' : 'steh');
       f.gehe(G.phase, G.laeuft);
       f.bewege(dt);
-      f.wurzel.position.set(G.x, G.liegt ? BETT_HOCH : 0, G.z);
+      f.wurzel.position.set(G.x, G.heu ? HEUHOTEL.Y + 0.27 : G.liegt ? BETT_HOCH : 0, G.z);
       f.wurzel.rotation.y = G.kurs;
     });
   }
@@ -468,7 +477,7 @@ var FERIEN = (function () {
   // Nachts (oder wenn die Spielerin schlafen geht): Alle liegen im Bett, der Bus ist weg
   function alleHeim() {
     if (!H) return;
-    kinder.forEach(function (G) { if (!G) return; G.da = false; G.figur.wurzel.visible = false; G.plan = []; G.modus = 'nacht'; G.steigtEin = false; G.amBus = false; if (G.blase) G.blase.visible = false; });
+    kinder.forEach(function (G) { if (!G) return; G.da = false; G.figur.wurzel.visible = false; G.plan = []; G.heu = false; G.liegt = false; G.modus = 'nacht'; G.steigtEin = false; G.amBus = false; if (G.blase) G.blase.visible = false; });
     if (bus) { if (bus.wand) { H.waende.splice(H.waende.indexOf(bus.wand), 1); bus.wand = null; } bus.zustand = 'weg'; bus.g.visible = false; }
     if (besuchsTag() === BLEIBEN && d.stunde >= PACKEN) { abgereist = KALENDER.tag(); geschichteAus(); }
   }
@@ -488,7 +497,7 @@ var FERIEN = (function () {
     if (!H || S.reitet) return;
     var A = HAEUSER.GAST_TUER_AUSSEN;
     if (zimmerOffen()) vor(A[0], A[1] + 0.8, 4.0, '🏡 Den Ferienkindern ihr Zimmer zeigen', zimmerZeigen);
-    if (geschichteOffen() && HAEUSER.imHaus(S.x, S.z) === 'gast' && !HAEUSER.stock()) vor(S.x, S.z, 1, '📖 Gute-Nacht-Geschichte vorlesen', geschichte);
+    if (geschichteOffen() && (heuNacht() ? HEUHOTEL.istOben() : HAEUSER.imHaus(S.x, S.z) === 'gast' && !HAEUSER.stock())) vor(S.x, S.z, 1, '📖 Gute-Nacht-Geschichte vorlesen', geschichte);
   }
   function zimmerZeigen() {
     var alle = wartende(), G = alle[0];
@@ -513,7 +522,7 @@ var FERIEN = (function () {
     STAND.speichere(); KERN.klang('gut');
     REDEN.liesVor(L[name] || '', name, 'lotte');
     var G = alle[Math.floor(Math.random() * alle.length)];
-    H.karte('<h2>📖 Gute-Nacht-Geschichte</h2><div class="text">Du setzt dich auf eine Bettkante, Lotte bringt das dicke Geschichtenbuch, und das Licht wird ganz klein. Lotte liest:<br><br><i>' + (L[name] || '') + '</i></div>',
+    H.karte('<h2>📖 Gute-Nacht-Geschichte</h2><div class="text">' + (heuNacht() ? 'Du setzt dich ins weiche Heu' : 'Du setzt dich auf eine Bettkante') + ', Lotte bringt das dicke Geschichtenbuch, und das Licht wird ganz klein. Lotte liest:<br><br><i>' + (L[name] || '') + '</i></div>',
       [{ text: 'Gute Nacht! 🌙', aktion: function () {
         var s = saetze(G.wer.id).geschichte || '';
         REDEN.liesVor(s, 'geschichte', G.wer.id); sag(G, s, 4);
@@ -525,19 +534,21 @@ var FERIEN = (function () {
   function hinweis() {
     if (!H) return '';
     if (zimmerOffen() && nahAmHof()) return '🏡 Die Ferienkinder warten vor dem Gästehaus „Sonnenschein“ (❗) mit ihrem Gepäck. Zeig ihnen ihr Zimmer!';
+    if (geschichteOffen() && heuNacht()) return '📖 Heute schlafen die Ferienkinder im Heuhotel über dem großen Stall (❗). Klettere die Leiter hinauf und lies ihnen eine Gute-Nacht-Geschichte vor (bis 21 Uhr).';
     if (geschichteOffen()) return '📖 Die Ferienkinder liegen im Gästehaus „Sonnenschein“ in ihren Stockbetten (❗). Geh hinein und lies ihnen eine Gute-Nacht-Geschichte vor (bis 21 Uhr).';
     return '';
   }
   function marke() {
     if (!H) return null;
     if (zimmerOffen()) { var A = HAEUSER.GAST_TUER_AUSSEN; return { x: A[0], z: A[1] + 0.3, art: 'ort' }; }
-    if (geschichteOffen()) return { x: 44, z: 0.8, art: 'ort' };
+    if (geschichteOffen()) return heuNacht() ? HEUHOTEL.istOben() ? null : { x: 6.9, z: -0.3, art: 'ort' } : { x: 44, z: 0.8, art: 'ort' };
     return null;
   }
 
   return {
     GAESTE: GAESTE, sag: sag, anTisch: anTisch, baue: baue, schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, hinweis: hinweis, marke: marke,
     zustand: function () { return { zimmerTag: zimmerTag, geschichteTag: geschichteTag, gezeigtVon: gezeigtVon, lage: lage() }; },
+    imHeu: function () { var l = [false, false, false]; gruppe().forEach(function (G) { if (G && G.da && G.heu) l[G.platz] = true; }); return l; },
     BLEIBEN: BLEIBEN, besuchsTag: besuchsTag, besuchNr: besuchNr, tageBis: tageBis, istDa: istDa, wieder: wieder, gesprochen: gesprochen,
     kinder: function () { return kinder; }, bus: function () { return bus; }, wagenBei: function (x, z) { wagen = x === undefined ? null : [x, z]; }, lage: lage
   };

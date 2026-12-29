@@ -968,6 +968,7 @@ var HAEUSER = (function () {
     if (!essenszeit() && FAMILIE.mittag()) TISCH.schritt(dt, 'kueche', 'abend');        // mittags isst die Familie in der Küche
     else TISCH.schritt(dt, essOrt(), essenszeit());
     MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); KELLER.schritt(dt); GARTEN.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
+    var hh = HEUHOTEL.lampe(); if (hh && !innenDa) { lampe.visible = true; lampe.position.set(hh[0], hh[1], hh[2]); lampe.intensity = hh[3]; return; }      // oben im Heuhotel
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
     var tag = Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 1.5 : (20.5 - h) / 2)), hell = 0.16 + 0.84 * tag;

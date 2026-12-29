@@ -55,10 +55,10 @@ var TERMINE = (function () {
         if (n.schon) return tag === KALENDER.tag() ? { uhr: 20.5, bis: 21.5, text: 'Nachtwanderung', fertig: true } : null;
         return { uhr: n.treff, bis: n.bis, text: 'Nachtwanderung mit Lagerfeuer und Stockbrot', karte: SUEDTOR, pin: '🏮' };
       },
-      waehle: function (tag) { streiche('party', tag); }, weg_: function (tag) { if (tag === KALENDER.tag()) NACHT.absage(); } },
+      waehle: function (tag) { streiche('party', tag); streiche('heuhotel', tag); }, weg_: function (tag) { if (tag === KALENDER.tag()) NACHT.absage(); } },
     { id: 'party', bild: '🛏️', name: 'Übernachten bei Lotte', ort: 'Bauernhaus, oben in Lottes Zimmer', hof: [43.2, -16.4], text: 'Übernachtungsparty bei Lotte',
       weg: 'Das Bauernhaus steht oben rechts auf dem Hof.', start: 'Geh im Bauernhaus die Treppe hinauf in Lottes Zimmer und drücke „🛏️ Bei Lotte übernachten“.',
-      geht: function () { return { uhr: 19.5, bis: 23.3 }; }, waehle: function (tag) { streiche('nacht', tag); } },
+      geht: function () { return { uhr: 19.5, bis: 23.3 }; }, waehle: function (tag) { streiche('nacht', tag); streiche('heuhotel', tag); } },
     { id: 'markt', bild: '🧺', name: 'Auf den Markt gehen', text: 'Einkaufen auf dem Markt', frei: true, uhr: 8, bis: 18, um: 10, ort: 'Marktplatz von Lindenau', karte: [150, -296],
       weg: 'Über die Zufahrt zur Landstraße und dann nach Lindenau. Mit dem Rad oder dem Pferd geht es schneller.', start: 'Stell dich vor einen Marktstand und drücke den Knopf. Dort kannst du etwas kaufen.' },
     { id: 'kekse', bild: '🍪', name: 'Kekse backen', text: 'Mit Lottes Mama Kekse backen', frei: true, uhr: 14.7, bis: 17, um: 15, ort: 'Küche im Bauernhaus', hof: [43.2, -16.4],
@@ -75,7 +75,7 @@ var TERMINE = (function () {
       weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Lindensee.', start: 'Das Kanu liegt am Ufer beim Zeltplatz. Geh zu Fuß hin und drücke „🛶 Ins Kanu steigen“.' },
     { id: 'zelt', bild: '⛺', name: 'Draußen übernachten', text: 'Im Zelt am Lindensee übernachten', uhr: 18, bis: 22, um: 18, ort: 'Zeltplatz am Lindensee', karte: [522, -110],
       weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Zeltplatz.', start: 'Zünde das Lagerfeuer an und geh dann zu einem Zelt. Dort kannst du übernachten.',
-      waehle: function (tag) { streiche('nacht', tag); streiche('party', tag); } }
+      waehle: function (tag) { streiche('nacht', tag); streiche('party', tag); streiche('heuhotel', tag); } }
   ];
   function neu(U) { var alt = def(U.id); if (alt) DINGE[DINGE.indexOf(alt)] = U; else DINGE.push(U); }
   function def(id) { for (var i = 0; i < DINGE.length; i++) if (DINGE[i].id === id) return DINGE[i]; return null; }
