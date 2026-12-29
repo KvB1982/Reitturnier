@@ -196,7 +196,8 @@ var ZUCHT = (function () {
     var F = fohlen, P = stute();
     if (!F || !P) return;
     var mit = P.ort === 'hand' || P.ort === 'weide' || P.ort === 'putzplatz' || P.ort === 'steh';
-    var zx, zz, soll = 0, kursZiel = null, S = H.S;
+    var zx, zz, soll = 0, kursZiel = null, S = H.S, PT = PAPA.platzFuer(F);
+    if (PT) { PAPA.schrittZu(F, PT, dt); F.blick += (0 - F.blick) * Math.min(1, dt * 3); zeigeFohlen(dt); return; }      // beim Papa am Zaun (js/papa.js)
     if (F.leine && (S.reitet || S.fuehrt)) F.leine = false;            // wer aufsteigt oder ein Pferd holt, lässt das Fohlen los
     if (F.koppel && (stunde() >= 17 || stunde() < 7 || WETTER.regnet())) F.koppel = false;   // abends und bei Regen holt Lotte es zur Mama
     if (F.leine) {

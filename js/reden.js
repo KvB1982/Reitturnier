@@ -623,6 +623,8 @@ var REDEN = (function () {
       // seit man zu den Hengsten hinein darf (js/hengsthof.js) – noch ohne Aufnahme
       hengste_nah: 'Das sind Nordstern, Feuerfunke und Sandmann. Ihr dürft gern zu ihnen hinein, aber langsam und nie von hinten. Putzt sie, führt sie, gebt ihnen eine Möhre. Wenn ein Hengst dir vertraut, darfst du ihn auf dem Reitplatz reiten.',
       job: 'Arbeit gibt es bei uns immer! Such dir etwas aus. Für jede Aufgabe bekommst du ein paar Münzen.',
+      papa_ja: 'Was für eine schöne Idee! Natürlich darf er mit. Lasst ihn zuerst auf einer eigenen Koppel stehen, dann können sich alle in Ruhe am Zaun beschnuppern.',
+      papa_wagen: 'Was für eine schöne Idee! Natürlich darf er euch besuchen. Dafür brauchen wir aber einen leeren Anhänger.',
       job_fertig: 'Du hast heute schon alles geschafft! Vielen Dank, du bist eine große Hilfe. Morgen gibt es wieder etwas zu tun.',
       fohlen: 'Wenn eine Stute von eurem Hof einen unserer Hengste kennenlernt, vielleicht! Dann dauert es eine ganze Weile, bis das Fohlen kommt. Überlegt euch in Ruhe, welcher Hengst passt.',
       // Zucht (js/zucht.js)

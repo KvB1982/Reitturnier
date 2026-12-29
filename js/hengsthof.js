@@ -70,7 +70,7 @@ var HENGSTHOF = (function () {
     if (g.heute.mag[k]) return false;
     g.heute.mag[k] = true; g.vertrauen[H.def.id] = Math.min(100, alt + MAG[was]); STAND.speichere();
     if (alt < REITEN_AB && g.vertrauen[H.def.id] >= REITEN_AB) { KERN.klang('perfekt'); KERN.meldung('💞 ' + H.def.name + ' vertraut dir! Du darfst ihn jetzt reiten.', 'perfekt'); }
-    else KERN.meldung('❤️ ' + H.def.name + ' vertraut dir ein bisschen mehr.', 'gut');
+    else KERN.meldung('❤️ ' + H.def.name + ' vertraut dir mehr.', 'gut');
     return true;
   }
 
@@ -257,8 +257,9 @@ var HENGSTHOF = (function () {
   //  LEBEN (jedes Bild, aus LAND.schritt; x, z = wo die Spielerin im Land ist)
   // ============================================================
   function abends() { var s = STAND.daten.stunde; return s >= ABEND || s < MORGEN; }
-  function inBox(H) { H.ort = 'box'; H.x = BOXX[H.nr]; H.z = BOXZ - 0.2; H.kurs = 0; H.weg = null; H.tempo = 0; zaum(H, false); }
-  function aufKoppel(H) { H.ort = 'koppel'; H.x = P['k' + H.nr][0] - 2; H.z = P['k' + H.nr][1]; H.weg = null; H.ziel = null; H.warte = 2 + H.nr; zaum(H, false); }
+  function istFort(H) { var f = PAPA.fort(H.def.id); H.tier.wurzel.visible = !f; if (f) { H.ort = 'fort'; H.x = -9999; H.weg = null; H.tempo = 0; } return f; }      // zu Besuch bei uns auf dem Hof (js/papa.js)
+  function inBox(H) { if (istFort(H)) return; H.ort = 'box'; H.x = BOXX[H.nr]; H.z = BOXZ - 0.2; H.kurs = 0; H.weg = null; H.tempo = 0; zaum(H, false); }
+  function aufKoppel(H) { if (istFort(H)) return; H.ort = 'koppel'; H.x = P['k' + H.nr][0] - 2; H.z = P['k' + H.nr][1]; H.weg = null; H.ziel = null; H.warte = 2 + H.nr; zaum(H, false); }
   function zaum(H, an) { H.tier.setzeZaum(!!an, false); H.tier.setzeSattel(false); }
   function leben(G, dt, x, z) {
     var W = G.userData.hengsthof; if (!W) return;
@@ -268,6 +269,7 @@ var HENGSTHOF = (function () {
     var ab = abends(), L = W.L;
     // Wer noch nicht da steht, wo er um diese Zeit hingehört: weit weg geht das sofort, sonst holt Frau Hollmann ihn
     W.hengste.forEach(function (H) {
+      if ((H.ort === 'fort') !== PAPA.fort(H.def.id) && H.ort !== 'hand' && H.ort !== 'geritten') (ab ? inBox : aufKoppel)(H);
       if (H.ort !== (ab ? 'koppel' : 'box')) return;
       if (!nah) (ab ? inBox : aufKoppel)(H);
     });
@@ -283,7 +285,7 @@ var HENGSTHOF = (function () {
           else { H.kurs += winkel(Math.atan2(dx, dz) - H.kurs) * Math.min(1, dt * 2.5); H.tempo = 1.1; H.x += Math.sin(H.kurs) * 1.1 * dt; H.z += Math.cos(H.kurs) * 1.1 * dt; }
         } else H.warte = 1;
       }
-      if (H.ort === 'geritten') return;                               // dann rechnet js/reiten.js
+      if (H.ort === 'geritten' || H.ort === 'fort') return;                               // dann rechnet js/reiten.js
       zeigeHengst(H, dt, W);
     });
     W.tore.forEach(function (T, n) {
@@ -416,6 +418,10 @@ var HENGSTHOF = (function () {
     var amL = L.fig.wurzel.visible && !L.fuehrt && weit(x, z, L.x, L.z) < 2.4;
     if (hand) {
       H = hand; var n = H.nr, name = H.def.name;
+      if (PAPA.wunsch() === H.def.id && gespann && !gespann.opt.pferd) {
+        if (weit(x, z, WAGEN[0], WAGEN[1] - 7) < 3.4) { out.aktion = zwei('🚚 ' + name + ' einladen und heimfahren', nimmPapaMit); return out; }
+        hinweis = '💙 Führ ' + name + ' zum Anhänger auf dem Hofplatz und lade ihn hinten ein.';
+      }
       if (drin(KOPPEL[n], x, z, 0) && drin(KOPPEL[n], H.x, H.z, 0)) out.aktion = zwei('🌿 ' + name + ' auf der Koppel lassen', function () { lasse(H); });
       else if (drin([BOXX[n] - 2, 289.4, BOXX[n] + 2, 294.6], x, z)) out.aktion = zwei('🏠 ' + name + ' in die Box stellen', function () { inBox(H); lasse(H); });
       else if (drin(PLATZ, x, z) && drin(PLATZ, H.x, H.z)) {
@@ -612,6 +618,7 @@ var HENGSTHOF = (function () {
   function jobStart(art) {
     ctx.zu(); traegt(null); job = { art: art, n: 0, da: {} };
     var W = aktiv;
+    if (art === 'fuettern') W.hengste.forEach(function (H) { if (H.ort === 'fort') { job.da[H.nr] = true; job.n++; } });
     if (art === 'misten') W.boxen.slice(0, 3).forEach(function (b, i) {
       b.stroh.setze(0.35);
       for (var k = 0; k < 2; k++) { var h = b.front.parent, lx = b.xc - CX + (k ? 0.95 : -0.9), lz = b.zc - CZ + (k ? 0.7 : -0.6), a = STREU.pferdeapfel(h, lx, lz, i * 2 + k); b.aepfel.push({ g: a.g || a, x: CX + lx, z: CZ + lz }); }
@@ -718,6 +725,8 @@ var HENGSTHOF = (function () {
   function zeigeRede(name) {
     var k = [{ text: '💼 Gibt es etwas zu tun?', aktion: zeigeJobs }], p = stute();
     if (p) k.unshift({ text: '🍼 Einen Hengst für ' + p.name + ' aussuchen', aktion: function () { waehleHengst(p); } });
+    var PF = PAPA.darfMit();
+    if (PF) k.unshift({ text: '💙 Darf ' + PF.hengst.name + ' ' + PF.name + ' besuchen?', aktion: function () { papaFrage(PF); } });
     FRAGEN.forEach(function (f) { k.push({ text: f.frage, klasse: 'zweit', aktion: function () { zeigeRede(f.name); } }); });
     k.push({ text: 'Tschüss!', klasse: 'zweit', aktion: tschuess });
     ctx.karte(satz(name), k);
@@ -759,6 +768,18 @@ var HENGSTHOF = (function () {
     gespann = G; stelleGespann(G); FAHRT.zeigeHofGespann(false);
     if (G.opt.pferd) { ctx.stellePferd(GASTPLATZ[0], GASTPLATZ[1], -0.6); KERN.meldung(G.opt.pferd.name + ' darf sich auf der Gästekoppel ausruhen.', 'gut'); }
   }
+  // Der Papa vom Fohlen darf für ein paar Tage mit (js/papa.js)
+  function papaFrage(F) {
+    var leer = gespann && !gespann.opt.pferd, h = F.hengst;
+    if (leer) PAPA.wuensche(h.id);
+    ctx.karte(satz(leer ? 'papa_ja' : 'papa_wagen') + '<h2>💙 ' + h.name + ' und ' + esc(F.name) + '</h2><div class="details">' + (leer ? 'Hol ' + h.name + ' ' + (abends() ? 'aus seiner Box' : 'von seiner Koppel') + ', führ ihn zum Anhänger und lade ihn ein. Er bleibt ' + PAPA.TAGE + ' Tage.' : gespann ? 'In deinem Anhänger fährt schon ' + esc(gespann.opt.pferd.name) + ' mit. Komm noch einmal <b>allein</b> mit dem Pferdewagen.' : 'Komm noch einmal mit dem Pferdewagen, und lass den Anhänger leer.') + '</div>', [{ text: leer ? 'Au ja!' : 'Mach ich!', aktion: tschuess }]);
+  }
+  function nimmPapaMit() {
+    var h = hand.def, G = gespann, o = {}; for (var k in G.opt) o[k] = G.opt[k];
+    var P = hand; hand = null; aktiv.strick.weg(); (abends() ? inBox : aufKoppel)(P);
+    o.pferd = { id: h.id, name: h.name, fell: h.fell, ausruestung: {}, schmutz: 0 }; o.papa = h.id;
+    G.heim(o);
+  }
   function heimfahren() {
     if (hand) lasse(hand);
     var G = gespann; KERN.meldung(LEITERIN + ' hat den Wagen schon für dich gewendet.', 'gut');
@@ -779,6 +800,7 @@ var HENGSTHOF = (function () {
   return {
     baue: baue, sicht: sicht, leben: leben, grenze: grenze, start: start, ende: ende, beende: beende, besetzt: besetzt, fuss: fuss, spiel: spiel, hud: hud, uhr: uhr, hier: hier,
     anHand: function () { return !!hand; }, traegt: function () { return !!trag && !hand; }, wagenDa: function () { return gespann; }, bodenY: function (x, z) { return ctx ? bodenY(x, z) : 0; }, pflegt: function () { return !!pflegt; }, reitet: function () { return !!ritt; },
+    vertraut: function (id, n) { var g = daten(); g.vertrauen[id] = Math.min(100, vertrauen(id) + n); },
     kamera: function () { return kamFest; }, hinweis: function () { return hinweis; }, mitWagen: mitWagen,
     hoch: function () { return aktiv ? aktiv.y : 0; }, ZAUN: ZAUN,
     test: { W: function () { return aktiv; }, daten: daten, nimm: function (n) { nimm(aktiv.hengste[n]); }, putze: function (n) { putze(aktiv.hengste[n]); }, longeStart: longeStart, aufsteigen: aufsteigen, absteigen: absteigen, jobStart: jobStart, heute: heute, rede: rede, zustand: function () { return { hand: hand, ritt: ritt, longe: longe, job: job, pflegt: pflegt, trag: trag }; }, route: route }

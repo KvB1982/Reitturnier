@@ -137,6 +137,7 @@ WELTEN.hof = (function () {
     FAHRT.baueHof(ctx);
     ZUCHT.baueHof(ctx);
     AUFZUCHT.baue(ctx);
+    PAPA.baueHof(ctx);                               // Papa-Pferd zu Besuch (js/papa.js)
     STALLBAU.baue(ctx);                              // Stallflügel und neues Zuhause (js/stallbau.js)
     gebaut = true;
     // Das Land draußen gehört zum Bild dazu (js/verbund.js): gleich mitbauen, dann stockt später nichts
@@ -833,7 +834,7 @@ WELTEN.hof = (function () {
         P.st.hunger = Math.min(1, P.st.hunger + dt * 0.0008);
       } else if (art === 'weide') {
         // gemuetlich grasen und ab und zu ein Stueck weitergehen
-        var W = ORT.weide.kern, R = herde();
+        var W = ORT.weide.kern, R = herde(), PT = PAPA.platzFuer(P);
         if (R) {
           // Herdentrieb: Galoppiert jemand über die Koppel, laufen die anderen Pferde ein Stück mit
           var nr = pferde.indexOf(P), hx = R.x - Math.sin(R.kurs) * (4 + nr % 3 * 2.2) + Math.cos(R.kurs) * (nr % 2 ? 3.2 : -3.2), hz = R.z - Math.cos(R.kurs) * (4 + nr % 3 * 2.2) - Math.sin(R.kurs) * (nr % 2 ? 3.2 : -3.2);
@@ -847,6 +848,10 @@ WELTEN.hof = (function () {
           P.blick += (0 - P.blick) * Math.min(1, dt * 4); t.setzeKopfTief(P.blick);
           P.gang = P.tempo < 0.15 ? 'steh' : P.tempo < 2.7 ? 'schritt' : P.tempo < 5.4 ? 'trab' : 'galopp';
           P.ziel = null; P.warte = 2;
+        } else if (PT) {                        // Besuch vom Papa-Pferd: am Zaun beschnuppern oder fürs Foto aufstellen (js/papa.js)
+          PAPA.schrittZu(P, PT, dt); P.ziel = null; P.warte = 2;
+          P.blick += (0 - P.blick) * Math.min(1, dt * 3); t.setzeKopfTief(P.blick);
+          P.gang = P.tempo < 0.15 ? 'steh' : P.tempo < 2.7 ? 'schritt' : 'trab';
         } else {
         if (!P.ziel || P.warte <= 0 && Math.hypot(P.ziel[0] - P.x, P.ziel[1] - P.z) < 0.6) {
           if (P.ziel) P.warte = 6 + Math.random() * 9;
@@ -1404,6 +1409,7 @@ WELTEN.hof = (function () {
       } });
     });     // mit dem Anhänger zum Gestüt
     ZUCHT.aktionen(vor, S, P);                         // Stallkalender, Abfohlbox, Geburt, Hoffest
+    PAPA.aktionen(vor, S, P);                          // Papa-Koppel: Tor, Familienfoto
     AUFZUCHT.aktionen(vor, S, P);                      // Übungen mit dem jungen Pferd
     STALLBAU.aktionen(vor, S, P);                      // Baustelle, Einzug, Abholung, Briefkasten (js/stallbau.js)
     var EA = !P ? EREIGNISSE.aktion() : null;          // eine Geschichte hat hier etwas zu tun
@@ -1838,6 +1844,7 @@ WELTEN.hof = (function () {
     ZUCHT.hofSchritt(dt, zeit);
     AUFZUCHT.schritt(dt);
     STALLBAU.schritt(dt);
+    PAPA.schritt(dt, modus === 'frei' && !REDEN.offen());
     NACHT.hofSchritt(dt);                                      // Schild mit der Uhrzeit am Südtor, Erinnerung um 20 Uhr                                // Stute, Fohlen, Hoffest (auch während der Geburt)
     if (modus !== 'frei' && REDEN.offen()) REDEN.ende();
     REDEN.schritt(S.x, S.z);
@@ -1865,7 +1872,7 @@ WELTEN.hof = (function () {
       var nahe = !S.reitet && !REDEN.offen() ? PERSONEN.inNaehe(S.x, S.z, REDE_NAH) : null;
       if (nahe) zw.push({ text: '💬 Mit ' + nahe.name + ' reden', tun: (function (id) { return function () { REDEN.starte(id); }; })(nahe.id) });
       var AT = amBaum(); if (AT) zw.push({ text: '🪢 Anbinden', tun: function () { bindeAn(S.fuehrt, AT); } });
-      zw = zw.concat(KRANKENWAGEN.zweit(), LOTTETURNIER.zweit(), REITSCHULE.zweit(), HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit());
+      zw = zw.concat(KRANKENWAGEN.zweit(), LOTTETURNIER.zweit(), REITSCHULE.zweit(), HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit(), PAPA.zweit());
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
       // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.
       if (S.rad) zw = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
@@ -1998,6 +2005,7 @@ WELTEN.hof = (function () {
       DIEBSTAHL.hofStart();
       ZUCHT.hofStart();
       AUFZUCHT.hofStart();
+      PAPA.hofStart();
       STALLBAU.hofStart();
     },
     schritt: schritt,
@@ -2029,7 +2037,7 @@ WELTEN.hof = (function () {
     setzeKamera: function (k) { kamFest = k; },
     zeigeWerkzeug: zeigeWerkzeug, setzeHinweis: setzeHinweis, zeigeZustand: zeigeZustand, zeigeSchmuck: zeigeSchmuck, nimm: nimm,
     steigeAuf: steigeAuf, steigeAb: steigeAb,
-    fotoZiel: function () { var P = S.fuehrt || S.reitet || (modus === 'pflege' ? PFLEGE.pferd() : null); return fotoPunkt.set(P ? (P.x + S.x) / 2 : S.x, 1.3, P ? (P.z + S.z) / 2 : S.z); },
+    fotoZiel: function () { var F = PAPA.fotoZiel(); if (F) return F; var P = S.fuehrt || S.reitet || (modus === 'pflege' ? PFLEGE.pferd() : null); return fotoPunkt.set(P ? (P.x + S.x) / 2 : S.x, 1.3, P ? (P.z + S.z) / 2 : S.z); },
     spielerin: function () { return S; }, meinZeichen: function () { return meinZeichen; }, kam: function () { return kam; }, pferde: function () { return pferde; }, boxen: function () { return boxen; }, bewuchs: function () { return HOF_BEWUCHS; }, orte: ORT
   };
   return API;
