@@ -24,6 +24,19 @@ SCHLANK = {
 SCHLANK['junge'] = dict(SCHLANK['maedchen'], Neck=(.92, .92, .90), Shoulder=(.95, .95, .88))
 SCHLANK = SCHLANK[wer]
 
+# Verschiedene Gesichter zum Aussuchen: fuenftes Wort beim Aufruf (gesicht=kulleraugen). Alles, was fehlt, kommt aus 'stupsnase'.
+GESICHTER = {
+    # auge = um so viel werden die Augen groesser (Augapfel, Lid quer, Lid hoch), nase = (wie weit vor, wie breit), ruecken = Nasenruecken,
+    # mund = (halbe Breite, Laecheln, Lippe), kiefer/kinn = wie viel schmaler nach unten, backen = runde Baeckchen, rot = rosige Wangen, punkte = Sommersprossen (Zahl, Kraft)
+    'stupsnase': dict(auge=(.32, .27, .70), nase=(.0112, .0082), ruecken=.0024, mund=(.0113, .0021, 1.0), kiefer=.13, kinn=.07, backen=1.0, rot=1.0, punkte=(22, 1.0), kurz=0),
+    'kulleraugen': dict(auge=(.47, .42, .98), nase=(.0078, .0070), ruecken=.0008, mund=(.0088, .0018, .9), kiefer=.09, kinn=.09, backen=1.6, rot=1.35, punkte=(0, 0), kurz=.05),
+    'natuerlich': dict(auge=(.09, .07, .27), nase=(.0132, .0086), ruecken=.0050, mund=(.0150, .0014, 1.25), kiefer=.13, kinn=.07, backen=.5, rot=.55, punkte=(0, 0), kurz=-.06),
+    'frechdachs': dict(auge=(.27, .24, .58), nase=(.0104, .0098), ruecken=.0014, mund=(.0172, .0062, 1.05), kiefer=.03, kinn=.0, backen=1.9, rot=1.0, punkte=(46, 1.9), kurz=0),
+    'zart': dict(auge=(.30, .25, .62), nase=(.0100, .0068), ruecken=.0034, mund=(.0098, .0024, 1.5), kiefer=.30, kinn=.19, backen=.4, rot=.8, punkte=(0, 0), kurz=-.02),
+}
+wahl = [m[8:] for m in mehr if m.startswith('gesicht=')]; mehr = [m for m in mehr if not m.startswith('gesicht=')]
+G = GESICHTER[wahl[0] if wahl else 'stupsnase']; AB, AH = .0138 * (1 + G['auge'][1]) / 1.27, .0092 * (1 + G['auge'][2]) / 1.70      # halbe Breite und Hoehe der Augenoeffnung
+
 KOPF_ALT = {'maedchen': np.array([-.0005, -.0121, 1.1473]), 'junge': np.array([-.0001, -.0268, 1.2275])}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 spende = {}
@@ -65,7 +78,7 @@ if wer == 'junge':
 
 # ---------- 1. Gesicht (auf Haut, Augen, Brauen und Wimpern dieselbe Verformung, damit alles beisammen bleibt) ----------
 A, N, M, W, ST = (np.array(ORT[k]) for k in ('auge', 'nase', 'mund', 'wange', 'stirn'))
-KURZ = {'maedchen': .13, 'junge': .24}[wer]                      # um so viel wird die untere Gesichtshaelfte kuerzer
+KURZ = {'maedchen': .13, 'junge': .24}[wer] + G['kurz']                      # um so viel wird die untere Gesichtshaelfte kuerzer
 def gesicht(P, teil):
     P = P.copy(); s = np.where(P[:, 0] >= 0, 1.0, -1.0); ax = np.abs(P[:, 0])
     vorn = 1 - weich(-P[:, 1], -A[1] - .055, -A[1] - .02)      # 0 am Hinterkopf, 1 im Gesicht
@@ -73,14 +86,14 @@ def gesicht(P, teil):
     unten = np.clip((A[2] - .012 - P[:, 2]), 0, A[2] - .012 - ORT['kinn'])
     P[:, 2] += unten * KURZ * vorn
     # nach unten hin schmaler: rundes Gesicht mit kleinem Kinn statt breitem Kiefer
-    tt = np.clip((A[2] - .030 - P[:, 2]) / (A[2] - .030 - ORT['kinn']), 0, 1.15); P[:, 0] *= 1 - .13 * tt ** 1.6 * vorn
+    tt = np.clip((A[2] - .030 - P[:, 2]) / (A[2] - .030 - ORT['kinn']), 0, 1.15); P[:, 0] *= 1 - G['kiefer'] * tt ** 1.6 * vorn
     # Kinn schmal und ein wenig zurueck
     k = weich(np.abs(P[:, 2] - (ORT['kinn'] + .012)), .008, .034) * vorn
-    P[:, 0] *= 1 - .07 * k; P[:, 1] += .0035 * k * weich(ax, .012, .04)
+    P[:, 0] *= 1 - G['kinn'] * k; P[:, 1] += .0035 * k * weich(ax, .012, .04)
     # runde Baeckchen
     for sx in (-1, 1):
         w = glocke(P, W * [sx, 1, 1], (.021, .03, .019))
-        P[:, 0] += sx * .0042 * w; P[:, 1] -= .0045 * w
+        P[:, 0] += sx * .0042 * w * G['backen']; P[:, 1] -= .0045 * w * G['backen']
     # runde Stirn
     P[:, 1] -= .0035 * glocke(P, ST, (.04, .04, .024)) * vorn
     # grosse Augen: rund um jedes Auge aufziehen
@@ -88,8 +101,8 @@ def gesicht(P, teil):
         m = A * [sx, 1, 1]; d = np.hypot(P[:, 0] - m[0], (P[:, 2] - m[2]) * 1.1)
         w = weich(d, .0155, .034) * vorn if teil != 'augen' else (s == sx).astype(float)
         wz = weich(d, .0100, .0480) * vorn if teil != 'augen' else w      # nach oben und unten sanfter auslaufen lassen, sonst wirft die Haut Falten
-        P[:, 0] += ((P[:, 0] - m[0]) * (.32 if teil == 'augen' else .27) + sx * .0012) * w
-        P[:, 2] += ((P[:, 2] - m[2]) * (.32 if teil == 'augen' else .70) + .0006) * wz
+        P[:, 0] += ((P[:, 0] - m[0]) * (G['auge'][0] if teil == 'augen' else G['auge'][1]) + sx * .0012) * w
+        P[:, 2] += ((P[:, 2] - m[2]) * (G['auge'][0] if teil == 'augen' else G['auge'][2]) + .0006) * wz
         P[:, 1] += (P[:, 1] - m[1]) * .10 * w
     return P
 for n in ('haut', 'augen', 'brauen', 'wimpern'):
@@ -107,7 +120,7 @@ AM = A + [.0012, 0, .0006]                                       # Augenmitte na
 KZ = ORT['kinn'] + (A[2] - .012 - ORT['kinn']) * KURZ            # Kinn unten
 def kurz(q): return q + (A[2] - .012 - q) * KURZ
 NZ, MZ = kurz(N[2]) + .0010, kurz(M[2])                              # Hoehe von Nasenspitze und Mund
-MB, LACH = .0113, .0021                                         # halbe Breite vom Mund, wie weit die Mundwinkel hochgehen
+MB, LACH, LIPPE = G['mund']                                         # halbe Breite vom Mund, wie weit die Mundwinkel hochgehen
 def mundlinie(x): return MZ + LACH * (np.abs(x) / MB) ** 2
 P0 = lies(T['haut']); hb = baumvon(T['haut'])
 KOPFW = np.clip(gewicht(T['haut'], 'Head'), 0, 1)
@@ -121,17 +134,17 @@ KO = np.linalg.lstsq(reihen(gx[ok], gz[ok]), gy[ok], rcond=None)[0]
 # Bei Erwachsenen liegen die Augen tief unter der Stirn, bei Kindern weiter vorn: Augaepfel und Lider nach vorn holen
 ab_ = baumvon(T['augen']); VOR = (reihen(np.array([AM[0]]), np.array([AM[2]])) @ KO)[0] + .0012 - vorne(ab_, AM[0], AM[2]); print('Augen nach vorn', VOR)
 for n in ('augen', 'haut'):
-    Q = lies(T[n]); Q[:, 1] += VOR * (1 if n == 'augen' else weich(np.hypot((np.abs(Q[:, 0]) - AM[0]) / .0138, (Q[:, 2] - AM[2]) / .0092), 1.3, 2.6) * (Q[:, 1] < A[1] + .04)); schreib(T[n], Q)
+    Q = lies(T[n]); Q[:, 1] += VOR * (1 if n == 'augen' else weich(np.hypot((np.abs(Q[:, 0]) - AM[0]) / AB, (Q[:, 2] - AM[2]) / AH), 1.3, 2.6) * (Q[:, 1] < A[1] + .04)); schreib(T[n], Q)
 P0 = lies(T['haut']); hb = baumvon(T['haut'])
 # der Augapfel als glatte Kuppel: Die Lider liegen wie eine duenne Decke darauf und gehen weich in die Wange ueber
 ab_ = baumvon(T['augen']); qx, qz = np.meshgrid(np.linspace(-.010, .010, 11), np.linspace(-.010, .010, 11)); qy = np.array([vorne(ab_, AM[0] + a, AM[2] + b) for a, b in zip(qx.ravel(), qz.ravel())])
 kr = lambda a, b: np.stack([np.ones_like(a), a, b, a * a, b * b], -1); KU = np.linalg.lstsq(kr(qx.ravel(), qz.ravel())[~np.isnan(qy)], qy[~np.isnan(qy)], rcond=None)[0]
-def aug_e(x, z): return np.hypot((np.abs(x) - AM[0]) / .0138, (z - AM[2]) / .0092)      # 1 = Rand der Augenoeffnung
+def aug_e(x, z): return np.hypot((np.abs(x) - AM[0]) / AB, (z - AM[2]) / AH)      # 1 = Rand der Augenoeffnung
 def flaeche(x, z):
     y = reihen(x, z) @ KO
     lid = kr(np.abs(x) - AM[0], z - AM[2]) @ KU - .0014; k = weich(aug_e(x, z), 1.0, 2.0); lid = np.minimum(lid, y + .0012); y = y * (1 - k) + lid * k
-    y = y - .0112 * np.exp(-(x / .0082) ** 2 - ((z - NZ) / np.where(z > NZ, .0085, .0064)) ** 2)                      # Stupsnase
-    y = y - .0024 * np.exp(-(x / .0070) ** 2) * weich(np.abs(z - (NZ + .012)), .003, .016)                            # ganz flacher Nasenruecken
+    y = y - G['nase'][0] * np.exp(-(x / G['nase'][1]) ** 2 - ((z - NZ) / np.where(z > NZ, .0085, .0064)) ** 2)                      # Stupsnase
+    y = y - G['ruecken'] * np.exp(-(x / .0070) ** 2) * weich(np.abs(z - (NZ + .012)), .003, .016)                            # ganz flacher Nasenruecken
     for s in (-1, 1): y = y - .0022 * np.exp(-((x - s * .0068) / .0035) ** 2 - ((z - NZ + .0015) / .0038) ** 2)       # Nasenfluegel
     l = z - mundlinie(x); b = weich(np.abs(x), MB * .3, MB * 1.15)
     y = y - .0026 * np.exp(-(x / .0130) ** 2 - ((z - MZ) / .0085) ** 2)                                               # der Mund steht ein wenig vor
@@ -354,24 +367,24 @@ for t in o.data.loop_triangles:
     k = innen | nahe; ORTB[my[k], mx[k]] = (l1[..., None] * q[0] + l2[..., None] * q[1] + l3[..., None] * q[2])[k]
 da = ~np.isnan(ORTB[..., 0]); O = ORTB[da]; F = px[da][:, :3]; ox, oy, oz, hinten = O.T; hinten = np.clip(1 - hinten * 1.5, 0, 1)
 print('BILD', B, H, 'Kopfpunkte', da.sum())
-wange = (np.abs(np.abs(ox) - .036) < .008) & (np.abs(oz - NZ) < .010) & (oy < A[1] + .03); TON = np.median(F[wange], 0) * (1.04, 1.05, 1.05); print('TON', TON)
+TON = np.array({'maedchen': (.918, .758, .646), 'junge': (.958, .745, .618)}[wer]); print('TON', TON)
 def mische(F, farbe, w): return F * (1 - w[:, None]) + np.array(farbe) * w[:, None]
 kopfw_px = weich(oy, A[1] + .035, A[1] + .075) * (1 - weich(oz, KZ - .030, KZ - .002)); F = mische(F, TON, .96 * kopfw_px)
 def mal(F, f, w): return F * (1 + (np.array(f) - 1) * w[:, None])
 ax_ = np.abs(ox); vorn_ = weich(oy, A[1] + .02, A[1] + .04)
-F = mal(F, (1.07, .80, .78), (.62 if wer == 'maedchen' else .42) * vorn_ * np.exp(-((ax_ - .037) / .0125) ** 2 - ((oz - NZ + .001) / .0095) ** 2))      # Baeckchen
+F = mal(F, (1.07, .80, .78), (.62 if wer == 'maedchen' else .42) * G['rot'] * vorn_ * np.exp(-((ax_ - .037) / .0125) ** 2 - ((oz - NZ + .001) / .0095) ** 2))      # Baeckchen
 F = mal(F, (1.04, .86, .84), .5 * vorn_ * np.exp(-(ox / .007) ** 2 - ((oz - NZ) / .006) ** 2))                                        # Nasenspitze
 F = mal(F, (.92, .84, .81), .35 * vorn_ * np.exp(-((aug_e(ox, oz) - 1.42) / .14) ** 2) * (oz > AM[2] + .002))                         # zarter Schatten in der Lidfalte
 F = mal(F, (1.10, 1.09, 1.08), .8 * vorn_ * weich(np.abs(oz - AM[2] - .013), .004, .014) * weich(ax_, .040, .050))                               # helle Stirn ueber den Augen, sonst schaut das Kind finster
 F = mal(F, (.60, .42, .38), .55 * vorn_ * hinten * np.exp(-((ax_ - .0036) / .0014) ** 2 - ((oz - NZ + .0050) / .0009) ** 2))                    # Nasenloecher: zwei zarte Punkte
-l = oz - mundlinie(ox); t = np.clip(ax_ / MB, 0, 1); ob_ = .0026 * (1 - t ** 2) ** .8 * (1 - .22 * np.exp(-(ox / .0022) ** 2)); un_ = .0032 * (1 - t ** 2) ** .7
+l = oz - mundlinie(ox); t = np.clip(ax_ / MB, 0, 1); ob_ = .0026 * LIPPE * (1 - t ** 2) ** .8 * (1 - .22 * np.exp(-(ox / .0022) ** 2)); un_ = .0032 * LIPPE * (1 - t ** 2) ** .7
 lippe = np.clip((np.where(l > 0, ob_ - l, un_ + l)) / .0007 + .5, 0, 1) * (ax_ < MB) * vorn_ * hinten; F = mische(F, TON * (.99, .70, .71), .72 * lippe)
 F = mal(F, (1.12, 1.14, 1.14), .5 * lippe * np.exp(-(ox / .005) ** 2 - ((l + .0024) / .0009) ** 2))
 linie = np.clip((.00050 * (1.15 - t ** 3) - np.abs(l)) / .0005 + .5, 0, 1) * np.clip((MB + .0012 - ax_) / .0008, 0, 1) * vorn_ * hinten; F = mische(F, TON * (.62, .36, .34), .85 * linie)
 if wer == 'maedchen':
     z_ = np.random.default_rng(7)
-    for i in range(22):
-        a = z_.choice((-1, 1)) * z_.uniform(.008, .034); b = NZ + .006 - abs(a) * .12 + z_.normal(0, .0035); F = mal(F, (.78, .64, .54), z_.uniform(.2, .42) * vorn_ * np.exp(-((ox - a) ** 2 + (oz - b) ** 2) / z_.uniform(.0005, .0009) ** 2))
+    for i in range(G['punkte'][0]):
+        a = z_.choice((-1, 1)) * z_.uniform(.008, .034); b = NZ + .006 - abs(a) * .12 + z_.normal(0, .0035); F = mal(F, (.78, .64, .54), z_.uniform(.2, .42) * G['punkte'][1] * vorn_ * np.exp(-((ox - a) ** 2 + (oz - b) ** 2) / z_.uniform(.0005, .0009) ** 2))
 px[da, :3] = F
 # alles im Bild, was auf keiner uebrigen Hautflaeche liegt, wird einfarbig (spart Platz)
 belegt = np.zeros((H, B), bool)
