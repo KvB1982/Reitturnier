@@ -608,7 +608,8 @@ WELTEN.hof = (function () {
     waende.push([8.6, 3.4, 9.9, 6.2]);
     var aepfel = [[19.6, -19.5, 4.6], [6.6, -18.6, 4.2], [23.4, -13.6, 3.9]];
     aepfel.forEach(function (a) { kreise.push([a[0], a[1], 0.45, 0, 0]); ANBINDEN.melde(a[0], a[1] - LAND.DZ, 0.175 * a[2] / 4.1); });
-    szene.add(BAEUME.wald(aepfel.map(function (a, i) { return [a[0], 0, a[1], a[2] / 4.1, 6, i * 2.1]; }), { fern: false }));
+    var apfelBaeume = BAEUME.wald(aepfel.map(function (a, i) { return [a[0], 0, a[1], a[2] / 4.1, 8, i * 2.1]; }), { fern: false }); szene.add(apfelBaeume);
+    GARTEN.setzeBaeume(szene, aepfel, apfelBaeume, BAEUME.apfelOrte);          // die Äpfel hängt js/garten.js auf: Man kann sie pflücken
   }
 
   // Die große Koppel: Bach, Baumstämme zum Springen, Schilf und Steine
@@ -1301,6 +1302,7 @@ WELTEN.hof = (function () {
     var ex = sx * kc + sz * ks, ez = -sx * ks + sz * kc;
     var st = Math.min(1, Math.hypot(ex, ez));
     if (modus !== 'frei') st = 0;
+    if (S.reitet || S.rad) VORRAT.zeigeKorb(S.figur, false);
     if (S.reitet) { reiteAufHof(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (modus === 'frei' && raus()) gehInsGruene(raus()); return; }
     if (S.rad) { fahreRad(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); if (modus === 'frei' && raus()) gehInsGruene(raus()); return; }
     var tempo = st * (S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 3.0 : HOFTAG.schiebt() ? 3.1 : 4.2);
@@ -1326,6 +1328,7 @@ WELTEN.hof = (function () {
     f.bewege(dt);
     f.wurzel.position.set(S.x, 0, S.z);
     f.wurzel.rotation.y = S.kurs;
+    VORRAT.zeigeKorb(f, modus === 'frei' && !S.traegt && !S.fuehrt && !HOFTAG.schiebt() && !HOFTAG.hatGabel());       // der Korb hängt am linken Arm, solange etwas darin ist
     if (modus === 'frei' && raus()) { gehInsGruene(raus()); return; }
     // Strick zum gefuehrten Pferd
     if (S.fuehrt && S.fuehrt.ort === 'hand') {
@@ -1841,7 +1844,7 @@ WELTEN.hof = (function () {
     SOUND.setzeDrinnen(drinnen);
     kamGlatt(dt);
     var weit = kam.d > 45;
-    dach.visible = (drinnen < 0.5 || weit) && !kamFest;
+    dach.visible = (drinnen < 0.5 || weit) && (!kamFest || !!kamFest.dach);
     HOFTAG.zeigeDach(dach.visible);
     HAEUSER.sicht(S.x, S.z, weit);
     STALLBAU.sicht(S.x, S.z, weit);
@@ -1975,6 +1978,17 @@ WELTEN.hof = (function () {
   }
 
   // Was neu ist (Karte beim ersten Besuch nach dem Update)
+  // Ab hier als Liste (seit 29.12.2026): Etwas Neues vorstellen = ein Eintrag. Jeder wird einmal gezeigt, gemerkt in STAND.daten.neues
+  var NEUES = [
+    { id: 'garten', bild: '🌱', titel: 'Garten, Keller und Marktstand', html: '• <b>Gemüsegarten:</b> Rechts neben dem Bauernhaus stehen sechs Beete. Pflanzen, jeden Tag gießen, ernten!<br>• <b>Apfelbäume:</b> Rund um dein Wohnhaus kannst du Äpfel pflücken und vom Baum schütteln.<br>' +
+      '• <b>Markt:</b> An den Ständen siehst du jetzt die Auslage. Tippe an, was in den Korb soll, und bezahle mit Münzen.<br>• <b>Vorratskeller:</b> In der Küche vom Bauernhaus führt eine Luke nach unten. Dort räumst du deinen Korb ins große Regal. Mama hängt jeden Tag einen Zettel auf, was sie zum Kochen braucht.' }
+  ];
+  function neuesKarte(nurMerken) {
+    var g = STAND.daten.neues = STAND.daten.neues || {}, l = NEUES.filter(function (n) { return !g[n.id]; }); if (!l.length) return;
+    l.forEach(function (n) { g[n.id] = true; }); STAND.speichere(); if (nurMerken) return;
+    modus = 'karte';
+    KERN.zeigeKarte('mitte', '<h2>✨ Neu auf dem Hof</h2><div class="details" style="text-align:left">' + l.map(function (n) { return '<h3>' + n.bild + ' ' + n.titel + '</h3>' + n.html; }).join('') + '</div>', [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
+  }
   var NEU9 = '• <b>Du entscheidest:</b> Jeden Morgen suchst du dir aus, was du unternimmst. Im Kalender steht nur, was du dir ausgesucht hast.<br>' +
     '• <b>Wo muss ich hin?</b> Tippe oben links auf das, was als Nächstes kommt. Dort steht, wo es ist und wie es losgeht, und <b>🧭 Zeig mir den Weg</b> führt dich mit einem goldenen Pfeil hin.<br>' +
     '• <b>Ferienkinder:</b> Im Kalender siehst du, was sie gerade machen und was sie danach vorhaben.<br>' +
@@ -2064,6 +2078,7 @@ WELTEN.hof = (function () {
           '• Das <b>Fohlen</b> siehst du beim Versorgen jetzt ganz nah. Und es tobt über die Weide!</div>',
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
+      if (modus === 'frei' && STAND.daten.begruesst) neuesKarte(); else if (!STAND.daten.begruesst) neuesKarte(true);
       if (!STAND.daten.begruesst) {
         STAND.daten.begruesst = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
         modus = 'karte';
@@ -2108,7 +2123,7 @@ WELTEN.hof = (function () {
       if (modus === 'tisch') { buehne.abbruch(); return; }
       STAND.speichere(); KERN.insMenue();
     },
-    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
+    verlaesst: function () { ZEIT.vergiss(); if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; } REDEN.ende(); TISCH.abbruch(); MITHELFEN.abbruch(); PARTY.abbruch(); KELLER.abbruch(); GARTEN.abbruch(); REITSCHULE.verlasse(); HOFLEBEN.fohlenLos(); zeigeWerkzeug(null); setzeHinweis(null); if (modus === 'pflege') PFLEGE.ende(true); if (S.reitet) steigeAb(true); STAND.speichere(); },
     // für die Uhr (js/zeit.js)
     // für den Wegweiser (js/wegweiser.js), in Land-Metern
     wegIch: function () { return S ? { x: S.x, z: S.z - LAND.DZ, y: 0, ritt: !!S.reitet, szene: szene, hoehe: function () { return 0; }, zeigen: modus === 'frei' } : null; },

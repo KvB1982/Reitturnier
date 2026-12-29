@@ -219,7 +219,7 @@ var LEBEN = (function () {
       if (!opt.auto) M.staende.forEach(function (St, n) {                                // Kundschaft an den Ständen
         for (var k = 0; k < (n % 2 ? 1 : 2); k++) {
           var o = jemand(z); if (z() < 0.6) o.dinge.push('korb'); o.clip = 'stehen';
-          var K = neu(o, z), s = k ? 1.05 : -0.75, c = Math.cos(St.kurs), si = Math.sin(St.kurs);
+          var K = neu(o, z), s = k ? 2.5 : -2.2, c = Math.cos(St.kurs), si = Math.sin(St.kurs);
           K.setzeHin(St.kunde[0] + c * s + si * 0.25, St.kunde[1] - si * s + c * 0.25, St.kurs + Math.PI);
           K.weiter = function (Q) { Q.warte = 3 + Math.random() * 5; Q.spiel(VOLK.aus(['reden', 'stehen', 'zeigen', 'stehen', 'hoeren'])); }; K.heimweg = heim; K.platz = [K.sx, K.sz, K.w];
           K.kommt = function (Q) { Q.setzeHin(Q.platz[0], Q.platz[1], Q.platz[2]); };

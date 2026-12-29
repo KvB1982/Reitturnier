@@ -226,7 +226,7 @@ body.foto #fotoBlitz.an { display: block; position: fixed; inset: 0; background:
 #kamKnoepfe.zu button.kam { display: none; }
 #kamKnoepfe.zu button.klappe { opacity: 0.8; }
 @media (max-width: 700px), (max-height: 520px) { .im-welt.wie-hof #kamKnoepfe { top: 196px; right: 16px; } }
-body.foto #kamKnoepfe, .im-welt.welt-hof.mit-werkzeug #kamKnoepfe, .im-welt.welt-hof.am-tisch #kamKnoepfe { display: none; }
+body.foto #kamKnoepfe, .im-welt.welt-hof.mit-werkzeug #kamKnoepfe, .im-welt.am-tisch #kamKnoepfe, .im-welt.am-tisch #radar { display: none !important; }
 #kamKnoepfe button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(255, 250, 240, 0.92); font-size: 20px; font-weight: bold; color: #5a3418; box-shadow: 0 3px 0 rgba(0,0,0,0.22); cursor: pointer; touch-action: none; }
 
 /* Tag und Nacht, Aufgaben, Laden */
@@ -336,6 +336,7 @@ body.foto #stadtText { display: none; }
 #anfeuern button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a82467; } #anfeuern button b { display: block; font-size: 24px; line-height: 1.1; }
 body.foto #anfeuern { display: none; }
 body.im-welt.am-tisch #weltHinweis { top: 62px; bottom: auto; }
+@media (max-height: 460px) { body.im-welt.am-tisch #weltHinweis { top: 54px; padding: 4px 12px; font-size: 13px; line-height: 1.25; max-width: 60vw; } }
 @media (max-width: 500px) { body.im-welt.am-tisch #weltHinweis { top: 106px; width: 88vw; } }
 /* Tanzen mit Lotte (js/feste.js): Bilder wandern auf den Ring zu, unten vier große Knöpfe */
 #tanzTafel { display: none; position: fixed; z-index: 6; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, 94vw); }
