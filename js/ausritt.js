@@ -896,7 +896,7 @@ WELTEN.ausritt = (function () {
   function kanuNah() { return kanu && !I.kanu && !I.sitzt && Math.hypot(I.x - kanu.x, I.z - kanu.z) < KANU.nah; }
   function kanuEin() {
     I.kanu = true; I.x = kanu.x; I.z = kanu.z; I.kurs = kanu.kurs; I.tempo = 0; I.pose = null; I.poseZeit = 0; kanu.v = 0;
-    ich.setzePose('kanu', true);
+    ich.setzePose('kanu', true); TERMINE.erlebt('kanu');
     KERN.ton(330, 0.1, 'triangle', 0.12); ring(kanu.x, kanu.z, 2.2, KS.stand);
     if (mitPferd && !fuehrt) KERN.meldung('🛶 ' + mein.name + ' wartet am Ufer und grast.', 'gut'); else KERN.meldung('🛶 Lenke, wohin du paddeln willst.', 'gut');
   }
@@ -1310,6 +1310,7 @@ WELTEN.ausritt = (function () {
   }
   function uebernachte(art) {
     var zelt = art === 'zelt';
+    if (zelt) TERMINE.erlebt('zelt');
     KERN.schliesseKarte(); modus = 'karte'; KERN.setzeAktion(null); REITEN.zweit(null); setzeHinweis(null);
     if (I.sitzt) { I.sitzt = null; ich.setzeHoehe(0.8); }
     HOFTAG.blende(zelt ? '🌙<br>Gute Nacht im Zelt!<br><small>✨ Über dem Wald funkeln die Sterne, das Feuer glimmt noch … 💤</small>' : '🌙<br>Gute Nacht in der Waldhütte!<br><small>🔥 Der Ofen knistert, draußen ruft eine Eule … 💤</small>', true);
@@ -2035,6 +2036,7 @@ WELTEN.ausritt = (function () {
       REITEN.kachel(anzFuss ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', anzFuss ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
       (slalom ? REITEN.kachel('Slalom', slalom.t.toFixed(1) + ' s') : REITEN.kachel('Zum Hof', pfeil + ' ' + Math.round(hofWeit / 10) * 10 + ' m')) + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()));
     bewegeSturm(dt);
+    if (!nacht) KALENDERSEITEN.chip();
     if (radar) { radar.el.style.display = modus === 'ritt' || modus === 'fuss' ? 'block' : 'none'; radarZeit -= dt; if (radarZeit <= 0 && (modus === 'ritt' || modus === 'fuss')) { radarZeit = 0.12; zeichneRadar(); } }
   }
 
@@ -2541,7 +2543,16 @@ WELTEN.ausritt = (function () {
     schreck = 0.8; KERN.meldung('😳 ' + mein.name + ' erschrickt vor dem Donner!', 'knapp'); SOUND.spiel('wiehern', 0.6, 1, 0.5);
   }
 
+  var kalAlt = 'ritt';
   var API = {
+    // für Kalender und Wegweiser (js/kalenderseiten.js, js/wegweiser.js)
+    fuerKalender: function () {
+      if (modus !== 'ritt' && modus !== 'fuss') return null;
+      return { frei: function () { KERN.schliesseKarte(); modus = kalAlt; },
+        karte: function (text, knoepfe) { if (modus !== 'karte') kalAlt = modus; modus = 'karte'; I.tempo = 0; M.eigen = 0; M.wunsch = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); } };
+    },
+    wegIch: function () { if (!szene || nacht) return null; var o = ichOrt(); return { x: o[0], z: o[1], y: hoehe(o[0], o[1]), ritt: modus === 'ritt', szene: szene, hoehe: hoehe, zeigen: modus === 'ritt' || modus === 'fuss' }; },
+    wege: function () { daten(); return Object.keys(linien).map(function (k) { return { name: 'Reitweg', p: linien[k].p }; }); },
     name: '🌳 Ausritt', nahtlos: true,
     text: 'Ein Ausritt ins Grüne: Mit deiner Freundin Lotte reitest du frei durch Wiesen, Wälder und Felder, an den See und hinauf zum Gipfelkreuz. Zwölf Orte warten auf dich, dazu Tiere, Slalom, Ringstechen und Wettrennen. Du kannst überall absteigen, dein Pferd führen und das Pferd wechseln.',
     knopf: '🌳 Zum Ausritt',

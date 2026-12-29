@@ -393,7 +393,7 @@ var PARTY = (function () {
     spaeter(12.4, function () { delete A.fest.mama; nacht(); });
   }
   function nacht() {
-    var n = A.geschichten || 0; STAND.tagebuch('party'); PERSONEN.freund('lotte', 2); PERSONEN.freund('mama', 1); d.party = { tag: KALENDER.tag(), mal: ((d.party && d.party.mal) || 0) + 1, geschichten: n }; d.muenzen += LOHN;
+    var n = A.geschichten || 0; STAND.tagebuch('party'); TERMINE.erlebt('party'); PERSONEN.freund('lotte', 2); PERSONEN.freund('mama', 1); d.party = { tag: KALENDER.tag(), mal: ((d.party && d.party.mal) || 0) + 1, geschichten: n }; d.muenzen += LOHN;
     aufraeumen(); HOFTAG.schlafe('lotte');
   }
 

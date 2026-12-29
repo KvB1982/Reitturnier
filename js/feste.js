@@ -728,6 +728,7 @@ var FESTE = (function () {
     musikSchritt(dt, drin ? 0.18 : Math.max(0, 1 - Math.max(0, weit - 9) / KLANG_WEIT));
     fest.kapelle.forEach(function (M) { M.f.wurzel.visible = da && imBild(M.f); if (da) ohneSchatten(M.f); }); fest.taenzer.forEach(function (T) { T.f.wurzel.visible = da && !(tour && TAENZER[T.nr][2] === 1) && imBild(T.f); if (da) ohneSchatten(T.f); });
     fest.tueren.forEach(function (T) { T.g.visible = da; });
+    if (weit < 25 && !fest.besucht) { fest.besucht = true; TERMINE.erlebt('fest'); }        // man ist da: im Kalender abhaken
     // weit weg oder auf dem Pferd: Das Umherziehen ist vorbei, alle ziehen sich wieder um
     if ((tour || verkleidet(ctx.ich)) && (weit > 110 || !ctx.zuFuss())) { tourEnde(false); anzuege.slice().forEach(function (A) { if (A.f === ctx.ich || A.f === fest.lotte.f) auszieh(A.f); }); }
     if (fest.lotte && !fest.lotte.mit) fest.lotte.f.wurzel.visible = da && !drin; if (!da) return;

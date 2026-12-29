@@ -78,6 +78,7 @@ var HOFTAG = (function () {
   // Die Nacht vergeht und ein neuer Spieltag beginnt (auch nach einer Nacht in der Waldhütte, js/ausritt.js)
   // behalte = das Pferd, mit dem man unterwegs ist, bleibt bei einem (es übernachtet mit an der Waldhütte)
   function neuerTag(behalte) {
+    TERMINE.nacht();                       // aufschreiben, was heute im Kalender geschafft wurde
     var gestern = geschafft(), anzahl = d.aufgaben.liste.length, heim = C.bringeHeim(behalte);
     // über Nacht: die Pferde bekommen Hunger, die Boxen werden schmutzig
     C.pferde.forEach(function (P) {
@@ -117,8 +118,8 @@ var HOFTAG = (function () {
         C.karte('<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen!</h2>' +
           '<div class="details">' + (art === 'rad' ? 'Du bist wieder auf dem Hof.' : art === 'lotte' ? 'Du wachst in Lottes Zimmer auf. Unten in der Küche duftet es nach <b>Pfannkuchen</b>! Um 8 Uhr gibt es Frühstück.<br>' : 'Du hast gut geschlafen.') + ' Gestern hast du <b>' + gestern + ' von ' + anzahl + '</b> Aufgaben geschafft.' +
           (heim.length ? '<br>Lotte hat ' + heim.join(' und ') + ' in den Stall gebracht.' : '') + (art === 'lotte' ? '<br><b>+4 🪙</b> und ein ❤️ von Lotte für die Party.' : '') + (frueh ? '<br><b>+3 🪙</b> fürs frühe Schlafengehen.' : '') +
-          '<br>Die Pferde haben Hunger, und die Boxen müssen gemistet werden.' + fohlenNacht + '</div>' + TERMINE.kurz() + '<h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + aufgabenHtml(),
-          [{ text: 'Auf geht’s!', aktion: C.frei }], true);
+          '<br>Die Pferde haben Hunger, und die Boxen müssen gemistet werden.' + fohlenNacht + '</div>' + KALENDERSEITEN.rueckblick() + '<h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + aufgabenHtml(),
+          [{ text: 'Weiter: Was machst du heute?', aktion: function () { KALENDERSEITEN.morgen(function (h, k) { C.karte(h, k, true); }, C.frei); } }], true);
       }, 1300);
     }, 2300);
   }

@@ -344,7 +344,7 @@ var REITSCHULE = (function () {
       var neu = stufe(k.punkte);
       return '<div style="margin:9px 0;text-align:left"><b>' + G.wer.name + '</b>' + (G.pferd ? ' auf ' + KERN.esc(G.pferd.def.name) : ' (am Zaun)') + ' <small>+' + (k.punkte - vor) + '</small>' + balken(vor, k.punkte) + '<small>' + neu[1] + ' ' + neu[2] + (neu !== alt ? ' <b>(neu!)</b>' : '') + '</small></div>';
     }).join('');
-    r.letzte = KALENDER.tag(); r.stunden++; d.muenzen += LOHN; STAND.tagebuch('reitstunde'); STAND.speichere(); KERN.klang('gut');
+    r.letzte = KALENDER.tag(); r.stunden++; d.muenzen += LOHN; STAND.tagebuch('reitstunde'); TERMINE.erlebt('schule'); STAND.speichere(); KERN.klang('gut');
     buehneWeg(); heim();
     var letzter = FERIEN.besuchsTag() === 3;
     C.karte('<h2>🐴 Reitstunde geschafft!</h2><div style="font-size:30px">' + '⭐'.repeat(sterne) + '<span style="opacity:.25">' + '⭐'.repeat(3 - sterne) + '</span></div><div class="text">' + liste +
@@ -516,6 +516,8 @@ var REITSCHULE = (function () {
     }
     return '';
   }
+  // Steht die Reitstunde heute im Kalender? (Urkunden am Abreisetag gibt es immer.) Sonst erinnert das Spiel nicht daran.
+  function dabei() { return urkundenOffen() || TERMINE.dabei('schule'); }
   // leiser Hinweis: nur, wenn sonst nichts los ist
   function einladung() {
     if (urkundenOffen()) return '🎓 Heute fahren die Ferienkinder heim. Geh zu ihnen und verteile die Reit-Urkunden (❗)!';
@@ -534,7 +536,7 @@ var REITSCHULE = (function () {
   }
   function leiseMarke() {
     if (urkundenOffen()) { var G = gruppe()[0]; return G ? { x: G.x, z: G.z, art: 'person' } : null; }
-    return moeglich() ? { x: TAFEL[0], z: TAFEL[1], art: 'person' } : null;
+    return moeglich() && dabei() ? { x: TAFEL[0], z: TAFEL[1], art: 'person' } : null;
   }
   var TAFEL = [-25.6, 10.6];              // vor dem Wegweiser „Trainingsplatz“
 
@@ -549,7 +551,7 @@ var REITSCHULE = (function () {
   function abbruch() { if (U && U.teil === 'stunde') { ende(); } }
   var API = {
     baue: function (ctx) { C = ctx; U = null; geraeumt = false; C.pferde.forEach(function (P) { P.schule = null; }); },
-    schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, zweit: zweit, hinweis: hinweis, einladung: einladung, marke: marke, leiseMarke: leiseMarke, termin: termin,
+    schritt: schritt, alleHeim: alleHeim, aktionen: aktionen, zweit: zweit, hinweis: hinweis, einladung: einladung, marke: marke, leiseMarke: leiseMarke, dabei: dabei, termin: termin,
     tipp: function () {}, zeiger: function () {}, abbruch: abbruch, verlasse: function () { if (KRANKENWAGEN.laeuft()) KRANKENWAGEN.abbruch(); if (U && U.uebrig) uebrigesPferd(); if (U && U.teil === 'stunde') { buehneWeg(); heim(); } },
     laeuft: function () { return !!U; }, platzBelegt: function () { return !!U || geraeumt; },
     kind: kind, stufe: stufe, stand: stand, STUFEN: STUFEN, urkunden: urkunden,

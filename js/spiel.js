@@ -1627,7 +1627,7 @@
           // Ist man in diesem Bild über den Hofrand gegangen, hat die neue Welt noch nichts gerechnet (Kamera, Licht).
           // Dann rechnet sie gleich einen winzigen Schritt – sonst wäre dieses eine Bild schwarz (das war das Flackern).
           if (welt && welt !== weltVorher) welt.schritt(0.001, Z.zeit);
-          WETTER.schritt(dt, welt); TECHNIK.bildGut();
+          WETTER.schritt(dt, welt); WEGWEISER.schritt(dt); TECHNIK.bildGut();
         }
       } catch (fehler) { angehalten = TECHNIK.weltFehler(fehler, weltName()); }
       if (angehalten && !el('karte').classList.contains('offen')) angehalten = false;      // Karte ist zu: weiter versuchen
@@ -1679,6 +1679,6 @@
     info: function () { return renderer.info; }, weltName: weltName, raeumeWelt: raeumeWelt,
     turnier: function () { return T; }, taste: taste, ueberspringe: ueberspringe, pferd: pferd,
     // Zeit vorspulen (fuer Tests): rechnet sek Sekunden in kleinen Schritten
-    vor: function (sek) { for (var t = 0; t < sek; t += 0.04) { Z.zeit += welt ? 0.04 : 0; if (welt) welt.schritt(0.04, Z.zeit); else { schritt(0.04); bewegeFallTeile(0.04); } } }
+    vor: function (sek) { for (var t = 0; t < sek; t += 0.04) { Z.zeit += welt ? 0.04 : 0; if (welt) { welt.schritt(0.04, Z.zeit); WEGWEISER.schritt(0.04); } else { schritt(0.04); bewegeFallTeile(0.04); } } }
   };
 })();
