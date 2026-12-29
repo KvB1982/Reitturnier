@@ -771,7 +771,7 @@ var FESTE = (function () {
   // Solange auf dem Markt gespielt wird, schweigt die andere Musik
   function eigeneMusik() { if (!fest || !ctx) return false; var q = ALTSTADT.lokal(ctx.I.x, ctx.I.z); return Math.hypot(q[0] - BUEHNE[0], q[1] - BUEHNE[1]) < KLANG_WEIT; }
 
-  return { baue: baue, start: start, ende: ende, beende: beende, besetzt: besetzt, spiel: spiel, fuss: fuss, schritt: schritt, kamera: kamera, hud: hud, grenze: grenze, laeuft: laeuft, termin: termin, eigeneMusik: eigeneMusik, LISTE: LISTE, amTag: amTag,
+  return { baue: baue, start: start, ende: ende, beende: beende, besetzt: besetzt, spiel: spiel, fuss: fuss, schritt: schritt, kamera: kamera, hud: hud, grenze: grenze, laeuft: laeuft, jetzt: jetzt, takt: takt, termin: termin, eigeneMusik: eigeneMusik, LISTE: LISTE, amTag: amTag,
     boden: function (x, z) { if (!fest) return 0; var q = ALTSTADT.lokal(x, z); return Math.abs(q[0] - TANZ[0]) < 3.5 && Math.abs(q[1] - TANZ[1]) < 4.5 ? 0.09 : 0; },
     test: { wuensche: wuensche, def: def, jetzt: jetzt, kommtNoch: kommtNoch, aufbauHelfen: aufbauHelfen, abendWerden: abendWerden, abendKnopf: abendKnopf, tafelLesen: tafelLesen, kinderHeute: kinderHeute, tanzen: tanzen, dosenLos: dosenLos, wirf: wirf, tippe: function (i) { tippe(SCHRITTE[i]); }, klingeln: klingeln, tourLos: tourLos, verkleide: verkleide, KOSTUEME: KOSTUEME, stand: function () { return { fest: fest, tour: tour, tanz: tanz, dosen: dosen, takt: takt() }; }, SCHRITTE: SCHRITTE, abend: abendWerden } };
 })();

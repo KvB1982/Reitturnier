@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- Alle leichten Menschen aus js/volk.js nebeneinander: jede Reihe ein Körper, jede Spalte eine Bewegung, davor alle Dinge -->
+<html lang="de"><head><meta charset="utf-8"><title>Volk ansehen</title><style>body{margin:0;overflow:hidden}</style></head><body>
+<script>var VOLK_PFAD = '../';</script>
+<script src="../js/three.min.js"></script><script src="../js/bewegungen.js"></script>
+<script src="../js/figur.js"></script><script src="../js/volk.js"></script>
+<script>
+var R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+var S = new THREE.Scene(), K = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200); S.background = new THREE.Color(0xbfe0f0);
+S.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 2)); var L = new THREE.DirectionalLight(0xfff0d8, 2.5); L.position.set(6, 12, 9); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.camera.left = -14; L.shadow.camera.right = 14; L.shadow.camera.top = 14; L.shadow.camera.bottom = -14; S.add(L);
+var B = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x9cc47a })); B.rotation.x = -Math.PI / 2; B.receiveShadow = true; S.add(B);
+var T = VOLK.truppe(S), arten = ['frau', 'frau2', 'mann', 'maedchen', 'junge'], n = Object.keys(VOLK.CLIPS);
+arten.forEach(function (a, r) { n.forEach(function (c, i) { T.neu({ art: a, x: (i - n.length / 2) * 1.1, z: -r * 2, clip: c }); }); });
+Object.keys(VOLK.DINGE).forEach(function (d, i) { T.neu({ art: arten[i % 5], x: (i - 8) * 1.1, z: 2.2, dinge: [d], clip: d === 'gabel' ? 'schaufeln' : d === 'besen' ? 'fegen' : d === 'kiste' ? 'tragen' : 'stehen' }); });
+function blick(x, y, z, a, b, c) { K.position.set(x, y, z); K.lookAt(a, b, c); }
+blick(0, 5, 22, 0, 0.6, 0);
+var alt = 0; function los(t) { var dt = Math.min(0.1, (t - alt) / 1000); alt = t; T.schritt(dt, K); R.render(S, K); requestAnimationFrame(los); } requestAnimationFrame(los);
+</script></body></html>

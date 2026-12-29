@@ -426,6 +426,7 @@ WELTEN.ausritt = (function () {
       iss: function () { if (modus === 'fuss') pose('essen', 2.4); },
       streichle: function () { if (modus === 'fuss') pose('streicheln', 2.2); },
       frisst: function () { meins.setzeKopfTief(1); dorfFrisst = 3; } });
+    leben = LEBEN.welt({ szene: szene, hoehe: fussHoehe, frei: function (x, z) { var r = { x: x, z: z, radius: 0.35 }; grenze(r); return Math.abs(r.x - x) + Math.abs(r.z - z) < 0.02; } });      // viele Menschen in Dörfern, auf Höfen und bei Festen (js/leben.js)
     STADT.baue({ szene: szene, hoehe: hoehe, huellen: landG.userData.stadtHuellen });        // Läden, Café und Feste in der Altstadt (js/stadtleben.js)
     // Pferde, die in ein neues Zuhause gezogen sind, stehen auf der Weide ihres Hofs (js/stallbau.js)
     HAFEN.baue({ szene: szene, hoehe: hoehe });        // der Fährhafen (js/hafen.js)
@@ -567,7 +568,9 @@ WELTEN.ausritt = (function () {
   }
   // ---------- Das Land als Gast: Man ist auf dem Hof und sieht das Land von dort (js/verbund.js) ----------
   var gastKam = { position: new THREE.Vector3() }, gastTeile = null, kamNah = 0;
+  var leben = null;            // die vielen Menschen (js/leben.js)
   function alsGast(an) {
+    if (leben) leben.zeige(!an);
     if (!gebaut) return;
     sonne.sonne.visible = !an; sonne.hemi.visible = !an;          // Sonne und Himmelslicht bringt der Wirt mit
     if (sonne.regen) sonne.regen.linien.visible = false;
@@ -2018,6 +2021,7 @@ WELTEN.ausritt = (function () {
     himmel.schritt(dt, zeit, kamera, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     STADT.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (modus !== 'karte') DORF.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
+    leben.schritt(dt, kamera, { x: modus === 'fuss' ? I.x : M.x, z: modus === 'fuss' ? I.z : M.z, breit: modus === 'fuss' || dorfVorher === 'fuss' && modus === 'karte' ? 1 : 1.7, still: modus === 'karte' });
     HAFEN.schritt(dt, zeit, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     STALLBAU.landSchritt(dt, modus === 'fuss' ? I.x : M.x, modus === 'fuss' ? I.z : M.z);
     if (dorfFrisst > 0) { dorfFrisst -= dt; if (dorfFrisst <= 0 && modus === 'ritt') meins.setzeKopfTief(0); }
@@ -2642,7 +2646,7 @@ WELTEN.ausritt = (function () {
     },
     // vom Hof aus schon einmal bauen, damit der erste Schritt über den Hofrand nicht stockt
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
-    alsGast: alsGast, gastSchritt: gastSchritt,
+    alsGast: alsGast, gastSchritt: gastSchritt, leben: function () { return leben; },
     // zu Fuß ist es dieselbe Kamera wie auf dem Hof: zwei Finger, rechte Maustaste, Mausrad
     zeiger: function (typ, e) { if (HENGSTHOF.pflegt()) PFLEGE.zeiger(typ, e); else if (modus === 'fuss' || wieHof || typ === 'ende') WELTEN.hof.kamZeiger(typ, e, API); },
     rad: function (delta) { if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },

@@ -521,6 +521,6 @@ var DORF = (function () {
   // für die Karte: die Märkte
   function maerkte() { return LAND.DOERFER.map(function (D) { var M = plan(D); return { x: M.px, z: M.pz, name: D.name }; }); }
 
-  return { baue: baue, schritt: schritt, aktion: aktion, boteZiel: boteZiel, maerkte: maerkte, plan: plan, STAENDE: STAENDE, BOTEN: BOTEN, LEUTE: LEUTE, MARKT: MARKT,
+  return { route: route, wegPunkte: wegPunkte, baue: baue, schritt: schritt, aktion: aktion, boteZiel: boteZiel, maerkte: maerkte, plan: plan, STAENDE: STAENDE, BOTEN: BOTEN, LEUTE: LEUTE, MARKT: MARKT,
     zustand: function () { return { leute: leute, doerfer: doerfer, aktiv: aktiv, tiere: tiere }; }, zeigeStand: zeigeStand };
 })();

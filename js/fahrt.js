@@ -138,7 +138,7 @@ var FAHRT = (function () {
   }
 
   // ---------- Bauen ----------
-  var himmel;
+  var himmel, leben = null;
   function baue() {
     szene = new THREE.Scene();
     sonne = BAU.licht(szene, { schatten: 40, nebelNah: 140, nebelFern: 620, himmel: 0xa9d8f2 });
@@ -156,6 +156,9 @@ var FAHRT = (function () {
     strassen.push(aus);
     navi = AUTO.netz(strassen.map(function (S) { return { name: S.name, p: S.p }; }));
     baueHofEnde();
+    // Menschen in den Dörfern und auf den Höfen (js/leben.js), gerechnet in Land-Metern
+    leben = LEBEN.welt({ szene: szene, x: O.x, z: O.z, auto: true, hoehe: function (x, z) { var q = hier(x, z); return hoeheBei(q.x, q.z); },
+      frei: function (x, z) { var q = hier(x, z), L = hindernisseBei(q.x, q.z); for (var i = 0; i < L.length; i++) if (Math.hypot(L[i][0] - q.x, L[i][1] - q.z) < L[i][2] + 0.4) return false; return true; } });
     baueGespann();
     baueWeg();
     // die Spielerin zu Fuß
@@ -682,6 +685,7 @@ var FAHRT = (function () {
     else if (modus === 'karte' && !V) { zeigeGespann(); if (ich.wurzel.visible) { ich.bewege(dt); } }
     else if (modus === 'karte' && V) { zeigeGespann(); }
     if (modus === 'karte' || modus === 'ankunft') { kamStellen(dt); }
+    var la = land(C.x, C.z); leben.schritt(dt, kamera, { x: la[0], z: la[1], breit: 2.6 });        // vor dem Auto geht man zur Seite
     LAND.sicht(landG, kamera.position.x, kamera.position.z, szene.fog.far + 20);
     himmel.schritt(dt, zeit, kamera);
     // der echte Hof: Sein Leben geht weiter, solange man ihn vom Auto aus sehen kann (wie beim Ausritt)
@@ -761,6 +765,7 @@ var FAHRT = (function () {
     },
     tipp: function () { API.aktion(); },
     zurueck: function () { var o = opt; modus = 'aus'; fahrtAus(); REITEN.heim(o, null); },
+    leben: function () { return leben; },
     verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); FERIEN.wagenBei(); VERBUND.gibZurueck(); zeigeHofGespann(true); },
     zustand: function () { return { modus: modus, richtung: richtung, ruhe: ruhe, C: C, T: T, V: V, I: I, route: route, ansage: ans, kamArt: kamArt, land: land(C.x, C.z) }; },
     tasteGedrueckt: function (code) { if (modus !== 'fahrt') return; if (code === 'KeyC') kameraWechseln(); else if (code === 'KeyK') zeigeKarte(); }

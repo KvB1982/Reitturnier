@@ -128,6 +128,7 @@ WELTEN.hof = (function () {
     STURM.baueHof(ctx);
     HOFTAG.baue(ctx);
     HOFKINDER.baue(ctx);
+    leben = LEBEN.welt({ szene: szene, hof: true });        // Helfer und Zuschauer auf dem Hof (js/leben.js)
     HAEUSER.baue(ctx);                               // Bauernhaus und Gästehaus (js/haeuser.js)
     FERIEN.baue(ctx);
     KRANKENWAGEN.baue(ctx); REITSCHULE.baue(ctx); LOTTETURNIER.baue(ctx);                            // Reitunterricht (js/reitschule.js)
@@ -145,7 +146,7 @@ WELTEN.hof = (function () {
     try { WELTEN.ausritt.vorbauen(); } catch (f) { TECHNIK.merke(f, 'Ausritt vorbauen'); }
   }
   // ---------- Der Hof als Gast: Man ist draußen im Land und sieht den Hof von dort (js/verbund.js) ----------
-  var gastLichter = null, gastPferd = null;
+  var gastLichter = null, gastPferd = null, leben = null;
   function alsGast(an) {
     if (!gebaut) return;
     if (!gastLichter) { gastLichter = []; (function such(o) { if (o.isLight) gastLichter.push(o); o.children.forEach(function (c) { if (!c.isScene) such(c); }); })(szene); }      // nur die eigenen Lichter, nicht die der eingehängten Szene
@@ -204,10 +205,11 @@ WELTEN.hof = (function () {
     zeigeRad(dt);
     if (kam) {             // jedes Bild und erst nach dem Leben auf dem Hof: Dort werden Pferde und Kinder immer wieder sichtbar gemacht
       var bl = kam.getWorldDirection(gastBlick), bn = Math.hypot(bl.x, bl.z) || 1;
+      gastIch.x = kam.position.x - szene.position.x; gastIch.z = kam.position.z - szene.position.z; leben.schritt(dt, kam, gastIch);
       gastSicht(kam.position.x - szene.position.x, kam.position.z - szene.position.z, bl.x / bn, bl.z / bn);      // die Szene des Hofs hängt beim Wirt an einer anderen Stelle (js/verbund.js)
     }
   }
-  var gastBlick = new THREE.Vector3();
+  var gastBlick = new THREE.Vector3(), gastIch = { x: 0, z: 0, still: true };
   function gastLeben(dt, z) {
     zeit = z;
     HOFKINDER.schritt(dt, zeit); FERIEN.schritt(dt);
@@ -1864,6 +1866,7 @@ WELTEN.hof = (function () {
       P.longeZeit = (P.longeZeit || 0) + dt * (P.tempo > 0.5 ? 1 : 0);
     }
     bewegeKamera(dt);
+    leben.schritt(dt, kamera, { x: S.x, z: S.z, breit: S.reitet || S.fuehrt ? 1.7 : 1, still: modus !== 'frei' });
     // das Land draußen gehört zum Bild (js/verbund.js): Es zeigt nur, was von hier aus in Sicht ist
     if (VERBUND.pruefe(API)) WELTEN.ausritt.gastSchritt(dt, zeit, kamera.position.x, kamera.position.y + VERBUND.HOCH, kamera.position.z - LAND.DZ, szene);
     // Aktion in der Naehe
@@ -2037,7 +2040,7 @@ WELTEN.hof = (function () {
     schritt: schritt,
     // für js/verbund.js und den Ausritt: bauen ohne zu starten, die Szene, die Rolle als Gast, die gemeinsame Kamera
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
-    alsGast: alsGast, gastSchritt: gastSchritt, gastWeite: function (m) { if (m) GAST_FIGUR = m; return GAST_FIGUR; }, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
+    alsGast: alsGast, gastSchritt: gastSchritt, leben: function () { return leben; }, gastWeite: function (m) { if (m) GAST_FIGUR = m; return GAST_FIGUR; }, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     tipp: function (e) { if (ZEIT.schnell()) { ZEIT.halt(''); return; } if (modus === 'tisch') buehne.tipp(e); else if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else if (modus !== 'tisch') kamZeiger(typ, e); else if (buehne.zeiger) buehne.zeiger(typ, e); },
