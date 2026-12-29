@@ -20,7 +20,7 @@ function lade(datei) { vm.runInThisContext(readFileSync(join(ordner, datei), 'ut
 globalThis.window = globalThis; globalThis.self = globalThis;
 lade('js/three.min.js');
 if (!globalThis.THREE && globalThis.module) globalThis.THREE = globalThis.module.exports;
-lade('js/tiefwald.js'); lade('js/land.js');
+lade('js/tiefwald.js'); lade('js/altstadt.js'); lade('js/land.js');
 const LAND = globalThis.LAND;
 
 const strassen = LAND.strassen(), wasser = LAND.wasser(), risse = LAND.grundrisse(), bruecken = LAND.bruecken();
