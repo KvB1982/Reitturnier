@@ -1319,7 +1319,7 @@ WELTEN.ausritt = (function () {
   }
   function uebernachte(art) {
     var zelt = art === 'zelt';
-    if (zelt) TERMINE.erlebt('zelt');
+    TERMINE.erlebt(zelt ? 'zelt' : 'huette');
     KERN.schliesseKarte(); modus = 'karte'; KERN.setzeAktion(null); REITEN.zweit(null); setzeHinweis(null);
     if (I.sitzt) { I.sitzt = null; ich.setzeHoehe(0.8); }
     HOFTAG.blende(zelt ? '🌙<br>Gute Nacht im Zelt!<br><small>✨ Über dem Wald funkeln die Sterne, das Feuer glimmt noch … 💤</small>' : '🌙<br>Gute Nacht in der Waldhütte!<br><small>🔥 Der Ofen knistert, draußen ruft eine Eule … 💤</small>', true);
@@ -1609,8 +1609,12 @@ WELTEN.ausritt = (function () {
     KERN.ton(v > 0 ? 700 + gang * 60 : 520, 0.08, 'triangle', 0.12);
     KERN.meldung(GANG_NAME[gang] + (gang === 3 ? '! Juhu!' : ''), gang === 3 ? 'perfekt' : 'gut');
   }
+  var RITT_WEIT = 300, geritten = { tag: 0, weit: 0 };      // so viele Meter im Sattel, dann ist der Ausritt im Kalender abgehakt
   function reite(dt) {
     dauer += dt;
+    if (geritten.tag !== KALENDER.tag()) geritten = { tag: KALENDER.tag(), weit: 0 };
+    var vorher = geritten.weit; geritten.weit += Math.abs(M.tempo || 0) * dt;
+    if (vorher < RITT_WEIT && geritten.weit >= RITT_WEIT) TERMINE.erlebt('ausritt');
     var lenk = REITEN.lenkung();
     if (wieHof) {
       // wie auf dem Hof: Der Finger (oder die Pfeiltasten) zeigt, wohin es geht, die Gangart bestimmt das Tempo

@@ -306,7 +306,7 @@ WELTEN.voltigieren = (function () {
     var zeilen = noten.map(function (n) { return '<tr><td class="links">' + KERN.esc(n.text) + '</td><td><b>' + note(n.note) + '</b></td></tr>'; }).join('');
     var html = '<div class="klein">' + programm.name + '</div><h2>' + (schnitt >= 7.5 ? 'Traumhaft geturnt!' : schnitt >= 6 ? 'Gut geturnt!' : 'Weiter üben!') + '</h2><div class="note">' + schnitt.toFixed(1).replace('.', ',') + '</div>';
     var platz = 0;
-    STAND.merke('volti', schnitt);
+    TERMINE.erlebt('training'); STAND.merke('volti', schnitt);
     if (opt.turnier) {
       var b = KI_NOTE[KERN.gegnerStufe()] || KI_NOTE.leicht;
       var rang = GEGNER_NAMEN.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 4).map(function (name) { return { name: name, p: b[0] + Math.random() * (b[1] - b[0]) }; });
