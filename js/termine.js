@@ -39,6 +39,10 @@ var TERMINE = (function () {
   // heute: true = das gibt es nur an manchen Tagen (steht beim Planen oben unter „Nur heute“)
   // frei: true  = die Uhrzeit sucht man sich selbst aus
   var DINGE = [
+    { id: 'ausritt', bild: '🌳', name: 'Ausreiten', text: 'Mit dem Pferd ins Land reiten', frei: true, uhr: 8, bis: 20, um: 14, ort: 'Tor im Süden', hof: [0, 43.5],
+      weg: 'Das Südtor ist ganz unten auf dem Hof. Du kannst auch durch die anderen Tore im Zaun hinausreiten.', start: 'Hol ein Pferd aus der Box, steig auf und reite durch das Tor. Draußen darfst du traben und galoppieren. Nach einem kurzen Stück ist der Ausritt abgehakt.' },
+    { id: 'training', bild: '🏆', name: 'Selbst trainieren', text: 'Springen, Dressur oder etwas anderes üben', frei: true, uhr: 8, bis: 20, um: 11, ort: 'Trainingsplatz', hof: [-20.5, 20.5],
+      weg: 'Der Trainingsplatz liegt auf dem Hof, links unterhalb vom Stall.', start: 'Führe dein Pferd am Strick zum Tor und such dir Springen oder Dressur aus. Turnierplatz, Rennbahn, Gelände und Longierzirkel zählen auch.' },
     { id: 'schule', bild: '🐴', name: 'Reitstunde geben', heute: true, ort: 'Trainingsplatz', hof: [-25.6, 10.6], um: 10,
       weg: 'Der Trainingsplatz liegt auf dem Hof, links unterhalb vom Stall.', start: 'Stell dich vor das Schild am Trainingsplatz und drücke „🐴 Reitstunde: Ferienkinder zusammenrufen“.',
       geht: function (tag) { return REITSCHULE.termin(tag); } },
@@ -55,10 +59,10 @@ var TERMINE = (function () {
         if (n.schon) return tag === KALENDER.tag() ? { uhr: 20.5, bis: 21.5, text: 'Nachtwanderung', fertig: true } : null;
         return { uhr: n.treff, bis: n.bis, text: 'Nachtwanderung mit Lagerfeuer und Stockbrot', karte: SUEDTOR, pin: '🏮' };
       },
-      waehle: function (tag) { streiche('party', tag); streiche('heuhotel', tag); }, weg_: function (tag) { if (tag === KALENDER.tag()) NACHT.absage(); } },
+      weg_: function (tag) { if (tag === KALENDER.tag()) NACHT.absage(); } },
     { id: 'party', bild: '🛏️', name: 'Übernachten bei Lotte', ort: 'Bauernhaus, oben in Lottes Zimmer', hof: [43.2, -16.4], text: 'Übernachtungsparty bei Lotte',
       weg: 'Das Bauernhaus steht oben rechts auf dem Hof.', start: 'Geh im Bauernhaus die Treppe hinauf in Lottes Zimmer und drücke „🛏️ Bei Lotte übernachten“.',
-      geht: function () { return { uhr: 19.5, bis: 23.3 }; }, waehle: function (tag) { streiche('nacht', tag); streiche('heuhotel', tag); } },
+      geht: function () { return { uhr: 19.5, bis: 23.3 }; } },
     { id: 'markt', bild: '🧺', name: 'Auf den Markt gehen', text: 'Einkaufen auf dem Markt', frei: true, uhr: 8, bis: 18, um: 10, ort: 'Marktplatz von Lindenau', karte: [150, -296],
       weg: 'Über die Zufahrt zur Landstraße und dann nach Lindenau. Mit dem Rad oder dem Pferd geht es schneller.', start: 'Stell dich vor einen Marktstand und drücke den Knopf. Dort kannst du etwas kaufen.' },
     { id: 'kekse', bild: '🍪', name: 'Kekse backen', text: 'Mit Lottes Mama Kekse backen', frei: true, uhr: 14.7, bis: 17, um: 15, ort: 'Küche im Bauernhaus', hof: [43.2, -16.4],
@@ -73,10 +77,14 @@ var TERMINE = (function () {
       weg: 'Der Hafen liegt links unten vom Hof am Fluss. Geh durch das Südtor und halte dich links.', start: 'Sprich am Kai mit Fährmann Hinnerk. Die Überfahrt kostet 5 Münzen.' },
     { id: 'kanu', bild: '🛶', name: 'Kanu fahren', text: 'Kanu fahren auf dem Lindensee', frei: true, uhr: 8, bis: 19, um: 13, ort: 'Zeltplatz am Lindensee', karte: [505, -115],
       weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Lindensee.', start: 'Das Kanu liegt am Ufer beim Zeltplatz. Geh zu Fuß hin und drücke „🛶 Ins Kanu steigen“.' },
-    { id: 'zelt', bild: '⛺', name: 'Draußen übernachten', text: 'Im Zelt am Lindensee übernachten', uhr: 18, bis: 22, um: 18, ort: 'Zeltplatz am Lindensee', karte: [522, -110],
-      weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Zeltplatz.', start: 'Zünde das Lagerfeuer an und geh dann zu einem Zelt. Dort kannst du übernachten.',
-      waehle: function (tag) { streiche('nacht', tag); streiche('party', tag); streiche('heuhotel', tag); } }
+    { id: 'zelt', bild: '⛺', name: 'Im Zelt übernachten', text: 'Im Zelt am Lindensee übernachten', uhr: 18, bis: 22, um: 18, ort: 'Zeltplatz am Lindensee', karte: [522, -110],
+      weg: 'Durch das Südtor, an der Windmühle vorbei und auf dem Forstweg durch den Wald zum Zeltplatz.', start: 'Zünde das Lagerfeuer an und geh dann zu einem Zelt. Dort kannst du übernachten.' },
+    { id: 'huette', bild: '🛖', name: 'In der Waldhütte übernachten', text: 'Im warmen Bett mitten im Wald schlafen', uhr: 18, bis: 22, um: 18, ort: 'Waldhütte', karte: [88, 12],
+      weg: 'Durch das Südtor hinaus und dann nach rechts unten in den Wald.', start: 'Geh zu Fuß durch die offene Tür. Am Bett drückst du „🛏️ In der Hütte übernachten“. Dein Pferd wartet draußen.' }
   ];
+  // Schlafen kann man nur an einem Ort: Wer sich eine dieser Nächte vornimmt, streicht damit die anderen.
+  var NAECHTE = ['nacht', 'party', 'zelt', 'huette', 'heuhotel'];
+  function andereNaechte(id, tag) { if (NAECHTE.indexOf(id) >= 0) NAECHTE.forEach(function (n) { if (n !== id) streiche(n, tag); }); }
   function neu(U) { var alt = def(U.id); if (alt) DINGE[DINGE.indexOf(alt)] = U; else DINGE.push(U); }
   function def(id) { for (var i = 0; i < DINGE.length; i++) if (DINGE[i].id === id) return DINGE[i]; return null; }
 
@@ -119,6 +127,7 @@ var TERMINE = (function () {
   }
   function waehle(id, tag, um) {
     var U = def(id), t = U && termin(U, tag); if (!t) return false;
+    andereNaechte(id, tag);
     if (U.waehle) U.waehle(tag);
     var e = eintrag(id, tag), p = plan();
     if (!e) { e = { id: id }; (p.tage[tag] = p.tage[tag] || []).push(e); }
@@ -142,7 +151,7 @@ var TERMINE = (function () {
     var tag = KALENDER.tag(), N = NACHT.stand(), e = eintrag('nacht', tag), n = NACHT.termin(tag);
     if (!n || n.schon) return;
     if (e && N.bereit !== tag) NACHT.zusage();
-    else if (!e && N.bereit === tag) { streiche('party', tag); (plan().tage[tag] = tagPlan(tag)).push({ id: 'nacht' }); STAND.speichere(); }
+    else if (!e && N.bereit === tag) { andereNaechte('nacht', tag); (plan().tage[tag] = tagPlan(tag)).push({ id: 'nacht' }); STAND.speichere(); }
   }
 
   // ---------- Das Spiel meldet, was man gerade gemacht hat ----------

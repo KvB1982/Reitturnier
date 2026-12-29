@@ -1653,7 +1653,7 @@ WELTEN.hof = (function () {
         P.ort = 'hand'; P.x = S.x; P.z = S.z + 2.2; S.fuehrt = P; P.tier.setzeZaum(true, false);
         var lohn = Math.round((P.longeZeit || 0) / 20);
         P.longeZeit = 0;
-        if (lohn > 0) HOFTAG.zaehle('longe', 1);
+        if (lohn > 0) { HOFTAG.zaehle('longe', 1); TERMINE.erlebt('training'); }
         if (lohn > 0) { STAND.daten.muenzen += Math.min(5, lohn); STAND.speichere(); KERN.meldung('+' + Math.min(5, lohn) + ' 🪙 fürs Longieren', 'perfekt'); }
       } }
     ]);

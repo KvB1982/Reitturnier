@@ -447,6 +447,6 @@ var HEUHOTEL = (function () {
   };
   TERMINE.neu({ id: 'heuhotel', bild: '🌾', name: 'Im Heuhotel übernachten', text: 'Mit Lotte im Heu übernachten', ort: 'Heuboden über dem großen Stall', hof: [6.9, -0.5],
     weg: 'Im großen Stall steht am rechten Ende der Stallgasse eine Leiter.', start: 'Klettere die Leiter hinauf, geh zu den Schlafsäcken und drücke „🌾 Mit Lotte im Heu übernachten“.',
-    geht: function (tag) { return { uhr: 19.5, bis: 23.3, fertig: merk().tag === tag }; }, waehle: function (tag) { ['nacht', 'party', 'zelt'].forEach(function (id) { TERMINE.streiche(id, tag); }); } });
+    geht: function (tag) { return { uhr: 19.5, bis: 23.3, fertig: merk().tag === tag }; } });
   return API;
 })();

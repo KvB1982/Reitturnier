@@ -737,7 +737,7 @@
     var sterne = anteil >= 0.85 ? 3 : anteil >= 0.5 ? 2 : anteil > 0 ? 1 : 0;
     var titel = ['Weiter üben!', 'Geschafft!', 'Toll geritten!', 'Super Ritt!'][sterne];
     letztesErgebnis = { art: 'training', sterne: sterne, punkte: e.punkte };
-    STAND.merke('springen', Math.round(anteil * 100));
+    TERMINE.erlebt('training'); STAND.merke('springen', Math.round(anteil * 100));
     var lohn = STAND.belohne(sterne * 2, 'Training');
     var schluessel = PARCOURS[parcoursNr].name;
     var alt = bestwerte[schluessel], rekord = '';
@@ -887,6 +887,7 @@
     var platzNr = -1;
     rang.forEach(function (t, i) { if (!t.ki && platzNr < 0) platzNr = i; });
     letztesErgebnis = { art: 'turnier', platz: platzNr + 1, sieg: !sieger.ki };
+    if (platzNr >= 0) TERMINE.erlebt('training');
     if (platzNr >= 0 && rang.length > 1) STAND.merke('springTurnier', platzNr + 1, true);
     var lohn = STAND.belohne([30, 15, 8][platzNr] || 3, 'Springturnier');
     zurueckSetzen();
