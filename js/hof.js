@@ -212,6 +212,30 @@ WELTEN.hof = (function () {
       gastSicht(kam.position.x - szene.position.x, kam.position.z - szene.position.z, bl.x / bn, bl.z / bn);      // die Szene des Hofs hängt beim Wirt an einer anderen Stelle (js/verbund.js)
     }
   }
+  // ---------- Der Hof als Startbild: Er lebt hinter dem Menü weiter (js/startbild.js) ----------
+  // Gespielt wird dabei nicht: Uhr und Aufgaben stehen still. Die eigene Figur und das eigene Pferd sind solange unsichtbar,
+  // weil js/startbild.js ein eigenes Paar vorn ins Bild stellt.
+  var bildPferd = null, BILD_ICH = { x: 0, z: 0, still: true };
+  function startbildAn(an) {
+    if (!gebaut) return;
+    if (an) {
+      VERBUND.pruefe(API);
+      HEUHOTEL.steige(false); dach.visible = true; suedWand.visible = true; HOFTAG.zeigeDach(true); HAEUSER.sicht(0, 0, true); szene.userData.unterDach = false;
+      orte.zeiger.visible = false; if (marke) marke.visible = false; if (meinStern) meinStern.visible = false; S.strick.visible = false;
+      bildPferd = meinPferd();
+    } else if (bildPferd) { bildPferd.tier.wurzel.visible = true; bildPferd = null; }
+    HOFTAG.zeigeBello(!an);
+    S.figur.wurzel.visible = !an;
+  }
+  function startbildSchritt(dt, z, kam) {
+    HOFTAG.nebenher(dt, z);
+    gastLeben(dt, z);
+    if (bildPferd) bildPferd.tier.wurzel.visible = false;
+    HOFTAG.zeigeBello(false);                // Bello und das eigene Pferd stehen vorn beim Kind (js/startbild.js)
+    BILD_ICH.x = kam.position.x; BILD_ICH.z = kam.position.z;
+    leben.schritt(dt, kam, BILD_ICH);
+    if (VERBUND.pruefe(API)) WELTEN.ausritt.gastSchritt(dt, z, kam.position.x, kam.position.y + VERBUND.HOCH, kam.position.z - LAND.DZ, szene);
+  }
   var gastBlick = new THREE.Vector3(), gastIch = { x: 0, z: 0, still: true };
   function gastLeben(dt, z) {
     zeit = z;
@@ -2113,7 +2137,7 @@ WELTEN.hof = (function () {
     schritt: schritt,
     // für js/verbund.js und den Ausritt: bauen ohne zu starten, die Szene, die Rolle als Gast, die gemeinsame Kamera
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
-    alsGast: alsGast, gastSchritt: gastSchritt, leben: function () { return leben; }, gastWeite: function (m) { if (m) GAST_FIGUR = m; return GAST_FIGUR; }, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
+    alsGast: alsGast, gastSchritt: gastSchritt, startbildAn: startbildAn, startbildSchritt: startbildSchritt, meinPferd: function () { return gebaut ? meinPferd() : null; }, leben: function () { return leben; }, gastWeite: function (m) { if (m) GAST_FIGUR = m; return GAST_FIGUR; }, kamZeiger: kamZeiger, kamGlatt: kamGlatt, kamGrenzen: kamGrenzen,
     aktion: function () { if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     tipp: function (e) { if (ZEIT.schnell()) { ZEIT.halt(''); return; } if (modus === 'tisch') buehne.tipp(e); else if (modus === 'frei' && aktion && aktion.tun) aktion.tun(); },
     zeiger: function (typ, e) { if (modus === 'pflege') PFLEGE.zeiger(typ, e); else if (modus !== 'tisch') kamZeiger(typ, e); else if (buehne.zeiger) buehne.zeiger(typ, e); },

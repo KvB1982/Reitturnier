@@ -928,6 +928,7 @@
     zurueckSetzen();
     baueMenue();
     setzeModus('menue', 'im-menue');
+    STARTBILD.zeige('start');
   }
 
   function zeigeAktivenSpieler() {
@@ -948,13 +949,13 @@
   }
 
   // Welcher Modus ist im Menue angewaehlt? ('springen' oder eine Welt aus WELTEN)
-  var spielModus = lade('reitturnier_modus', 'hof');
+  var spielModus = lade('reitturnier_modus', 'springen');       // der Hof hat seinen eigenen großen Knopf (hofStart)
   function baueModusWahl() {
     var modi = [];
-    for (var k in WELTEN) if (WELTEN[k].name && HERDE.bereit()) modi.push([k, WELTEN[k].name]);
-    modi.splice(Math.min(1, modi.length), 0, ['springen', '🏇 Springen']);
+    for (var k in WELTEN) if (k !== 'hof' && WELTEN[k].name && HERDE.bereit()) modi.push([k, WELTEN[k].name]);
+    modi.unshift( ['springen', '🏇 Springen']);
     var gewuenscht = spielModus;
-    if (spielModus !== 'springen' && !(WELTEN[spielModus] && WELTEN[spielModus].name && HERDE.bereit())) spielModus = 'springen';
+    if (spielModus === 'hof' || spielModus !== 'springen' && !(WELTEN[spielModus] && WELTEN[spielModus].name && HERDE.bereit())) spielModus = 'springen';
     knopfReihe(el('modusWahl'), modi,
       function (e) { return e[0] === spielModus; },
       function (e) { spielModus = e[0]; speichere('reitturnier_modus', spielModus); baueMenue(); });
@@ -969,21 +970,19 @@
     spielModus = gewuenscht;          // solange die Modelle noch laden, bleibt der Wunsch erhalten
     return jetzt;
   }
-  el('modusStart').addEventListener('click', function () { if (WELTEN[spielModus] && HERDE.bereit()) WELTEN[spielModus].start({}); });
+  el('hofStart').addEventListener('click', function () { if (HERDE.bereit()) { STARTBILD.aus(); WELTEN.hof.start({}); } });
+  el('modusStart').addEventListener('click', function () { if (spielModus !== 'hof' && WELTEN[spielModus] && HERDE.bereit()) WELTEN[spielModus].start({}); });
 
   // ---------- Wer spielt? Jedes Kind hat sein eigenes Profil mit eigenem Hof (js/speicher.js) ----------
   function baueProfilZeile() {
     var zeile = el('profilZeile');
     zeile.innerHTML = '';
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'wahl aktiv'; b.textContent = '👤 ' + SPEICHER.ich().name;
+    b.type = 'button'; b.className = 'wahl'; b.textContent = '👤 ' + SPEICHER.ich().name + ' ▾';
     b.addEventListener('click', zeigeProfile);
     zeile.appendChild(b);
-    var w = document.createElement('button');
-    w.type = 'button'; w.className = 'wahl'; w.textContent = 'wechseln · sichern';
-    w.addEventListener('click', zeigeProfile);
-    zeile.appendChild(w);
   }
+  el('profilKnopf').addEventListener('click', function () { zeigeProfile(); });
   function profilEingabe(id, wert, platz) {
     return '<div class="details"><input id="' + id + '" type="text" maxlength="16" value="' + esc(wert) + '" placeholder="' + platz + '" style="font:inherit;padding:6px 10px;border-radius:10px;border:2px solid #d9cbb0;width:60%;text-align:center"></div>';
   }
@@ -1119,15 +1118,17 @@
 
     // --- Outfit ---
     var outfit = spieler[aktiv].outfit;
-    var kasten = el('auswahl');
-    kasten.innerHTML = '';
+    // Kleidung in den Kleiderschrank, das Turnierpferd (Fell, Sattel) auf die Seite „Turniere“
+    el('auswahl').innerHTML = ''; el('auswahlPferd').innerHTML = '';
+    el('werReitet').textContent = spieler.map(function (s) { return s.name; }).join(', ');
+    STARTBILD.outfit(outfit);
     AUSWAHL.forEach(function (a) {
       if (a.key === 'gesicht' && pferd.hatModell()) return;   // das Modellpferd hat keine Abzeichen
       var zeile = document.createElement('div');
       zeile.className = 'zeile';
       var name = document.createElement('div');
       name.className = 'zeilenName';
-      name.textContent = (a.key === 'decke' && pferd.hatModell()) ? 'Sattel' : a.name;
+      name.textContent = a.key === 'fell' ? 'Turnierpferd' : (a.key === 'decke' && pferd.hatModell()) ? 'Sattel' : a.name;
       zeile.appendChild(name);
       var knoepfe = document.createElement('div');
       knoepfe.className = 'knoepfe';
@@ -1140,7 +1141,7 @@
         if (outfit[a.key] === eintrag[0]) b.classList.add('aktiv');
         b.addEventListener('click', function () {
           outfit[a.key] = eintrag[0];
-          pferd.setzeOutfit(outfit);
+          pferd.setzeOutfit(outfit); STARTBILD.outfit(outfit);
           speichereSpieler();
           Array.prototype.forEach.call(knoepfe.children, function (c) { c.classList.remove('aktiv'); });
           b.classList.add('aktiv');
@@ -1148,7 +1149,7 @@
         knoepfe.appendChild(b);
       });
       zeile.appendChild(knoepfe);
-      kasten.appendChild(zeile);
+      el(a.key === 'fell' || a.key === 'gesicht' || a.key === 'decke' ? 'auswahlPferd' : 'auswahl').appendChild(zeile);
     });
 
     // --- Parcours ---
@@ -1205,6 +1206,7 @@
   }
   function betreteWelt(w) {
     var alt = welt;
+    STARTBILD.aus();
     if (welt && welt !== w && welt.verlaesst) welt.verlaesst();
     raeumeWelt(alt, w);
     clearTimeout(wartenTimer);
@@ -1320,6 +1322,7 @@
   function groesse() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h);
+    STARTBILD.groesse(w, h);
     if (welt) {
       welt.kamera.aspect = w / h;
       welt.kamera.updateProjectionMatrix();
@@ -1477,7 +1480,10 @@
   }
   // erst einmal ohne Modelle anzeigen, damit sofort etwas zu sehen ist
   insMenue();
-  ladeModelle(function () { insMenue(); el('laden').style.display = 'none'; });
+  // Der Hof wird gebaut, solange das Ladebild zu sehen ist. Vorher einmal malen lassen, sonst bleibt der Bildschirm leer.
+  ladeModelle(function () {
+    setTimeout(function () { STARTBILD.baue(); insMenue(); el('laden').style.display = 'none'; }, 60);
+  });
 
   // ============================================================
   //  FOTOMODUS  -  das Spiel haelt an, man dreht die Kamera frei
@@ -1638,6 +1644,9 @@
       return;
     }
     try {
+      // Im Menü lebt der Hof (js/startbild.js). Auf der Seite „Turniere“ und beim Springen ist es das Stadion.
+      if (Z.modus === 'menue' && STARTBILD.dran()) { STARTBILD.bild(dt, renderer); TECHNIK.sparen(STARTBILD.szene(), roh); TECHNIK.bild(roh, 'Startbild', TEMPO.punkte); return; }
+      STARTBILD.aus();
       schritt(dt);
       bewegeFallTeile(dt);
       platz.stadion.bewege(dt, Z.zeit);

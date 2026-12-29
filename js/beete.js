@@ -37,7 +37,7 @@ var BEETE = (function () {
       B.halme(x, z, 0.62 * gr, null, 0.05);
       for (var i = 0; i < 2; i++) B.blume(x + (zf() - 0.5) * 0.24, z + (zf() - 0.5) * 0.24, f, 0.95 * gr, 0.05);
     }
-    function buchs(x, z, r) { K.farbe(BUCHS, 0.9 + zf() * 0.2).kugel(r, x, 0.06 + r * 0.8, z, 1, 0.95, 1, 9, 6); }
+    function buchs(x, z, r) { K.farbe(BUCHS, 0.9 + zf() * 0.2).kugel(r, x, 0.06 + r * 0.8, z, 1, 0.95, 1, r > 0.6 ? 20 : 9, r > 0.6 ? 14 : 6); }
 
     (o.beete || BEET).forEach(function (b) {
       var x = b[0], z = b[1], hx = b[2] / 2, hz = b[3] / 2, i, j, ok = baumFrei(x, z, 0.5);

@@ -251,10 +251,21 @@ Kristian: „Eigenen Geburtstag mit Lotte feiern mit Kuchen und Feier am Tisch�
 - Das Topfschlagen in der Küche liegt neben dem Tisch, weil südlich davon die Kellerluke ist. Wer dort Möbel hinstellt, prüft `A.feld`.
 - Geprüft im Test-Browser über die Knöpfe, vom Planen bis zum Foto: Hof mit und ohne Ferienkinder, Küche bei Regen, iPad quer, iPhone quer und hochkant. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, das Lied hat niemand angehört. Alle Sätze nur als Text, Zahlen geschätzt.
 
+## Startbildschirm: Leben auf dem Reiterhof (seit 29.12.2026, `js/startbild.js`, `STARTBILD`)
+
+Kristian: „Dieser ist immer noch quasi aus der ersten Version des Spiels … Jetzt dreht sich das Spiel ja vielmehr um das Leben auf dem Reiterhof mit ab und zu auch Turnieren.“ Den Entwurf hat er vor dem Einbau auf Bildern gesehen und genommen.
+
+- Hinter dem Menü ist der **echte Hof** zu sehen (`WELTEN.hof.vorbauen`, `startbildAn`, `startbildSchritt` in `js/hof.js`), mit Uhrzeit und Wetter aus dem Spielstand. Vorn stehen das Kind, das eigene Pferd und Bello als eigene Figuren; die vom Hof sind so lange unsichtbar. Wo sie und die Kamera stehen, sagt die Tabelle `BILD`.
+- Vier Seiten im Menü (`.mseite[data-s]` in `index.html`, umgeschaltet mit `STARTBILD.zeige`): `start` (Karte „Was ist heute los?“, großer Knopf „Auf den Hof“), `kleider`, `sport` (Turniere, dahinter der Springplatz), `mehr` (Einstellungen).
+- Die Schilder und Namen vom Hof haben im Startbild Pause: `BAU.schildEbene` in `js/reiten.js`. Beim Betreten einer Welt räumt `STARTBILD.aus()` alles wieder weg.
+- `icons/startbild.webp` = Bild beim Laden und Ersatz, wenn die Landschaft auf „Einfach“ steht oder etwas schiefgeht (`body[data-hofbild="still"]`, ausprobieren mit `?stillesmenue`). Ändert sich das Startbild sichtbar, das Bild neu aus dem Spiel machen.
+- `#planChip` gibt es nur noch in den Welten, nicht im Menü.
+- Geprüft im Test-Browser als Standbilder (iPad quer, iPhone quer und hochkant, Abend, allererster Start), auf den Hof und zurück, ins Springen, `tools/rauch.mjs`, `tools/zeit.mjs`. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung. Das Menü malt jetzt den ganzen Hof (iPad quer etwa 610 Aufrufe, 1,35 Mio. Dreiecke), Tempo auf dem iPad unbekannt.
+
 ## Testen
 
 **Vor jedem Pull Request: `node tools/rauch.mjs`** (etwa 7 Minuten). Startet jede Welt einzeln und danach alle hintereinander in einer Sitzung, spult vor und meldet Fehler, Einträge im Fehler-Protokoll und zu hohe Zahlen (Obergrenzen `GRENZE` oben in der Datei – wer sie anhebt, begründet das im Pull Request). Der Hof wird seit 28.12.2026 fünfmal gemessen und die mittlere Zahl zählt (`UMTRIEB`), weil sie je nach Kindern und Pferden im Bild stark schwankt. `node tools/rauch.mjs hof ausritt` prüft nur diese Welten, `bilder` legt Bildschirmfotos nach `tools/rauch/` (nicht im Repository). Auf GitHub läuft der Test bei jedem Pull Request von selbst (`.github/workflows/rauchtest.yml`). Der Test-Browser hat keine Grafikkarte: Wie flüssig es läuft, zeigt nur die Messanzeige auf dem echten Gerät.
 
 Playwright ohne Fenster (`--use-gl=swiftshader --allow-file-access-from-files`), `file:///…/index.html` öffnen. Vorher im localStorage `reitturnier_hof` = `{"neuigkeiten6":true,"neuigkeiten7":true,"neuigkeiten8":true,"neuigkeiten9":true}` setzen,
-sonst liegt eine Karte über dem Spiel. Das geht nur in einem frischen Browser (der alte Stand wird einmal umgezogen); später `STAND.daten` ändern und `STAND.speichere()`. Welt starten: Knopf mit dem Namen des Modus, dann `#modusStart`. `SPIEL.vor(sek)` spult vor (Uhr und Wetter laufen dabei nicht mit: `WETTER.setze(stunde, wetter)`).
+sonst liegt eine Karte über dem Spiel. Das geht nur in einem frischen Browser (der alte Stand wird einmal umgezogen); später `STAND.daten` ändern und `STAND.speichere()`. Welt starten: Hof mit `#hofStart`, alles andere erst `[data-zeige=sport]`, dann Knopf mit dem Namen des Modus und `#modusStart` (Springen: `#turnier` oder `#training`). `SPIEL.vor(sek)` spult vor (Uhr und Wetter laufen dabei nicht mit: `WETTER.setze(stunde, wetter)`).
 Die Menschen-Modelle brauchen im Test-Browser bis zu 20 Sekunden zum Laden. `?ohnemenschen` zeigt die alten Figuren aus Klötzen.
