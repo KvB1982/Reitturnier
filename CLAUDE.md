@@ -205,6 +205,16 @@ Kristian: „Fussweg / Fahrradweg neben der Straße, so dass man nicht auf der S
 - `node tools/land.mjs` prüft: kein Haus im Weg, Steigung, Brücken über jeden Bach.
 - Geprüft als Standbilder (Zufahrt, Einmündungen, Brücken, alle drei Dörfer, Gestüt) und `tools/rauch.mjs`. **Nicht geprüft:** echtes iPad, von Hand gefahren, flüssige Bewegung.
 
+## Gassi gehen mit Bello (seit 29.12.2026, `js/gassi.js`, `GASSI`)
+
+Kristian: „Den Hund Bello soll man auch Gassi führen können.“
+
+- Neben Bello „🦮 Bello anleinen und Gassi gehen“. Er läuft an der Leine mit, auf dem Hof und durchs Südtor ins Land. Unterwegs bleibt er stehen: schnuppern, Bein heben, einmal ein Häufchen. Das hebt man mit der Tüte auf und wirft sie in einen der grünen Eimer (`EIMER`, Hof und Land). Ohne Eile, ohne Strafe.
+- „🪵 Stöckchen werfen“ (Bello holt es und bringt es zurück) und „🐾 Sitz!“. Ziele stehen in `ZIEL` (250 m, 3-mal schnuppern, 1 Stöckchen). Daheim leint man ihn ab: 8 Münzen und Freundschaft mit Lotte, einmal am Tag.
+- Wer aufs Rad oder Pferd steigt, bei dem läuft Bello allein nach Hause. Solange Gassi läuft, ruht das normale Leben von Bello (`bewegeBello` in `js/hoftag.js`).
+- Leine, Schnuppern und Hocken sind im Code gebogen, keine neuen Bewegungen von Meshy. Neue Sätze nur als Text.
+- Geprüft im Test-Browser: ganze Runde über die Knöpfe, alle Eimer, Stöckchen, Heimweg, Standbilder. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, Nacht und Regen. Alle Zahlen geschätzt.
+
 ## Garten, Marktstand und Vorratskeller (seit 29.12.2026, nach dem Spieltest von Build 35)
 
 Kristian: „Gemüse und Obst pflanzen, gießen und ernten und einlagern in Regale, gerne als Minigame, Äpfel vom Baum pflücken“, „in der Stadt beim Einkaufen den Stand darstellen und die Auslage … zu Hause auspacken und in Regale packen“, „in Lottes Familienhaus auch einen großen Keller mit Regalen“. **Gilt vor älteren Punkten zu Gemüsegarten, Apfelbäumen und Einkaufen auf dem Markt.**

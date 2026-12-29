@@ -128,6 +128,7 @@ WELTEN.hof = (function () {
     HOFLEBEN.baue(ctx);
     STURM.baueHof(ctx);
     HOFTAG.baue(ctx);
+    GASSI.baueEimer('hof', szene, function () { return 0; }, function (x, z, r) { kreise.push([x, z, r]); });      // Hunde-Eimer (js/gassi.js)
     HOFKINDER.baue(ctx);
     leben = LEBEN.welt({ szene: szene, hof: true });        // Helfer und Zuschauer auf dem Hof (js/leben.js)
     HAEUSER.baue(ctx);                               // Bauernhaus und Gästehaus (js/haeuser.js)
@@ -1220,6 +1221,10 @@ WELTEN.hof = (function () {
     S.figur.bewege(dt);
     S.strick.visible = false;
   }
+  // Was Bello beim Gassigehen vom Hof wissen muss (js/gassi.js)
+  var gassiWelt = { id: 'hof', dz: LAND.DZ, y: function () { return 0; }, art: function (x, z) { return hufBoden(x, z); }, grenze: function (o) { stoss(o, o.radius); },
+    ich: function () { return { x: S.x, z: S.z, kurs: S.kurs, tempo: modus === 'frei' ? S.tempo : 0, figur: S.figur, drin: modus !== 'frei' || HOFTAG.imHaus(S.x, S.z) || HAEUSER.imHaus(S.x, S.z) }; },
+    halte: function (x, z) { S.x = x; S.z = z; }, karte: function (h, k) { WELTEN.hof.fuerZeit.karte(h, k, true); }, zu: function () { WELTEN.hof.fuerZeit.frei(); }, get szene() { return szene; } };
   // durch das Tor im Sueden hinaus ins Gruene: dort geht es im Ausritt weiter
   function gehInsGruene(durch) {
     var P = S.reitet || S.fuehrt, ritt = !!S.reitet;
@@ -1227,6 +1232,7 @@ WELTEN.hof = (function () {
     if (HOFLEBEN.fuehrtFohlen()) { zurueckSchieben(); KERN.meldung('Das Fohlen bleibt auf dem Hof. Bring es erst in seine Box oder auf die Weide.', 'knapp'); return; }
     // Nachtwanderung (js/nachtwanderung.js): Hat man Lotte zugesagt, geht es zu Fuß durchs Tor in die Nacht hinaus.
     if (NACHT.bereit()) {
+      GASSI.ende();
       if (S.rad) abRad(true);
       if (S.reitet || S.fuehrt) { zurueckSchieben(); KERN.meldung('🏮 Zur Nachtwanderung gehen alle zu Fuß. Bring dein Pferd erst in die Box.', 'knapp'); return; }
       HOFTAG.loslassen(); STURM.loslassen(); trage(null);
@@ -1318,7 +1324,7 @@ WELTEN.hof = (function () {
     }
     var f = S.figur;
     f.gehe(S.phase, Math.min(1, S.tempo / 3.5));
-    if (modus === 'frei') f.setzePose(STURM.pose() || INSELGAESTE.pose() || HOFTAG.pose() || (S.traegt ? 'tragen' : S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 'fuehren' : 'steh'));
+    if (modus === 'frei') f.setzePose(STURM.pose() || INSELGAESTE.pose() || HOFTAG.pose() || GASSI.pose() || (S.traegt ? 'tragen' : S.fuehrt || HOFLEBEN.fuehrtFohlen() ? 'fuehren' : 'steh'));
     f.bewege(dt);
     f.wurzel.position.set(S.x, 0, S.z);
     f.wurzel.rotation.y = S.kurs;
@@ -1877,6 +1883,10 @@ WELTEN.hof = (function () {
     HOFLEBEN.schritt(dt, zeit);
     STURM.schrittHof(dt, zeit);
     HOFTAG.schritt(dt, zeit);
+    if (GASSI.an()) {
+      if (GASSI.mit() && (S.reitet || S.fuehrt || S.rad || S.traegt || HOFTAG.schiebt() || HOFLEBEN.fuehrtFohlen())) GASSI.laufHeim('🐶 Dafür brauchst du beide Hände. Bello läuft schon mal nach Hause.');
+      GASSI.schritt(dt, gassiWelt);
+    }
     HAEUSER.schritt(dt);
     EREIGNISSE.schritt(dt, 'hof', S.x, S.z);
     if (modus === 'frei') { AUSREISSER.hofSchritt(dt); DIEBSTAHL.hofSchritt(dt, zeit); }
@@ -1915,6 +1925,8 @@ WELTEN.hof = (function () {
       var AT = amBaum(); if (AT) zw.push({ text: '🪢 Anbinden', tun: function () { bindeAn(S.fuehrt, AT); } });
       zw = zw.concat(KRANKENWAGEN.zweit(), LOTTETURNIER.zweit(), REITSCHULE.zweit(), HOFTAG.zweit(), HOFLEBEN.zweit(), AUFZUCHT.zweit(), STALLBAU.zweit(), PAPA.zweit());
       if (Math.hypot(S.x - HAFENSCHILD[0], S.z - HAFENSCHILD[1]) < 4) zw.push({ text: '⛴️ Wie komme ich zum Hafen?', tun: function () { HAFEN.erklaere(function (h, k) { karte(h, k, true); }, function () { KERN.schliesseKarte(); modus = 'frei'; }); } });
+      if (GASSI.mit()) zw = GASSI.zweit().concat(zw);
+      else if (!GASSI.an() && !S.reitet && !S.fuehrt && !S.rad && !S.traegt && !HOFTAG.schiebt() && !HOFLEBEN.fuehrtFohlen()) { var BE = HOFTAG.bello(); if (BE && Math.hypot(S.x - BE.x, S.z - BE.z) < 1.9) zw.unshift(GASSI.start(BE)); }
       if (!S.reitet && !S.fuehrt) zw = zw.concat(DIEBSTAHL.zweit());
       // Fahrrad: draufsteigen, wenn man daneben steht. Steht es irgendwo draußen im Land, holt man es am Schild „Nach Hause“ zurück.
       if (S.rad) zw = [{ text: '🚲 Absteigen', tun: function () { abRad(); } }, { text: '🔔 Klingeln', tun: RAD.klingeln }];
@@ -1933,7 +1945,7 @@ WELTEN.hof = (function () {
       meinZeichen.userData.stern.rotation.y = zeit * 1.5;
     }
     REITEN.zweit(zw);
-    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
+    var hinweis = aktion && aktion.hinweis ? aktion.hinweis : (modus === 'longe' ? 'Longieren: Wähle unten die Gangart. Das macht dein Pferd fit.' : modus === 'frei' ? AUSREISSER.dringend() || STURM.hinweisHof() || ZUCHT.dringend() || PAPA.dringend() || GASSI.hinweis() || HOFLEBEN.hinweis() || AUSREISSER.hinweis() || DIEBSTAHL.hinweis() || NACHT.hinweis() || REITSCHULE.hinweis() || KRANKENWAGEN.hinweisHof() || LOTTETURNIER.hinweis() || FERIEN.hinweis() || MALBILD.hinweis() || ZUCHT.hinweis() || AUFZUCHT.hinweis() || STALLBAU.hinweis() || INSELGAESTE.hinweis() || PAPA.hinweis() || EREIGNISSE.hinweis() || (REITSCHULE.dabei() ? REITSCHULE.einladung() : '') || TERMINE.hinweis() || HOFTAG.hinweis() || (S.reitet && aufKoppel(S.x, S.z) ? '🐎 Koppel: Mit den Knöpfen rechts unten wählst du Schritt, Trab oder Galopp. Im Trab und Galopp springt dein Pferd über die Baumstämme.' : S.reitet ? '🐴 Rechts unten wählst du Schritt, Trab oder Galopp. Du kannst überall hinreiten, auch vom Hof hinunter ins Land.' : null) : null);
     KALENDERSEITEN.chip();
     if (modus === 'tisch') hinweis = buehne.hinweis();
     if (modus !== 'pflege') setzeHinweis(hinweis);

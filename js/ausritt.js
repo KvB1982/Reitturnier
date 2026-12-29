@@ -1421,6 +1421,10 @@ WELTEN.ausritt = (function () {
       }
     }
   }
+  // Was Bello beim Gassigehen von hier wissen muss (js/gassi.js)
+  var gassiWelt = { id: 'land', dz: 0, y: function (x, z) { return Math.max(fussHoehe(x, z), WASSER - 0.25); }, art: function (x, z) { return WASSER - boden(x, z) > 0.05 && !aufBruecke(x, z) ? 'wasser' : hufBoden(x, z); }, grenze: function (o) { fussGrenze(o); },
+    ich: function () { return { x: I.x, z: I.z, kurs: I.kurs, tempo: modus === 'fuss' ? I.tempo : 0, figur: ich, drin: modus !== 'fuss' || !!I.sitzt || !!I.kanu || !!huetteDrin || STADT.besetzt() || HENGSTHOF.besetzt() }; },
+    halte: function (x, z) { I.x = x; I.z = z; }, karte: function (h, k) { gassiKarte = API.fuerKalender(); if (gassiKarte) gassiKarte.karte(h, k); }, zu: function () { if (gassiKarte) gassiKarte.frei(); }, get szene() { return szene; } }, gassiKarte = null;
   function fussGrenze(o) {
     grenze(o);
     for (var i = 0; i < staemme.length; i++) {          // zu Fuß steigt man einfach außen herum
@@ -1924,6 +1928,11 @@ WELTEN.ausritt = (function () {
     var NW = nacht && modus === 'fuss' ? NACHT.ausrittSchritt(dt, zeit, { x: I.x, z: I.z, y: ich.wurzel.position.y, tempo: I.tempo, kurs: I.kurs, sitzt: !!I.sitzt, frei: !I.sitzt && !angel && I.poseZeit <= 0 }) : null;
     if (NW && (NW.aktion || NW.fest)) aktuell = NW.aktion;
     if (NW && NW.kachel) AR = { kachel: NW.kachel };
+    if (GASSI.an()) {                                     // Bello an der Leine (js/gassi.js)
+      if (GASSI.mit() && modus !== 'karte' && (modus !== 'fuss' || I.rad || fuehrt)) GASSI.laufHeim('🐶 Dafür brauchst du beide Hände. Bello läuft nach Hause.');
+      GASSI.schritt(dt, gassiWelt);
+      if (modus === 'fuss') zweitListe = GASSI.zweit().concat(zweitListe);
+    }
     if (tippZeit > 0) tippZeit -= dt;
     if (redeZeit > 0) { redeZeit -= dt; if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(null); }
     KERN.setzeAktion(aktuell ? aktuell.text : null);
@@ -2266,7 +2275,7 @@ WELTEN.ausritt = (function () {
     }
     var iy = fussHoehe(I.x, I.z);
     ich.gehe(I.phase, Math.min(1, I.tempo / 3.5));
-    if (!I.pose && !I.sitzt) ich.setzePose(fuehrt || hengst ? 'fuehren' : HENGSTHOF.traegt() ? 'tragen' : STADT.haelt() || 'steh');
+    if (!I.pose && !I.sitzt) ich.setzePose(GASSI.pose() || (fuehrt || hengst) ? GASSI.pose() || 'fuehren' : HENGSTHOF.traegt() ? 'tragen' : STADT.haelt() || 'steh');
     ich.bewege(dt);
     ich.wurzel.position.set(I.x, iy, I.z); ich.wurzel.rotation.y = I.kurs;
     VORRAT.zeigeKorb(ich, !nacht && !fuehrt && !hengst && !I.pose && !I.sitzt && !STADT.haelt());
@@ -2340,7 +2349,7 @@ WELTEN.ausritt = (function () {
     }
     // hat man Möhren oder Äpfel im Vorratskorb, darf das Pferd eins naschen (js/vorrat.js)
     if (amPferd && !I.sitzt && !imWasser && !nacht) { var nasch = VORRAT.stand().korb.moehre ? 'moehre' : VORRAT.stand().korb.apfel ? 'apfel' : null; if (nasch) zweitListe.push({ text: VORRAT.WAREN[nasch].bild + ' ' + VORRAT.WAREN[nasch].name + ' geben', tun: function () { VORRAT.raus(nasch, 1); var q = STAND.pferd(mein.id); q.hunger = Math.max(0, q.hunger - 0.1); STAND.speichere(); meins.setzeKopfTief(1); dorfFrisst = 2.5; pose('streicheln', 1.6); SOUND.spiel('apfel', 0.6); KERN.meldung(VORRAT.WAREN[nasch].bild + ' ' + mein.name + ' kaut zufrieden.', 'gut'); } }); }
-    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(imGestuet ? HENGSTHOF.hinweis() : mitPferd && !fuehrt && !fest && Math.hypot(I.x - M.x, I.z - M.z) > 30 ? mein.name + ' wartet auf dich. Geh zurück, um aufzusteigen oder ' + mein.name + ' zu führen.' : null);
+    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(imGestuet ? HENGSTHOF.hinweis() : GASSI.mit() ? GASSI.hinweis() : mitPferd && !fuehrt && !fest && Math.hypot(I.x - M.x, I.z - M.z) > 30 ? mein.name + ' wartet auf dich. Geh zurück, um aufzusteigen oder ' + mein.name + ' zu führen.' : null);
   }
 
   function nachHause() {
@@ -2643,6 +2652,8 @@ WELTEN.ausritt = (function () {
         zu: function () { KERN.schliesseKarte(); modus = 'fuss'; }, api: API,
         karte: function (text, knoepfe) { modus = 'karte'; I.tempo = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
         mitLotte: function () { return mitFreundin && !nacht; }, freundin: freundin, fuehrt: function () { return fuehrt; }, mitPferd: function () { return mitPferd; }, zuFuss: function () { return modus === 'fuss' || (modus !== 'ritt' && warFuss); } });
+      GASSI.baueEimer('land', szene, function (x, z) { return hoehe(x, z); }, sperre);
+      if (nacht) GASSI.ende();
       MARKTSTAND.start({ szene: szene, kamera: kamera, I: I, ich: ich, tipp: function (t, sek) { tipp(t, sek, true); }, pferd: function () { return mitPferd ? mein : null; }, inDieHand: function (w) { STADT.inDieHand(w); },
         halt: function (an) { API.ohneKnueppel = an; KERN.stoppeFinger(); I.tempo = 0; if (an) { tippZeit = 0; fuehrt = false; } } });
       HAFEN.start({ tipp: function (t, sek) { tipp(t, sek, true); }, lohn: lohn, pose: pose, zu: function () { KERN.schliesseKarte(); modus = hafenAlt; },
