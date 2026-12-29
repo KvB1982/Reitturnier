@@ -106,7 +106,7 @@ var KELLER = (function () {
   }
   // Die Balkendecke: Sie ist nur zu sehen, wenn man vor dem Regal steht (sonst schaut man von oben in den Raum)
   function baueDecke() {
-    decke = new THREE.Group(); var S = new STUBEN.Sammler(), x; S.ort(0, 0, 0); S.K(13.6, 0.04, 4.5, 0x8a6a48, 44, 2.8, -23.55).K(13.6, 0.35, 0.2, 0x8f8676, 44, 2.65, -25.85); for (x = 37.4; x < 50.8; x += 1.2) S.K(0.15, 0.14, 4.4, 0x5f3f26, x, 2.71, -23.6);
+    decke = new THREE.Group(); var S = new STUBEN.Sammler(), x; S.ort(0, 0, 0); S.K(13.6, 0.04, 4.5, 0x8a6a48, 44, 2.8, -23.55).K(13.6, 0.35, 0.2, 0x8f8676, 44, 2.65, -25.85).K(40, 7, 0.1, 0x4a4238, 44, 5.9, -26.3).K(40, 3.2, 0.1, 0x4a4238, 24.3, 1.5, -26.1).K(26, 3.2, 0.1, 0x4a4238, 64.4, 1.5, -26.1).K(40, 0.02, 14, 0x3a2f26, 44, 0.05, -10.8);       /* hochkant steht die Kamera weit weg: rundherum ist es dann dunkel statt Wiese und Himmel */ for (x = 37.4; x < 50.8; x += 1.2) S.K(0.15, 0.14, 4.4, 0x5f3f26, x, 2.71, -23.6);
     var m = S.fertig(decke, V.stoff()); m.castShadow = false; decke.visible = false; gruppe.add(decke);
   }
   function boden(g, H) {

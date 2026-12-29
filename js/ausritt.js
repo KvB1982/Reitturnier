@@ -2338,6 +2338,8 @@ WELTEN.ausritt = (function () {
       else zweitListe.push(fuehrt ? { text: '🌿 Grasen lassen', tun: function () { fuehre(false); } } : imGestuet && !amPferd ? null : { text: '🐴 Pferd führen', tun: function () { if (Math.hypot(I.x - M.x, I.z - M.z) > 14) { KERN.meldung('Geh erst zu ' + mein.name + ' zurück.', 'knapp'); return; } fuehre(true); } });
       if (!imGestuet) zweitListe.push({ text: '🔄 Pferd wechseln', tun: waehlePferd });
     }
+    // hat man Möhren oder Äpfel im Vorratskorb, darf das Pferd eins naschen (js/vorrat.js)
+    if (amPferd && !I.sitzt && !imWasser && !nacht) { var nasch = VORRAT.stand().korb.moehre ? 'moehre' : VORRAT.stand().korb.apfel ? 'apfel' : null; if (nasch) zweitListe.push({ text: VORRAT.WAREN[nasch].bild + ' ' + VORRAT.WAREN[nasch].name + ' geben', tun: function () { VORRAT.raus(nasch, 1); var q = STAND.pferd(mein.id); q.hunger = Math.max(0, q.hunger - 0.1); STAND.speichere(); meins.setzeKopfTief(1); dorfFrisst = 2.5; pose('streicheln', 1.6); SOUND.spiel('apfel', 0.6); KERN.meldung(VORRAT.WAREN[nasch].bild + ' ' + mein.name + ' kaut zufrieden.', 'gut'); } }); }
     if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(imGestuet ? HENGSTHOF.hinweis() : mitPferd && !fuehrt && !fest && Math.hypot(I.x - M.x, I.z - M.z) > 30 ? mein.name + ' wartet auf dich. Geh zurück, um aufzusteigen oder ' + mein.name + ' zu führen.' : null);
   }
 

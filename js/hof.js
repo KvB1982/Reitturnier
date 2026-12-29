@@ -1957,6 +1957,17 @@ WELTEN.hof = (function () {
   }
 
   // Was neu ist (Karte beim ersten Besuch nach dem Update)
+  // Ab hier als Liste (seit 29.12.2026): Etwas Neues vorstellen = ein Eintrag. Jeder wird einmal gezeigt, gemerkt in STAND.daten.neues
+  var NEUES = [
+    { id: 'garten', bild: '🌱', titel: 'Garten, Keller und Marktstand', html: '• <b>Gemüsegarten:</b> Rechts neben dem Bauernhaus stehen sechs Beete. Pflanzen, jeden Tag gießen, ernten!<br>• <b>Apfelbäume:</b> Rund um dein Wohnhaus kannst du Äpfel pflücken und vom Baum schütteln.<br>' +
+      '• <b>Markt:</b> An den Ständen siehst du jetzt die Auslage. Tippe an, was in den Korb soll, und bezahle mit Münzen.<br>• <b>Vorratskeller:</b> In der Küche vom Bauernhaus führt eine Luke nach unten. Dort räumst du deinen Korb ins große Regal. Mama hängt jeden Tag einen Zettel auf, was sie zum Kochen braucht.' }
+  ];
+  function neuesKarte(nurMerken) {
+    var g = STAND.daten.neues = STAND.daten.neues || {}, l = NEUES.filter(function (n) { return !g[n.id]; }); if (!l.length) return;
+    l.forEach(function (n) { g[n.id] = true; }); STAND.speichere(); if (nurMerken) return;
+    modus = 'karte';
+    KERN.zeigeKarte('mitte', '<h2>✨ Neu auf dem Hof</h2><div class="details" style="text-align:left">' + l.map(function (n) { return '<h3>' + n.bild + ' ' + n.titel + '</h3>' + n.html; }).join('') + '</div>', [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
+  }
   var NEU9 = '• <b>Du entscheidest:</b> Jeden Morgen suchst du dir aus, was du unternimmst. Im Kalender steht nur, was du dir ausgesucht hast.<br>' +
     '• <b>Wo muss ich hin?</b> Tippe oben links auf das, was als Nächstes kommt. Dort steht, wo es ist und wie es losgeht, und <b>🧭 Zeig mir den Weg</b> führt dich mit einem goldenen Pfeil hin.<br>' +
     '• <b>Ferienkinder:</b> Im Kalender siehst du, was sie gerade machen und was sie danach vorhaben.<br>' +
@@ -2046,6 +2057,7 @@ WELTEN.hof = (function () {
           '• Das <b>Fohlen</b> siehst du beim Versorgen jetzt ganz nah. Und es tobt über die Weide!</div>',
           [{ text: 'Toll!', aktion: function () { KERN.schliesseKarte(); modus = 'frei'; } }]);
       }
+      if (modus === 'frei' && STAND.daten.begruesst) neuesKarte(); else if (!STAND.daten.begruesst) neuesKarte(true);
       if (!STAND.daten.begruesst) {
         STAND.daten.begruesst = true; STAND.daten.neuigkeiten8 = true; STAND.daten.neuigkeiten9 = true; STAND.daten.neuigkeiten2 = true; STAND.daten.neuigkeiten3 = true; STAND.daten.neuigkeiten4 = true; STAND.daten.neuigkeiten5 = true; STAND.daten.neuigkeiten6 = true; STAND.daten.neuigkeiten7 = true; STAND.speichere();
         modus = 'karte';
