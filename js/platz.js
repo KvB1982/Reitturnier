@@ -43,12 +43,8 @@ function baueHimmel(szene) {
       g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore();
     });
   }
-  // Haufenwolken: unten flach und bläulich, oben rund und weiß
-  for (i = 0; i < 13; i++) {
-    var wx = (i + zf() * 0.8) / 13 * B, grad = 7 + zf() * zf() * 34, breit = 70 + zf() * 130, wy = zeile(grad), hoch = breit * (0.32 + zf() * 0.14);
-    for (k = 0; k < 9; k++) fleck(wx + (zf() - 0.5) * breit * 1.5, wy + hoch * 0.12, breit * (0.3 + zf() * 0.25), hoch * 0.34, '176,197,218', 0.5);
-    for (k = 0; k < 26; k++) { var t = zf() * 2 - 1, u = zf(); fleck(wx + t * breit * 0.85, wy - u * hoch * (1 - t * t) * 0.95, breit * (0.13 + zf() * 0.15), hoch * (0.22 + zf() * 0.18), '255,255,255', 0.55); }
-  }
+  // Haufenwolken: dieselben wie auf dem Hof (js/natur.js)
+  NATUR.haufenwolken(g, B, H, zf, 12, function () { return zeile(7 + zf() * zf() * 32); }, 85, 110);
   for (i = 0; i < 16; i++) fleck(zf() * B, zeile(38 + zf() * 30), 160 + zf() * 200, 7 + zf() * 9, '255,255,255', 0.22);      // Schleierwolken
   // drei Ketten Berge und Hügel, hinten blass, vorn grün
   [['#b4c9da', 5.4, 2.6, 3], ['#94b3bd', 3.4, 1.7, 5], ['#7da283', 1.9, 0.9, 8]].forEach(function (b, n) {

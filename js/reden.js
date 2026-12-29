@@ -210,6 +210,9 @@ var REDEN = (function () {
     ],
     lotte: [
       // Lotte als Wegweiserin (seit 29.12.2026): an jedem Wochentag weiß sie, was heute los ist. Nur Text, noch ohne Aufnahme.
+      // Kommt jeden Tag einmal zuerst, bis man auf der Insel war oder den Weg kennt (wo der Hafen liegt: js/hafen.js)
+      { id: 'lotte_hafen', wenn: { abTag: 2, ohneInsel: true, ohneMerker: 'hafenweg' }, text: 'Kennst du schon den Hafen? Von dort fährt eine Fähre zur Insel der Wildpferde!', antworten: [
+        { text: 'Wie komme ich da hin?', herz: 1, merker: 'hafenweg', dann: 'Aus dem Südtor raus, an der Landstraße nach rechts und über die Brücke. Dahinter der erste Feldweg links. Auf der Landkarte ist es die ⛴️.', tun: function () { HAFEN.fuehre(); } }, { text: 'Später vielleicht.', merker: 'hafenweg', dann: 'Am Südtor steht ein Schild. Da kannst du jederzeit nachsehen.' }] },
       { id: 'lotte_mo', wenn: { wochentag: 'Montag', bisStunde: 18 }, text: 'Montags ist Markttag in den Dörfern! In Lindenau gibt es Kuchen, in Eichfelde die Sattlerei. Bringst du uns etwas mit?', antworten: [
         { text: 'Mache ich!', herz: 1, dann: 'Super! Die Märkte findest du auf der Landkarte, da ist ein kleiner Korb.' }, { text: 'Mal sehen.', dann: 'Kein Stress. Der Markt läuft ja nicht weg.' }] },
       { id: 'lotte_di', wenn: { wochentag: 'Dienstag', bisStunde: 17 }, text: 'Dienstag ist Backtag! Heute Nachmittag macht Mama Kekse. Wenn du hilfst, darfst du die schönsten verzieren.', antworten: [
@@ -220,7 +223,7 @@ var REDEN = (function () {
         { text: 'Dann fahre ich hin.', herz: 1, dann: 'Grüß die Hengste von mir! Nordstern mag es, wenn man ihn hinter den Ohren krault.' }, { text: 'Wie komme ich hin?', dann: 'Zu Pferd, mit dem Rad oder mit dem Wagen neben der Zufahrt. Das Gestüt liegt im Nordosten.' }] },
       { id: 'lotte_fr', wenn: { wochentag: 'Freitag', bisStunde: 16 }, text: 'Freitag ist Eis-Tag! Ab Mittag sitze ich in der Eisdiele Schleck in Lindenau. Kommst du auch?', antworten: [
         { text: 'Au ja, Eis!', herz: 1, dann: 'Ich halte dir einen Platz frei. Nimm Himbeere, das ist das beste!' }, { text: 'Vielleicht später.', dann: 'Bis vier bin ich bestimmt dort.' }] },
-      { id: 'lotte_sa', wenn: { wochentag: 'Samstag', bisStunde: 16 }, text: 'Warst du schon bei den Wildpferden? Im Südwesten am Fluss liegt der Hafen. Fährmann Hinnerk bringt dich zur Insel.', antworten: [
+      { id: 'lotte_sa', wenn: { wochentag: 'Samstag', bisStunde: 16 }, text: 'Warst du schon bei den Wildpferden? Im Südwesten am Fluss liegt der Hafen, am Südtor steht ein Schild. Fährmann Hinnerk bringt dich zur Insel.', antworten: [
         { text: 'Da will ich hin!', herz: 1, dann: 'Geh ganz leise und nimm Äpfel mit. Dann kommen sie jeden Tag ein Stück näher.' }, { text: 'Kommst du mit?', dann: 'Ich muss heute mein Zimmer aufräumen. Aber erzähl mir alles!' }] },
       { id: 'lotte_party', wenn: { wochentag: 'Samstag', abStunde: 9, bisStunde: 20 }, text: 'Heute ist Samstag! Magst du bei mir übernachten? Mit Matratze, Taschenlampe und Gruselgeschichten!', antworten: [
         { text: 'Au ja, eine Party!', herz: 1, dann: 'Juhu! Komm nach dem Abendbrot nach oben in mein Zimmer. Den Schlafanzug bekommst du von mir.' },
@@ -389,6 +392,7 @@ var REDEN = (function () {
     if (wenn.herzen !== undefined && (!wer || PERSONEN.herzen(wer) < wenn.herzen)) return false;
     if (wenn.merker && !(d.merker && d.merker[wenn.merker])) return false;
     if (wenn.ohneMerker && d.merker && d.merker[wenn.ohneMerker]) return false;
+    if (wenn.ohneInsel && d.insel && d.insel.besuche) return false;          // war noch nie auf der Insel (js/insel.js)
     if (wenn.fohlen !== undefined && !!d.fohlen !== !!wenn.fohlen) return false;
     // Ferienkinder (js/ferienkinder.js): gastTag = der wievielte Tag des Besuchs, gast = dieses Kind ist gerade zu Besuch, wieder = man kennt sich von früher
     var F = typeof FERIEN !== 'undefined' ? FERIEN : null;
