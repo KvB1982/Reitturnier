@@ -79,6 +79,12 @@ var LAND = (function () {
     ['Weg', [[-800, -216], [-830, -400], [-760, -560]], 3, 'weg']
   ];
 
+  // Der Weg zum Fährhafen und der Holzkai dort (js/hafen.js). y = Höhe der Bretter. Der Weg kommt ganz hinten in die Liste,
+  // damit sich an den anderen Straßen und an den Bäumen nichts verschiebt.
+  var HAFENWEG = ['Fährweg', [[-436, 252], [-426, 250], [-416, 246.5], [-407, 246]], 3, 'forst'];
+  var KAI = { x: -400, z: 246, rx: 1, rz: 0, lang: 19, breit: 20, y: 0.62, art: 'kai' };
+  function amHafen(x, z) { return x > -438 && x < -374 && z > 231 && z < 262; }
+
   // ---------- Dörfer, Bauernhöfe, Wälder ----------
   // Dorf: Mitte, Radius, Straßen, an denen Häuser stehen (Namen aus STRASSEN), Kirche
   var DOERFER = [
@@ -167,7 +173,8 @@ var LAND = (function () {
     if (fertig) return;
     fertig = true;
     WASSERLAEUFE.forEach(function (w) { var L = linie(w[1]); L.name = w[0]; L.breit = w[2]; L.aussen = w[3]; L.innen = w[4]; wasser.push(L); });
-    var alle = typeof TIEFWALD !== 'undefined' ? STRASSEN.concat(TIEFWALD.WEGE) : STRASSEN;          // dazu die Forst- und Waldwege im Tiefen Wald
+    var alle = typeof TIEFWALD !== 'undefined' ? STRASSEN.concat(TIEFWALD.WEGE) : STRASSEN;
+    alle = alle.concat([HAFENWEG]);          // dazu die Forst- und Waldwege im Tiefen Wald
     alle.forEach(function (s) { var L = linie(s[1]); L.name = s[0]; L.breit = s[2]; L.art = s[3]; strassen.push(L); });
     strassenProfile();
     // Wasserstand an jedem Punkt: etwas unter dem Boden daneben, weich entlang des Laufs
@@ -343,6 +350,7 @@ var LAND = (function () {
       var b = bruecken[i], dx = x - b.x, dz = z - b.z, l = dx * b.rx + dz * b.rz, q = -dx * b.rz + dz * b.rx;
       if (Math.abs(l) < b.lang / 2 && Math.abs(q) < b.breit / 2) return b;
     }
+    if (Math.abs(x - KAI.x) < KAI.lang / 2 && Math.abs(z - KAI.z) < KAI.breit / 2) return KAI;
     return null;
   }
   function hoehe(x, z) { var h = hoeheOhne(x, z), b = aufBruecke(x, z); return b ? Math.max(h, b.y) : h; }
@@ -894,6 +902,7 @@ var LAND = (function () {
       for (var gi = 0; gi < fest.length; gi++) if (Math.abs(x - fest[gi].x) < 40 && Math.abs(z - fest[gi].z) < 40 && rInnen(fest[gi], x, z, 1.5)) return false;
       if (weg(x, z) || rechteckAbstand(HOFR, x, z) < 6 || rechteckAbstand(GESTUET, x, z) < 10 || x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return false;
       if (wasserAbstand(x, z, 4) < 3 || strassenAbstand(x, z, 4) < 2.5 || imDorf(x, z, -8) || amHof(x, z, 4) || aufBruecke(x, z)) return false;
+      if (amHafen(x, z)) { liste.push(null); return false; }                 // am Fährhafen bleibt es frei (js/hafen.js); der leere Platz hält die Zählung gleich
       liste.push([x, hoeheOhne(x, z) - 0.1, z, gr, tanne]);
       baumMelden(x, z, 0.45 * gr, (tanne ? 0.17 : 0.25) * gr, tanne ? 1.8 * gr : 0);
       return true;
@@ -939,6 +948,7 @@ var LAND = (function () {
     }
     // in Stücke von 300 m teilen: gezeichnet wird nur, was vor der Kamera und nicht zu weit weg ist (G.userData.stuecke)
     var teile = {};
+    liste = liste.filter(Boolean);
     liste.forEach(function (b) { var key = Math.floor(b[0] / 300) + ',' + Math.floor(b[2] / 300); (teile[key] = teile[key] || []).push(b); });
     for (k in teile) {
       var tg = baeume(teile[k]);
@@ -1308,6 +1318,7 @@ var LAND = (function () {
   }
 
   return {
+    KAI: KAI,
     // js/ausritt.js sagt, wo die Spielerin ist (an = 1): Dann werden Hauswände davor durchsichtig
     blickFrei: function (x, y, z, an) { sichtU.value.set(x, y, z, an); }, dorfMaterial: dorfMat,
     schritt: schritt, hengstNah: hengstNah,

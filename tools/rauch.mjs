@@ -26,7 +26,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 
 const ordner = join(dirname(fileURLToPath(import.meta.url)), '..');
 const seite = pathToFileURL(join(ordner, 'index.html')).href;
-const ALLE = ['hof', 'ausritt', 'rennen', 'gelaende', 'dressur', 'voltigieren', 'springen'];
+const ALLE = ['hof', 'ausritt', 'rennen', 'gelaende', 'dressur', 'voltigieren', 'springen', 'insel'];
 const KNOPF = { hof: 'Pferdehof', ausritt: 'Ausritt', rennen: 'Galopprennen', gelaende: 'Military', dressur: 'Dressur', voltigieren: 'Voltigieren', springen: 'Springen' };
 // Obergrenzen. Wer sie reißt, hat etwas schwerer gemacht und soll das im Pull Request begründen (und die Zahl hier anheben).
 const GRENZE = {
@@ -39,6 +39,7 @@ const GRENZE = {
   rennen: { aufrufe: 170, dreiecke: 0.56e6 }, gelaende: { aufrufe: 130, dreiecke: 0.37e6 },
   dressur: { aufrufe: 175, dreiecke: 0.34e6 }, voltigieren: { aufrufe: 175, dreiecke: 0.55e6 }, springen: { aufrufe: 270, dreiecke: 0.72e6 },
   // Springen stand auf 240 bei gemessenen 235: Die Zahl hängt davon ab, was im Augenblick der Messung im Bild ist (bei GitHub einmal 249). Deshalb 270.
+  insel: { aufrufe: 330, dreiecke: 0.75e6 },      // neu am 29.12.2026 (js/insel.js): am Steg mit Blick auf die Herde, eigenes Pferd dabei
   // nach allen Welten in einer Sitzung, zurück im Menü: so viel darf auf der Grafikkarte liegen bleiben
   sitzung: { formen: 1550, bilder: 340 }      // 1500 → 1550 und 330 → 340 (05.12.2026): Hof und Ausritt sind ein Bild und bleiben beide liegen (js/verbund.js); gemessen 1476 bis 1523 und 321 bis 333
 };
@@ -65,6 +66,8 @@ async function neueSeite(browser) {
   return p;
 }
 async function starte(p, w) {
+  // Auf die Insel kommt man nur mit der Fähre vom Hafen im Ausritt: hier gleich an Bord
+  if (w === 'insel') return p.evaluate(() => WELTEN.insel.start({ pferd: PFERDE.alle()[0], mitPferd: true, zurueck: { hof: true } }));
   await p.evaluate(name => { const k = [...document.querySelectorAll('#modusWahl button')].find(b => b.textContent.includes(name)); if (!k) throw new Error('Knopf fehlt: ' + name); k.click(); }, KNOPF[w]);
   await p.click(w === 'springen' ? '#training' : '#modusStart');
 }
