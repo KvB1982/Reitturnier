@@ -35,7 +35,7 @@ WELTEN.ausritt = (function () {
     var P = TIEFWALD.PLAETZE[e[1]]; ORTE.push([e[0], P.name, P.x, P.z, e[2]]);
   });
   var WEGE = {
-    runde: [[0, -104], [10, -70], [38, -40], [66, -12], [80, 14], [70, 50], [58, 74], [30, 62], [0, 44], [-22, 32], [-48, -4], [-70, -44], [-40, -80]],
+    runde: [[0, -104], [10, -70], [30, -36], [66, -12], [80, 14], [70, 50], [58, 74], [30, 62], [0, 44], [-22, 32], [-48, -4], [-70, -44], [-40, -80]],
     tor: [[0, -130], [0, -104]],
     sued: [[0, 44], [5, 82], [0, 117], [0, 150]],
     wald: [[0, 150], [40, 165], [75, 150], [110, 175], [140, 215], [175, 225], [205, 260], [222, 298], [215, 330], [190, 354], [160, 340], [120, 365], [80, 330], [60, 290], [85, 250], [60, 210], [20, 190], [0, 150]],
@@ -194,26 +194,63 @@ WELTEN.ausritt = (function () {
     return e < 76 ? 0.85 : 0.85 * (88 - e) / 12;
   }
 
+  // Schneidet die Dreiecke eines Wegs an den Kanten der Boden-Dreiecke durch. Danach liegt jedes Stück flach auf genau einem
+  // Boden-Dreieck, wie ein Teppich, der jede Falte mitmacht.
+  function aufBodenLegen(pos, uvs, idx, hoch) {
+    var Zl = HALB * 2 / 256, x0 = MITTE[0] - HALB, z0 = MITTE[1] - HALB, raus = { pos: [], uv: [], idx: [] }, nr = {};
+    function teile(P, wert) {           // schneidet ein Vieleck an der Linie wert(p) = 0 in zwei Hälften
+      var A = [], B = [];
+      for (var i = 0; i < P.length; i++) {
+        var a = P[i], b = P[(i + 1) % P.length], u = wert(a), v = wert(b);
+        if (u >= -1e-7) A.push(a); if (u <= 1e-7) B.push(a);
+        if (u > 1e-7 && v < -1e-7 || u < -1e-7 && v > 1e-7) { var t = u / (u - v), m = a.map(function (w, k) { return w + (b[k] - w) * t; }); A.push(m); B.push(m); }
+      }
+      return [A, B];
+    }
+    // Schnitte in drei Richtungen: Gitterlinien längs, quer und die Schräge in jedem Kästchen
+    function schneide(L, w) {
+      var neu = [];
+      L.forEach(function (P) {
+        var lo = Infinity, hi = -Infinity, rest = P; P.forEach(function (p) { lo = Math.min(lo, w(p)); hi = Math.max(hi, w(p)); });
+        for (var n = Math.floor(lo + 1e-6) + 1; n < hi - 1e-6; n++) { var H = teile(rest, function (p) { return w(p) - n; }); if (H[1].length > 2) neu.push(H[1]); rest = H[0]; }
+        if (rest.length > 2) neu.push(rest);
+      });
+      return neu;
+    }
+    function ecke(p) {
+      var s = p[0].toFixed(3) + ',' + p[1].toFixed(3) + ',' + p[3].toFixed(2);
+      if (nr[s] === undefined) { nr[s] = raus.pos.length / 3; raus.pos.push(p[0], hoehe(p[0], p[1]) + hoch, p[1]); raus.uv.push(p[2], p[3]); }
+      return nr[s];
+    }
+    for (var i = 0; i < idx.length; i += 3) {
+      var D = [0, 1, 2].map(function (k) { var j = idx[i + k]; return [pos[j * 3], pos[j * 3 + 2], uvs[j * 2], uvs[j * 2 + 1]]; });
+      var L = schneide(schneide(schneide([D], function (p) { return (p[0] - x0) / Zl; }), function (p) { return (p[1] - z0) / Zl; }), function (p) { return (p[0] - x0 + p[1] - z0) / Zl; });
+      L.forEach(function (P) { var e = P.map(ecke); for (var k = 1; k < e.length - 1; k++) if (e[0] !== e[k] && e[k] !== e[k + 1] && e[0] !== e[k + 1]) raus.idx.push(e[0], e[k], e[k + 1]); });
+    }
+    return raus;
+  }
   // Band entlang einer Linie, das sich an den Boden schmiegt (Wege, Straße, Bach)
   function band(L, breit, farbe, hoch, o) {
     o = o || {};
     var p = L.p, pos = [], idx = [], i, q = o.quer || 2;
     // Wege und Straßen folgen dem Boden in kleinen Stücken (höchstens 2,5 m lang). Vorher lag ein Wegstück oft 30 m lang
     // schnurgerade über einer Mulde oder steckte in einer Kuppe: Dann sah man den Weg nur fleckenweise.
-    var pfad = o.fest === undefined && !o.striche && breit <= 4;      // nur die Wege; die Straße mit ihren Strichen bleibt, wie sie war
+    // Die Wege liegen überall genau auf dem Boden (Kristian, 29.12.2026: „die Füße sind nicht zu sehen“ – an Hängen lag der Weg
+    // bis zu 35 cm über dem Boden, und wer darauf stand, versank). Die Straße mit ihren Strichen bleibt, wie sie war.
+    var pfad = o.fest === undefined && !o.striche && breit <= 4;
     if (pfad) {
       var fein = [];
       for (i = 0; i < p.length - 1; i++) { var st = Math.max(1, Math.ceil(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 2.5)); for (var j = 0; j < st; j++) fein.push([p[i][0] + (p[i + 1][0] - p[i][0]) * j / st, p[i][1] + (p[i + 1][1] - p[i][1]) * j / st]); }
       fein.push(p[p.length - 1]); p = fein;
     }
-    function oben(x, z) { var y = hoehe(x, z); if (!pfad) return y; for (var e = 0; e < 4; e++) y = Math.max(y, hoehe(x + (e % 2 ? 1.3 : -1.3), z + (e < 2 ? 1.3 : -1.3))); return Math.min(y, hoehe(x, z) + 0.3); }
     for (i = 0; i < p.length; i++) {
       var a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-      for (var k = 0; k <= q; k++) { var s = (k / q - 0.5) * breit, x = p[i][0] + nx * s, z = p[i][1] + nz * s; pos.push(x, o.fest !== undefined ? o.fest : oben(x, z) + hoch, z); }
+      for (var k = 0; k <= q; k++) { var s = (k / q - 0.5) * breit, x = p[i][0] + nx * s, z = p[i][1] + nz * s; pos.push(x, o.fest !== undefined ? o.fest : hoehe(x, z) + hoch, z); }
       if (i < p.length - 1 && !(o.striche && i % 2)) for (k = 0; k < q; k++) { var v = i * (q + 1) + k; idx.push(v, v + 1, v + q + 1, v + 1, v + q + 2, v + q + 1); }
     }
     var geo = new THREE.BufferGeometry(), uvs = [];
     for (i = 0; i < p.length; i++) for (k = 0; k <= q; k++) uvs.push(k / q, i);
+    if (pfad) { var F = aufBodenLegen(pos, uvs, idx, hoch); pos = F.pos; uvs = F.uv; idx = F.idx; }
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     var m = new THREE.Mesh(geo, o.material || NATUR.koernig(new THREE.MeshStandardMaterial({ color: farbe, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 - (o.vorn || 0), polygonOffsetUnits: -2 - (o.vorn || 0) * 2 }), o.striche ? 0 : 1.2));
     m.receiveShadow = true; szene.add(m);
@@ -401,7 +438,7 @@ WELTEN.ausritt = (function () {
     wasser.rotation.x = -Math.PI / 2; wasser.position.set(SEE[0], WASSER, SEE[1]); szene.add(wasser);
     band(fluss, 17, 0, 0, { fest: WASSER, material: wm, quer: 1 });
     // Wege und Straße
-    for (k in linien) band(linien[k], k === 'tor' || k === 'osten' ? 4 : 2.6, k === 'osten' ? 0xb5a684 : 0xd2bd8e, 0.07);        // „osten“ ist der Forstweg in den großen Wald: so breit und so gefärbt wie drüben
+    for (k in linien) band(linien[k], k === 'tor' || k === 'osten' ? 4 : 2.6, k === 'osten' ? 0xb5a684 : 0xd2bd8e, 0.025);        // „osten“ ist der Forstweg in den großen Wald: so breit und so gefärbt wie drüben
     band(strasse, 8.4, 0x7d8088, 0.09, { quer: 4, vorn: 1 });
     band(strasse, 0.3, 0xffffff, 0.12, { quer: 1, striche: true, vorn: 2 });
     bruecken.forEach(function (b) {
@@ -430,7 +467,9 @@ WELTEN.ausritt = (function () {
       if (hh < 0.5 || fr < (dicht ? 3.6 : 9) || strasse.abstand(bx, bz, 9) < 8.5 || fluss.abstand(bx, bz, 12) < 11 || inFeld(bx, bz, 4)) continue;
       if (Math.hypot(bx - START[0], bz - START[1]) < 24 || Math.hypot(bx + 72, bz + 48) < 27 || (bx < -95 && bx > -200 && bz < -70 && bz > -106) || !frei(bx, bz, 2.2)) continue;
       var gr = (dicht ? 1.05 : 0.9) + zuf() * (dicht ? 1.5 : 1.1);
-      liste.push([bx, hh - 0.1, bz, gr, zuf() < (dicht ? (bz > 120 ? 0.62 : 0.5) : 0.2) ? 1 : 0]);
+      var fichte = zuf() < (dicht ? (bz > 120 ? 0.62 : 0.5) : 0.2);
+      if (fr < 1.5 + 1.95 * gr) fichte = false;          // eine Fichte reicht mit ihren Zweigen weit herum: dicht am Weg steht lieber ein Laubbaum
+      liste.push([bx, hh - 0.1, bz, gr, fichte ? 1 : 0]);
       baum(bx, bz, 0.34 * gr);
     }
     // der Wald um den See: eigene Runde, damit er nicht den übrigen Wäldern die Bäume wegnimmt
@@ -1020,7 +1059,7 @@ WELTEN.ausritt = (function () {
     var nr = Math.round(W.length * 0.115), S = stammAuf(linien.wald, nr, 2.8);
     S.da = false; S.g.visible = false;
     var fb = new THREE.Group(), fx = S.x + S.tz * 4.2, fz = S.z - S.tx * 4.2; fb.position.set(fx, hoehe(fx, fz), fz); szene.add(fb);
-    BAU.walze(0.3, 0.42, 7, 0x6b4a2a, fb, 0, 3.5, 0, 8); BAU.netz(new THREE.IcosahedronGeometry(2.3, 1), new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 1, flatShading: true }), fb, 0, 7.6, 0);
+    fb.add(BAU.wald([[0, 0, 0, 1.7, 0, 0.6]], { fern: true }));
     fb.rotation.y = Math.atan2(-S.tz, S.tx) + Math.PI / 2;
     fallBaum = { g: fb, stamm: S, t: -1, x: S.x, z: S.z }; baum(fx, fz, 0.5);
     // Slalom auf der Wiese westlich vom Start: acht Tore

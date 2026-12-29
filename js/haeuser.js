@@ -671,8 +671,30 @@ var HAEUSER = (function () {
     T.glas[1] = R.fertig();
     ziel = null;
     // das Haus von außen
-    MODELLE3D.setze('bauernhaus', T.huelle, { x: H.modell[0], z: H.modell[1], y: -TIEF, masse: [H.modell[2], H.hoehe, H.modell[3]] });
+    MODELLE3D.setze('bauernhaus', T.huelle, { x: H.modell[0], z: H.modell[1], y: -TIEF, masse: [H.modell[2], H.hoehe, H.modell[3]], fertig: function (g, k) { k.traverse(function (m) { if (m.isMesh) m.geometry = giebelNeu(m.geometry); }); } });
     teile.bauer = T;
+  }
+
+  // Im fertigen Modell ist die Giebelwand zur Einfahrt hin kaputt: Der Putz hat dort schwarze Flecken. Die Wand gegenüber ist in Ordnung.
+  // Deshalb: alle Dreiecke der kaputten Wand weglassen und dafür die gute Wand gespiegelt einsetzen (das Haus ist links und rechts gleich gebaut).
+  function giebelNeu(geo) {
+    var g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, pos = [], nor = [], uv = [], i, k, q;
+    g.computeBoundingBox();
+    var x0 = g.boundingBox.min.x, x1 = g.boundingBox.max.x, breit = x1 - x0, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    function ecke(i, spiegel) {
+      pos.push(spiegel ? x0 + x1 - P.getX(i) : P.getX(i), P.getY(i), P.getZ(i)); nor.push(spiegel ? -N.getX(i) : N.getX(i), N.getY(i), N.getZ(i)); uv.push(U.getX(i), U.getY(i));
+    }
+    for (i = 0; i < P.count; i += 3) {
+      a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2);
+      q = ((a.x + b.x + c.x) / 3 - x0) / breit;
+      var nx = b.sub(a).cross(c.sub(a)).normalize().x;
+      if (!(q < 0.06 && nx < -0.6)) for (k = 0; k < 3; k++) ecke(i + k, false);
+      if (q > 0.94 && nx > 0.6) for (k = 2; k >= 0; k--) ecke(i + k, true);
+    }
+    var neu = new THREE.BufferGeometry();
+    neu.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); neu.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); neu.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    neu.computeBoundingSphere(); neu.computeBoundingBox();
+    return neu;
   }
 
   // ================= Das Gästehaus „Sonnenschein“ =================
