@@ -1038,12 +1038,12 @@ WELTEN.hof = (function () {
   // Wie hoch liegt der Boden hier? Kies, Sand, Dielen, Pflaster und Stroh sind dünne Schichten, die etwas über der Wiese (Höhe 0) liegen.
   // Danach richten sich alle Füße und Hufe auf dem Hof (js/figur.js, stelleAufBoden). Ein neuer Raum oder ein dicker Belag ist eine Zeile in BELAG.
   var HAFENSCHILD = [-7.4, 45.5];                          // das Schild „Zum Hafen“ am Südtor
-  var BELAG = [[8.9, -21, 17.1, -13.8, 0.036],      // das eigene Zimmer mit seinen Teppichen
+  var BELAG = [[8.9, -21, 17.1, -13.8, 0.032],      // das eigene Zimmer mit seinen Teppichen
     [26.35, -8.3, 30.85, -4.7, 0.065],              // Steinboden der Schmiede
     [-16, 2, -12.2, 6.2, 0.04],                     // Stroh in der Fohlenbox
-    [37, -26, 51, -17.85, 0.044], [38.4, -3.3, 49.6, 3.7, 0.044],      // Bauernhaus, Gästehaus mit Veranda
-    [2.2, 1.9, 7.6, 6.3, 0.046], [2.2, -6.3, 7.6, -1.9, 0.046],      // Reitladen und Vorratsraum im Stall
-    [-20.1, -13.7, -13.9, -8.3, 0.146]];            // Betonplatte vom Misthaufen
+    [37, -26, 51, -17.85, 0.047], [38.4, -3.3, 49.6, 3.7, 0.047],      // Bauernhaus, Gästehaus mit Veranda
+    [2.2, 1.9, 7.6, 6.3, 0.055], [2.2, -6.3, 7.6, -1.9, 0.055],      // Reitladen und Vorratsraum im Stall
+    [-20.1, -13.7, -13.9, -8.3, 0.155]];            // Betonplatte vom Misthaufen
   function bodenHoehe(x, z) {
     for (var i = 0; i < BELAG.length; i++) { var b = BELAG[i]; if (x > b[0] && x < b[2] && z > b[1] && z < b[3]) return b[4]; }
     if (x > STALL.x0 - 0.3 && x < STALL.x1 + 0.3 && z > STALL.z0 && z < STALL.z1) return 0.034;

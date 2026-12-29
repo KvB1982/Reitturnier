@@ -1439,7 +1439,7 @@ WELTEN.ausritt = (function () {
     return Math.abs(lx) < 0.85 && lz > -0.8 && lz < 9.2 ? lz : null;
   }
   // Wege und Brückenbretter liegen als dünne Schicht auf dem Gelände: So viel höher stehen die Füße dort
-  function wegDicke(x, z) { return aufBruecke(x, z) ? 0.045 : hufBoden(x, z) !== 'gras' && !ALTSTADT.bodenY(x, z) && !HENGSTHOF.bodenY(x, z) ? 0.02 : 0; }
+  function wegDicke(x, z) { var b = hufBoden(x, z); return b === 'holz' ? 0.045 : Math.abs(x - HU.x) + Math.abs(z - HU.z) < 4 ? 0.034 : b !== 'gras' && !ALTSTADT.bodenY(x, z) && !HENGSTHOF.bodenY(x, z) ? 0.022 : 0; }
   function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z) + STADT.bodenY(x, z) + wegDicke(x, z); }
 
   // ---------- Aufsteigen, Absteigen, Führen, Pferd wechseln ----------
