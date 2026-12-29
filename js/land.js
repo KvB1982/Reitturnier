@@ -361,8 +361,16 @@ var LAND = (function () {
       var w = glatt(aus, flach, d);
       h = h * (1 - w) + profilBei(S) * w;
     }
+    // Dorfplätze sind eben: Sonst steckt ein Marktstand im Hang, und das Pflaster schwebt auf der anderen Seite
+    for (i = 0; i < EBEN.length; i++) {
+      var E = EBEN[i], e = Math.hypot(x - E[0], z - E[1]); if (e >= EBEN_AUS) continue;
+      w = glatt(EBEN_AUS, 12.5, e);
+      for (var n = 0; n < strassen.length && w > 0; n++) { var b = strassen[n].breit / 2, sd = strassen[n].abstand(x, z, b + 5); if (sd < b + 5) w *= glatt(b + 1, b + 5, sd); }      // die Straße daneben bleibt, wie sie ist
+      h = h * (1 - w) + E[2] * w;
+    }
     return h;
   }
+  var EBEN = [[622, 640, 4.2], [-633, 334, 0.5]], EBEN_AUS = 24;          // Mitte x, z (Dorfplatz aus dorfPlan) und Höhe: Eichfelde, Mühlbach. Lindenau liegt schon eben
   // Die Höhe genau so, wie der gebaute Boden (Gitter aus Dreiecken, alle 10 m ein Punkt) dort liegt.
   // Straßen und Wege richten sich danach, damit der Boden nirgends durch die Fahrbahn schaut.
   // An Straßen und Wegen ist das Gitter doppelt so fein (alle 5 m), sonst könnte der Boden neben der Fahrbahn nicht flach sein.
@@ -391,6 +399,7 @@ var LAND = (function () {
       vorbereiten();
       var x = B.x0 + (i + 0.5) * ZELLE, z = B.z0 + (k + 0.5) * ZELLE, ja = false;
       for (var n = 0; n < strassen.length && !ja; n++) { var S = strassen[n], weit = S.breit / 2 + FLACH[S.art] + 9; if (S.abstand(x, z, weit) < weit) ja = true; }
+      for (n = 0; n < EBEN.length && !ja; n++) if (Math.hypot(x - EBEN[n][0], z - EBEN[n][1]) < EBEN_AUS + 7) ja = true;
       feinZ[j] = ja ? 2 : 1;
     }
     return feinZ[j] === 2;

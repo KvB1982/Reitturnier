@@ -5,11 +5,12 @@
 //  - das Bauernhaus, in dem Lottes Familie wohnt. Unten die gute Stube
 //    mit Kachelofen und die Wohnküche mit dem langen Tisch, oben das
 //    Schlafzimmer der Eltern, Lottes Zimmer, das Bad und eine Leseecke.
+//    Durch die Luke in der Küche geht es in den Vorratskeller (js/keller.js).
 //  - das Gästehaus „Sonnenschein“ für die Ferienkinder. Unten die drei
 //    Stockbetten, Kaminofen und Spieltisch, oben der Kuschelboden unter
 //    dem Dach mit Matratzenlager, Deckenhöhle und Fernrohr.
 //  Dazwischen liegt ein Hof mit einem langen Tisch für Abendbrot und
-//  Frühstück, einer Wäscheleine und einem kleinen Gemüsegarten.
+//  Frühstück, eine Wäscheleine und der Gemüsegarten (js/garten.js).
 //
 //  Von außen sieht man fertige 3D-Modelle (Meshy). Geht man hinein,
 //  verschwindet das Modell, und man schaut wie in ein Puppenhaus: Die
@@ -79,14 +80,14 @@ var HAEUSER = (function () {
   // Die Wand vorn (im Süden) ist niedrig, damit man hineinschauen kann, die anderen Wände sind hoch und tragen Fenster und Bilder.
   var teile = {};       // je Haus: { huelle, stock: [unten, oben], fenster: [Glas unten, Glas oben] }
   var namen = [], lampe = null;
-  var stockwerk = 0;    // 0 = unten, 1 = oben (zählt nur, solange man in einem Haus ist)
-  var hind = { bauer: [[], []], gast: [[], []] }, ziel = null;      // was im Weg steht, je Haus und Stockwerk
+  var hind = { bauer: [[], [], []], gast: [[], []] }, ziel = null;      // was im Weg steht, je Haus und Stockwerk
   var WAND_TIEF = 1.1, WAND_OBEN = 2.5;
   var HOLZ = 0x9a6b3f, HOLZ_D = 0x6b4426, HOLZ_H = 0xd2aa72, WEISS = 0xf3ece0, EISEN = 0x3a3a3a, GRUEN = 0x4f9a3f;
   var BUNT = [0xe84393, 0x2e86c1, 0xf1c40f, 0x27ae60, 0x8e44ad, 0xe67e22, 0xc0392b, 0x16a085];
   // Die Treppen: [links, vorn, rechts, hinten] = wo sie steht, unten = dort drückt man „nach oben“, oben = dort kommt man an
   var TREPPE = {
-    bauer: { r: [37.2, -25.8, 38.4, -22.2], unten: [37.8, -21.6], oben: [39.0, -25.1] },
+    bauer: { r: [37.2, -25.8, 38.4, -22.2], unten: [37.8, -21.6], oben: [39.0, -25.1],
+      luke: [45.35, -18.95, 47.55, -18.07], keller: { oben: [44.85, -18.95], unten: [48.1, -18.75] } },      // luke = die Öffnung im Küchenboden, darunter die Kellertreppe; keller = wo man oben und unten steht
     gast: { r: [48.5, -1.5, 49.4, 0.7], unten: [48.95, 1.25], oben: [47.9, -0.9] }
   };
 
@@ -458,7 +459,7 @@ var HAEUSER = (function () {
   }
   // ================= Das Bauernhaus =================
   function baueBauernhaus(szene) {
-    var H = BAUER, T = { huelle: new THREE.Group(), stock: [new THREE.Group(), new THREE.Group()], glas: [] };
+    var H = BAUER, T = { huelle: new THREE.Group(), stock: [new THREE.Group(), new THREE.Group(), new THREE.Group()], glas: [] };
     szene.add(T.huelle); T.stock.forEach(function (g) { g.visible = false; szene.add(g); });
     ziel = null; sperre(H);
     var CREME = 0xf3ead8, SALBEI = 0xa9c2a0, i;
@@ -570,6 +571,9 @@ var HAEUSER = (function () {
     block(49.9, -19.1, 0.7, 0.7);
     R.S.W(0.4, 0.34, 0.16, 0xb98a55, 48.4, 0.08, -18.6, null, 14).W(0.32, 0.3, 0.06, 0xc0392b, 48.4, 0.16, -18.6, null, 14).Ku(0.06, 0xf1c40f, 48.55, 0.24, -18.5);   // Bellos Korb mit Ball
     M.pflanze(R, 50.4, -18.45, 1.1, 0x5d8fc9); block(50.4, -18.45, 0.4, 0.4);
+    kellerluke(R, TREPPE.bauer.luke);
+    // Mamas Zettel hängt am Vorratsschrank
+    R.S.K(0.26, 0.34, 0.01, 0xfffdf2, 43.75, 1.45, -25.125, { rz: 0.05 }).Ku(0.022, 0xd8322a, 43.75, 1.6, -25.115); [0, 1, 2].forEach(function (q) { R.S.K(0.16, 0.012, 0.004, 0x5a6a8a, 43.74, 1.5 - q * 0.06, -25.118, { rz: 0.05 }); });
     T.glas[0] = R.fertig();
 
     // ---------- oben: Flur, Schlafzimmer der Eltern, Lottes Zimmer, Bad, Leseecke ----------
@@ -669,10 +673,27 @@ var HAEUSER = (function () {
     block(45.25, -19.0, 0.9, 0.7);
     M.korb(R, 45.5, -20.3, [0xe84393, 0x2e86c1, 0xf1c40f, 0x27ae60]); block(45.5, -20.3, 0.45, 0.45);
     T.glas[1] = R.fertig();
+    // ---------- unter der Küche: der Vorratskeller (js/keller.js) ----------
+    ziel = hind.bauer[2]; R = Raum(T.stock[2]);
+    KELLER.baue({ R: R, H: H, M: M, g: T.stock[2], luke: TREPPE.bauer.luke, mauern: mauern, hindernis: hindernis, block: block });
+    T.glas[2] = R.fertig(); T.stock[2].traverse(function (o) { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.color.setRGB(0.8, 0.76, 0.72); });      // hier unten ist es etwas dunkler
     ziel = null;
     // das Haus von außen
     MODELLE3D.setze('bauernhaus', T.huelle, { x: H.modell[0], z: H.modell[1], y: -TIEF, masse: [H.modell[2], H.hoehe, H.modell[3]], fertig: function (g, k) { k.traverse(function (m) { if (m.isMesh) m.geometry = giebelNeu(m.geometry); }); } });
     teile.bauer = T;
+  }
+
+  // Die offene Luke im Küchenboden: Stufen führen ins Dunkle, der Deckel lehnt an der Wand, rundherum ein Geländer
+  function kellerluke(R, r) {
+    var S = R.S, n = 6, lauf = (r[2] - r[0]) / n, zm = (r[1] + r[3]) / 2, tief = r[3] - r[1], x;
+    S.K(r[2] - r[0], 0.02, tief, 0x1c130c, (r[0] + r[2]) / 2, 0.045, zm);
+    for (var i = 0; i < n; i++) S.K(lauf - 0.04, 0.03, tief - 0.1, dunkler(HOLZ_H, 0.95 - i * 0.15), r[0] + (i + 0.5) * lauf, 0.058, zm);
+    S.K(r[2] - r[0] + 0.12, 0.06, 0.07, HOLZ_D, (r[0] + r[2]) / 2, 0.06, r[1]).K(r[2] - r[0] + 0.12, 0.06, 0.07, HOLZ_D, (r[0] + r[2]) / 2, 0.06, r[3]).K(0.07, 0.06, tief, HOLZ_D, r[0], 0.06, zm).K(0.07, 0.06, tief, HOLZ_D, r[2], 0.06, zm);
+    for (x = r[0] + 0.35; x <= r[2] + 0.01; x += (r[2] - r[0] - 0.35) / 4) S.K(0.06, 0.85, 0.06, HOLZ_D, x, 0.43, r[1]);
+    S.K(r[2] - r[0] - 0.3, 0.06, 0.07, HOLZ_D, (r[0] + r[2] + 0.35) / 2, 0.86, r[1]).K(0.07, 0.06, tief, HOLZ_D, r[2], 0.86, zm).K(0.05, 0.05, tief, HOLZ, r[2], 0.45, zm).K(r[2] - r[0] - 0.35, 0.05, 0.05, HOLZ, (r[0] + r[2] + 0.35) / 2, 0.45, r[1]);
+    // der Deckel mit Eisenring lehnt vorn an der Wand
+    S.K(1.7, 0.8, 0.05, HOLZ, (r[0] + r[2]) / 2 + 0.15, 0.46, r[3] - 0.03, { rx: 0.05 }).K(0.1, 0.8, 0.06, HOLZ_D, (r[0] + r[2]) / 2 - 0.45, 0.46, r[3] - 0.045, { rx: 0.05 }).K(0.1, 0.8, 0.06, HOLZ_D, (r[0] + r[2]) / 2 + 0.75, 0.46, r[3] - 0.045, { rx: 0.05 }).R(0.07, 0.014, EISEN, (r[0] + r[2]) / 2 + 0.15, 0.7, r[3] - 0.08);
+    hindernis(r[0] + 0.1, r[1], r[2], r[3] + 0.1);
   }
 
   // Im fertigen Modell ist die Giebelwand zur Einfahrt hin kaputt: Der Putz hat dort schwarze Flecken. Die Wand gegenüber ist in Ordnung.
@@ -860,24 +881,6 @@ var HAEUSER = (function () {
     [[53, -9.5], [57, -9.5]].forEach(function (p) { S.W(0.05, 0.06, 2.0, HOLZ_D, p[0], 1.0, p[1], null, 8); C.kreise.push([p[0], p[1], 0.12, 0, 0]); });
     S.W(0.008, 0.008, 4.0, 0xffffff, 55, 1.9, -9.5, { rz: Math.PI / 2 }, 4);
     [[53.6, 0xffffff, 0.5], [54.3, 0xe84393, 0.4], [55.0, 0x2e86c1, 0.6], [55.8, 0xf1c40f, 0.45], [56.4, 0xffffff, 0.35]].forEach(function (w) { S.K(w[2], 0.5, 0.02, w[1], w[0], 1.62, -9.5); });
-    // Gemüsegarten mit Zaun
-    var gx0 = 53, gx1 = 58, gz0 = -24, gz1 = -17.5;
-    [[gx0, gz0, gx1, gz0], [gx0, gz1, gx0 + 1.6, gz1], [gx0 + 2.6, gz1, gx1, gz1], [gx0, gz0, gx0, gz1], [gx1, gz0, gx1, gz1]].forEach(function (w) {
-      var lang = Math.hypot(w[2] - w[0], w[3] - w[1]), quer = w[0] === w[2];
-      S.K(quer ? 0.05 : lang, 0.06, quer ? lang : 0.05, 0xf3ece0, (w[0] + w[2]) / 2, 0.75, (w[1] + w[3]) / 2).K(quer ? 0.05 : lang, 0.06, quer ? lang : 0.05, 0xf3ece0, (w[0] + w[2]) / 2, 0.4, (w[1] + w[3]) / 2);
-      for (var s = 0; s <= lang; s += 0.5) S.K(0.07, 0.95, 0.07, 0xf3ece0, w[0] + (quer ? 0 : s), 0.47, w[1] + (quer ? s : 0));
-      hindernis(w[0] - 0.08, w[1] - 0.08, w[2] + 0.08, w[3] + 0.08);
-    });
-    for (var r = 0; r < 4; r++) {
-      S.K(4.2, 0.12, 0.7, 0x5a3e26, (gx0 + gx1) / 2, 0.06, gz0 + 1.0 + r * 1.45);
-      for (var p = 0; p < 7; p++) {
-        var px = gx0 + 0.75 + p * 0.58, pz = gz0 + 1.0 + r * 1.45;
-        if (r === 0) S.Ku(0.16, 0x3f9a46, px, 0.22, pz).Ku(0.06, 0xe67e22, px, 0.14, pz + 0.12);                   // Möhren
-        else if (r === 1) S.Ku(0.2, 0x8fd16a, px, 0.25, pz);                                                          // Salat
-        else if (r === 2) S.W(0.015, 0.015, 0.8, 0x6b8e3a, px, 0.5, pz, null, 4).Ku(0.06, 0xd03a2a, px + 0.05, 0.55, pz).Ku(0.06, 0xd03a2a, px - 0.05, 0.7, pz);   // Tomaten
-        else S.Ku(0.13, 0xf3a33a, px, 0.18, pz).Ku(0.12, 0x2f6e2a, px + 0.15, 0.12, pz + 0.1);                       // Kürbis
-      }
-    }
     // Bank vor dem Bauernhaus
     S.K(1.6, 0.07, 0.4, HOLZ, BAUER.tuer + 3.5, 0.45, BAUER.z1 + 0.55).K(0.08, 0.42, 0.34, HOLZ_D, BAUER.tuer + 2.85, 0.21, BAUER.z1 + 0.55).K(0.08, 0.42, 0.34, HOLZ_D, BAUER.tuer + 4.15, 0.21, BAUER.z1 + 0.55);
     hindernis(BAUER.tuer + 2.6, BAUER.z1 + 0.25, BAUER.tuer + 4.4, BAUER.z1 + 0.85);
@@ -918,24 +921,25 @@ var HAEUSER = (function () {
     innenDa = '';                                            // beim nächsten Bild neu entscheiden, was man sieht
   }
   function steige(haus, n) {
-    var Tr = TREPPE[haus], p = n ? Tr.oben : Tr.unten;
+    // n = 0 unten, 1 oben, 2 Keller. Aus dem Keller kommt man an der Luke in der Küche heraus
+    var Tr = TREPPE[haus], p = n === 2 ? Tr.keller.unten : n ? Tr.oben : stockVon[haus] === 2 ? Tr.keller.oben : Tr.unten;
     setzeStock(haus, n);
     C.S.x = p[0]; C.S.z = p[1]; C.S.tempo = 0;
   }
   function stock() { var wo = C ? imHaus(C.S.x, C.S.z) : null; return wo ? stockVon[wo] : 0; }
   // Ist diese Stelle gerade nicht zu sehen, weil die Spielerin im selben Haus im anderen Stockwerk ist? (Ferienkinder und Gepäck stehen unten.)
-  function verdeckt(x, z) { var wo = imHaus(x, z); return !!wo && stockVon[wo] === 1 && imHaus(C.S.x, C.S.z) === wo; }
+  function verdeckt(x, z) { var wo = imHaus(x, z); return !!wo && stockVon[wo] > 0 && imHaus(C.S.x, C.S.z) === wo; }
 
   function baue(ctx) {
     C = ctx; teile = {}; namen = []; innenDa = null;
-    hind = { bauer: [[], []], gast: [[], []] }; stockVon = { bauer: 0, gast: 0 }; ziel = null;
+    hind = { bauer: [[], [], []], gast: [[], []] }; stockVon = { bauer: 0, gast: 0 }; ziel = null;
     var s = ctx.szene;
     baueBauernhaus(s);
     baueGaestehaus(s);
     baueHof(s);
     TISCH.baue(ctx, { hof: { mitte: HOFTISCH, lang: 3.2, eltern: s }, kueche: { mitte: KUECHENTISCH, lang: 2.8, eltern: teile.bauer.stock[0] } });
     baueLicht(s);
-    FAMILIE.baue(ctx); MITHELFEN.baue(ctx); PARTY.baue(ctx);
+    FAMILIE.baue(ctx); MITHELFEN.baue(ctx); PARTY.baue(ctx); KELLER.start(ctx); GARTEN.baue(ctx);
     ['bauer', 'gast'].forEach(function (id) { hind[id][0].forEach(function (w) { C.waende.push(w); }); });
     // eine warme Lampe für drinnen: Sie brennt nur abends und nur, wenn man in einem der Häuser ist
     lampe = new THREE.PointLight(0xffc27a, 0, 16, 1.4); lampe.visible = false; s.add(lampe);
@@ -963,7 +967,7 @@ var HAEUSER = (function () {
     licht.visible = dunkel && h < 23 && !innenDa;          // drinnen sieht man die Fenster von außen nicht
     if (!essenszeit() && FAMILIE.mittag()) TISCH.schritt(dt, 'kueche', 'abend');        // mittags isst die Familie in der Küche
     else TISCH.schritt(dt, essOrt(), essenszeit());
-    MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
+    MITHELFEN.schritt(dt); FAMILIE.schritt(dt); PARTY.schritt(dt); KELLER.schritt(dt); GARTEN.schritt(dt); if (teile.bauer && teile.bauer.spielzeug) teile.bauer.spielzeug.visible = !PARTY.offen();
     if (!innenDa) { if (lampe.visible) lampe.visible = false; return; }
     // Hinter den Fenstern wird es abends dunkel …
     var tag = Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 1.5 : (20.5 - h) / 2)), hell = 0.16 + 0.84 * tag;
@@ -976,6 +980,7 @@ var HAEUSER = (function () {
       var H = wo === 'bauer' ? BAUER : GAST;
       lampe.position.set((H.x0 + H.x1) / 2, 2.6, (H.z0 + H.z1) / 2 + 0.6); lampe.intensity = 1.5 * an;
     }
+    if (innenDa === 'bauer2') { lampe.visible = true; lampe.position.set(44, 2.2, KELLER.offen() ? -23.6 : -22.4); lampe.intensity = KELLER.offen() ? 1.5 : 1.1; }        // im Keller brennt immer Licht
     var nur = PARTY.lampe(); if (nur) { lampe.visible = true; lampe.position.set(nur[0], nur[1], nur[2]); lampe.intensity = nur[3]; if (PARTY.dunkel()) T.glas.forEach(function (m) { if (m) m.color.setRGB(0.05, 0.07, 0.16); }); }      // Taschenlampe bei der Übernachtungsparty
   }
 
@@ -985,9 +990,14 @@ var HAEUSER = (function () {
   function zettel(kopf, text, knopf) { C.karte('<h2>' + kopf + '</h2><div class="text">' + text + '</div>', [{ text: knopf || 'Schön!', aktion: function () { C.frei(); } }], true); }
   function aktionen(vor, S, P) {
     if (essenszeit() && !(essOrt() === 'kueche' && stock())) TISCH.aktionen(vor, S, essOrt(), essenszeit());      // Frühstück und Abendbrot (js/tisch.js)
-    MITHELFEN.aktionen(vor, S, P); PARTY.aktionen(vor, S, P);
+    MITHELFEN.aktionen(vor, S, P); PARTY.aktionen(vor, S, P); GARTEN.aktionen(vor, S, P);
     var wo = imHaus(S.x, S.z); if (!wo || S.reitet || P) return;
     var oben = stockVon[wo] === 1, Tr = TREPPE[wo], h = d.stunde;
+    if (stockVon[wo] === 2) { vor(Tr.keller.unten[0], Tr.keller.unten[1], 1.3, '🪜 Nach oben in die Küche', function () { steige(wo, 0); }); KELLER.aktionen(vor); return; }
+    if (!oben && wo === 'bauer') {
+      var nK = VORRAT.korbZahl(); vor(Tr.keller.oben[0], Tr.keller.oben[1], 1.35, nK ? '🧺 Mit dem Korb in den Keller gehen' : '🪜 In den Vorratskeller gehen', function () { steige(wo, 2); });
+      vor(43.9, -24.55, 1.2, VORRAT.zettelBereit() ? '👩‍🍳 Mama die Sachen aus dem Korb geben' : '📝 Mamas Zettel lesen', function () { VORRAT.zeigeZettel(C); });
+    }
     if (!oben) vor(Tr.unten[0], Tr.unten[1], 1.3, '🪜 Nach oben gehen', function () { steige(wo, 1); });
     else vor(Tr.oben[0], Tr.oben[1], 1.3, '🪜 Nach unten gehen', function () { steige(wo, 0); });
     if (wo === 'bauer' && !oben) {

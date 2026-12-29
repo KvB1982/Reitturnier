@@ -15,7 +15,7 @@
 // ============================================================
 var BAEUME = (function () {
   'use strict';
-  var PI2 = Math.PI * 2, bild = null, mat = null, formen = {};
+  var PI2 = Math.PI * 2, bild = null, mat = null, formen = {}, APFEL_ORTE = [];
 
   // ---------- Das Zweige-Bild: vier Felder (Laub, Birkenlaub, Tannenzweig, einfach nur weiß für Stamm und Kroneninneres) ----------
   function zweige() {
@@ -236,7 +236,8 @@ var BAEUME = (function () {
     },
     waldHochTanne: function (T) { nadelbaum(T, 3.6, 16.6, 2.9, 11, 6, 0.34); },
     // Apfelbaum: niedriger, knorriger Stamm, runde Krone, rote Äpfel außen im Laub
-    apfel: function (T) {
+    apfel: function (T, fern, ohne) {
+      if (ohne) APFEL_ORTE.length = 0;          // wo Äpfel hängen (für js/garten.js); ohne = Baum ohne Äpfel, die hängt dann das Pflück-Spiel auf
       var g = [0x74b04a, 0x84bd56, 0x5f9a42], mit = [0, 2.5, 0], i, w, zf = T.zf;
       T.ast([0, -0.3, 0], [0.08, 0.7, 0.03], 0.32, 0.2, 7, 0x7a5f45); T.ast([0.08, 0.7, 0.03], [-0.02, 1.7, 0], 0.2, 0.15, 7, 0x826649);
       for (i = 0; i < 4; i++) { w = i * 1.6 + zf(); T.ast([0, 1.2 + i * 0.1, 0], [Math.cos(w) * 1.05, 2.1 + i * 0.1, Math.sin(w) * 1.05], 0.09, 0.04, 4, 0x7a5f45); }
@@ -244,7 +245,7 @@ var BAEUME = (function () {
       B.forEach(function (b) { T.knubbel(b[0], b[1], b[2], b[3] * 0.78, 0.85, g[2], mit); });
       B.forEach(function (b, k) {
         T.laub(b[0], b[1], b[2], b[3] * 0.98, 0.85, 22, 0.52, 0, g, mit, 1.3, 4.1);
-        for (i = 0; i < 6; i++) { w = Math.atan2(b[2], b[0]) + (k ? (zf() - 0.5) * 2.4 : i * 1.05); var h = zf() * 1.2 - 0.55, c = Math.sqrt(1 - h * h) * b[3] * 1.12; T.apfel(b[0] + Math.cos(w) * c, b[1] + h * b[3] * 0.95, b[2] + Math.sin(w) * c, 0.12, i % 3 ? 0xd8362a : 0xe8703a); }
+        for (i = 0; i < 6; i++) { w = Math.atan2(b[2], b[0]) + (k ? (zf() - 0.5) * 2.4 : i * 1.05); var h = zf() * 1.2 - 0.55, c = Math.sqrt(1 - h * h) * b[3] * 1.12; var ap = [b[0] + Math.cos(w) * c, b[1] + h * b[3] * 0.95, b[2] + Math.sin(w) * c]; if (ohne) APFEL_ORTE.push(ap); else T.apfel(ap[0], ap[1], ap[2], 0.12, i % 3 ? 0xd8362a : 0xe8703a); }
       });
     },
     // Strauch: klein und billig (56 Dreiecke), für Hecken und Gebüsch in großer Zahl (NATUR.bewuchs)
@@ -255,16 +256,16 @@ var BAEUME = (function () {
   };
   function form(name, fern) {
     var k = name + (fern ? '_f' : '');
-    if (!formen[k]) { var T = Bau({ laub: 5, linde: 17, birke: 29, tanne: 41, pappel: 53, busch: 67, strauch: 71, apfel: 83, waldLaub: 97, waldTanne: 101, waldHochLaub: 107, waldHochTanne: 109 }[name]); SORTE[name === 'linde' ? 'laub' : name](T, fern, name === 'linde'); formen[k] = T.form(); }
+    if (!formen[k]) { var T = Bau({ laub: 5, linde: 17, birke: 29, tanne: 41, pappel: 53, busch: 67, strauch: 71, apfel: 83, apfelOhne: 83, waldLaub: 97, waldTanne: 101, waldHochLaub: 107, waldHochTanne: 109 }[name]); SORTE[name === 'linde' ? 'laub' : name === 'apfelOhne' ? 'apfel' : name](T, fern, name === 'linde' || name === 'apfelOhne'); formen[k] = T.form(); }
     return formen[k];
   }
 
-  var STAMM = { laub: 0.265, linde: 0.265, birke: 0.17, pappel: 0.2, tanne: 0.18, apfel: 0.18 };
+  var STAMM = { laub: 0.265, linde: 0.265, birke: 0.17, pappel: 0.2, tanne: 0.18, apfel: 0.18, apfelOhne: 0.18 };
   function wald(liste, opt) {
     opt = opt || {};
     var g = new THREE.Group(), fern = opt.fern === undefined ? liste.length > 260 : opt.fern, haufen = {}, d = new THREE.Object3D(), F = new THREE.Color(), n = opt.stuecke || 1;
     liste.forEach(function (b, i) {
-      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : a === 5 ? 'strauch' : a === 6 ? 'apfel' : a === 7 ? 'laub' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
+      var a = b[4] || 0, sorte = a === 1 ? 'tanne' : a === 2 ? 'birke' : a === 3 ? 'pappel' : a === 4 ? 'busch' : a === 5 ? 'strauch' : a === 6 ? 'apfel' : a === 7 ? 'laub' : a === 8 ? 'apfelOhne' : i % 4 === 3 ? 'birke' : i % 4 === 1 ? 'linde' : 'laub';
       if (opt.stamm && a !== 4 && a !== 5) opt.stamm(b, (STAMM[sorte] + Math.max(0, b[3] - 1.3) * 0.012) * b[3], sorte === 'tanne' ? 2 * b[3] : 0);      // wie dick ist der Stamm in Kopfhöhe, wie weit reichen unten die Zweige (js/anbinden.js)
       var st = n > 1 ? Math.floor((Math.atan2(b[2] - (opt.mz || 0), b[0] - (opt.mx || 0)) / PI2 + 1) * n) % n : 0;
       (haufen[sorte + '/' + st] = haufen[sorte + '/' + st] || []).push([b, i]);
@@ -301,5 +302,5 @@ var BAEUME = (function () {
     return g;
   }
 
-  return { felsen: felsen, wald: wald, form: form, material: material, zweige: zweige };
+  return { apfelOrte: APFEL_ORTE, felsen: felsen, wald: wald, form: form, material: material, zweige: zweige };
 })();
