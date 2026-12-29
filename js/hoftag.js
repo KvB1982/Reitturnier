@@ -104,12 +104,12 @@ var HOFTAG = (function () {
     KERN.schliesseKarte(); C.setzeModus('karte');
     stelleKarreAb(true);
     var frueh = d.stunde >= 18 && d.stunde < 22 && art !== 'muede';
-    blende(art === 'rad' ? '🚲<br>Du fährst nach Hause …' : art === 'muede' ? '😴<br>Dir fallen die Augen zu.<br><small>Lotte bringt dich ins Bett.</small>' : art === 'lotte' ? '🌙<br>Pssst … gute Nacht!<br><small>💤 Der Mond schaut ins Zimmer. 💤</small>' : '🌙<br>Gute Nacht!<br><small>💤 💤 💤</small>', true);
+    blende(art === 'rad' ? '🚲<br>Du fährst nach Hause …' : art === 'muede' ? '😴<br>Dir fallen die Augen zu.<br><small>Lotte bringt dich ins Bett.</small>' : art === 'heu' ? '🌙<br>Gute Nacht im Heu!<br><small>💤 Unten schnauben die Pferde. 💤</small>' : art === 'lotte' ? '🌙<br>Pssst … gute Nacht!<br><small>💤 Der Mond schaut ins Zimmer. 💤</small>' : '🌙<br>Gute Nacht!<br><small>💤 💤 💤</small>', true);
     [392, 330, 262].forEach(function (f, i) { KERN.ton(f, 0.5, 'sine', 0.12, i * 0.35); });
     setTimeout(function () {
       var n = neuerTag(), gestern = n.gestern, anzahl = n.anzahl, heim = n.heim, fohlenNacht = n.fohlenNacht;
       if (frueh) d.muenzen += 3;
-      if (art === 'rad') { window.RAD.zumStaender(); S.x = RAD[0] - 1.2; S.z = RAD[1] + 1.5; S.kurs = Math.PI; } else if (art === 'lotte') { HAEUSER.steige('bauer', 1); S.x = 48.5; S.z = -21.6; S.kurs = 0; } else { S.x = BETT[0] + 0.4; S.z = BETT[1] + 1.3; S.kurs = 0; }
+      if (art === 'rad') { window.RAD.zumStaender(); S.x = RAD[0] - 1.2; S.z = RAD[1] + 1.5; S.kurs = Math.PI; } else if (art === 'lotte') { HAEUSER.steige('bauer', 1); S.x = 48.5; S.z = -21.6; S.kurs = 0; } else if (art === 'heu') HEUHOTEL.wache(); else { S.x = BETT[0] + 0.4; S.z = BETT[1] + 1.3; S.kurs = 0; }
       letzteStunde = 7;
       STAND.speichere();
       blende(null, false);
@@ -117,8 +117,8 @@ var HOFTAG = (function () {
       setTimeout(function () {
         schlaeft = false;
         C.karte('<div class="klein">' + KALENDER.text() + ' · 7:00 Uhr · ' + WETTER.NAME[d.wetter] + '</div><h2>☀️ Guten Morgen!</h2>' +
-          '<div class="details">' + (art === 'rad' ? 'Du bist wieder auf dem Hof.' : art === 'lotte' ? 'Du wachst in Lottes Zimmer auf. Unten in der Küche duftet es nach <b>Pfannkuchen</b>! Um 8 Uhr gibt es Frühstück.<br>' : 'Du hast gut geschlafen.') + ' Gestern hast du <b>' + gestern + ' von ' + anzahl + '</b> Aufgaben geschafft.' +
-          (heim.length ? '<br>Lotte hat ' + heim.join(' und ') + ' in den Stall gebracht.' : '') + (art === 'lotte' ? '<br><b>+4 🪙</b> und ein ❤️ von Lotte für die Party.' : '') + (frueh ? '<br><b>+3 🪙</b> fürs frühe Schlafengehen.' : '') +
+          '<div class="details">' + (art === 'rad' ? 'Du bist wieder auf dem Hof.' : art === 'lotte' ? 'Du wachst in Lottes Zimmer auf. Unten in der Küche duftet es nach <b>Pfannkuchen</b>! Um 8 Uhr gibt es Frühstück.<br>' : art === 'heu' ? 'Du wachst oben im Heu auf. ' + (d.wetter === 'regen' ? 'Der Regen trommelt leise aufs Dach' : 'Durch das Dachfenster kommt das erste Licht') + ', unter dir kauen die Pferde, und du hast überall Halme im Haar.' : 'Du hast gut geschlafen.') + ' Gestern hast du <b>' + gestern + ' von ' + anzahl + '</b> Aufgaben geschafft.' +
+          (heim.length ? '<br>Lotte hat ' + heim.join(' und ') + ' in den Stall gebracht.' : '') + (art === 'lotte' ? '<br><b>+4 🪙</b> und ein ❤️ von Lotte für die Party.' : art === 'heu' ? '<br><b>+' + HEUHOTEL.LOHN + ' 🪙</b> und ein ❤️ von Lotte für die Nacht im Heuhotel.' : '') + (frueh ? '<br><b>+3 🪙</b> fürs frühe Schlafengehen.' : '') +
           '<br>Die Pferde haben Hunger, und die Boxen müssen gemistet werden.' + fohlenNacht + '</div>' + KALENDERSEITEN.rueckblick() + '<h3 style="margin:8px 0 0;color:#7a3b12">📋 Deine Aufgaben heute</h3>' + aufgabenHtml(),
           [{ text: 'Weiter: Was machst du heute?', aktion: function () { KALENDERSEITEN.morgen(function (h, k) { C.karte(h, k, true); }, C.frei); } }], true);
       }, 1300);
@@ -928,7 +928,7 @@ var HOFTAG = (function () {
     // der Abend kommt
     if (letzteStunde !== null && !schlaeft) {
       if (letzteStunde < 20 && h >= 20) KERN.meldung('🌆 Es wird Abend', 'knapp');
-      if (letzteStunde < 21 && h >= 21) { KERN.meldung('🌙 Es ist Nacht. Zeit fürs Bett!', 'knapp'); KERN.ton(330, 0.4, 'sine', 0.14); KERN.ton(262, 0.6, 'sine', 0.14, 0.35); }
+      if (letzteStunde < 21 && h >= 21 && !HEUHOTEL.offen()) { KERN.meldung('🌙 Es ist Nacht. Zeit fürs Bett!', 'knapp'); KERN.ton(330, 0.4, 'sine', 0.14); KERN.ton(262, 0.6, 'sine', 0.14, 0.35); }
       if (h >= 23.95) schlafe('muede');
     }
     letzteStunde = h;

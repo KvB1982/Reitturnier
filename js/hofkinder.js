@@ -442,11 +442,11 @@ var HOFKINDER = (function () {
       P = K.pferd;
       // Gruß, wenn die Spielerin vorbeikommt
       K.gruss -= dt;
-      if (K.gruss <= -7 && !K.reitet && K.lage !== 'fort' && Math.hypot(H.S.x - K.x, H.S.z - K.z) < 2.6) {
+      if (K.gruss <= -7 && !HEUHOTEL.oben() && !K.reitet && K.lage !== 'fort' && Math.hypot(H.S.x - K.x, H.S.z - K.z) < 2.6) {
         K.gruss = 3; sag(K, K.spruch);
         if (K.lage === 'frei' && K.laeuft === 0) f.setzePose('winken');
       }
-      if (K.blase) { K.blasZeit -= dt; K.blase.visible = K.blasZeit > 0; }
+      if (K.blase) { K.blasZeit -= dt; K.blase.visible = K.blasZeit > 0 && !HEUHOTEL.istOben(); }
       if (K.reitet) { f.bewege(dt); K.strick.visible = false; return; }
       if (K.laeuft > 0 && K.gruss <= 0) f.setzePose(K.lage === 'hand' ? 'fuehren' : 'steh');
       f.gehe(K.phase, K.laeuft);

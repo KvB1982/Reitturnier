@@ -25,7 +25,7 @@ var ZEIT = (function () {
     // Beim Ankommen und Abfahren muss die Uhr weiterlaufen, sonst käme der Bus nie
     var was = FERIEN.lage();
     if (was !== 'tag' && was !== 'regen' && was !== 'essen' && was !== 'reiten') return false;
-    return FERIEN.kinder().some(function (G) { return G && G.da && !HAEUSER.verdeckt(G.x, G.z) && Math.hypot(G.x - S.x, G.z - S.z) < KINDER_NAH; });
+    return FERIEN.kinder().some(function (G) { return G && G.da && !(G.heu && !HEUHOTEL.istOben()) && !HAEUSER.verdeckt(G.x, G.z) && Math.hypot(G.x - S.x, G.z - S.z) < KINDER_NAH; });
   }
   function gemuetlich() {
     var S = spielerin(), modus = WELTEN.hof.modus();

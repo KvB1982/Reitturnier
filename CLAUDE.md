@@ -224,10 +224,20 @@ Kristian: „Gemüse und Obst pflanzen, gießen und ernten und einlagern in Rega
 - **Garten `js/garten.js` (`GARTEN`)**: sechs Hochbeete (`BEETE_ORT`), `PFLANZEN` (wie viele Nächte, wie viel, wie oft ziehen). Gegossenes wächst über Nacht eine Stufe, Regen gießt mit, Vergessenes wartet einfach. Samen für Erdbeere, Tomate, Mais, Kürbis kauft man auf dem Markt. Apfelbäume: Sorte 8 `apfelOhne` in `js/baeume.js`, die Äpfel hängt `GARTEN.setzeBaeume` auf; untere pflücken, obere schütteln und mit dem Korb fangen, nach `APFEL_PAUSE` 2 Tagen neue. Bildchen 🌱 💧 🧺 über den Beeten.
 - **Marktstand `js/marktstand.js` (`MARKTSTAND`)**: baut alle Stände (eine Form je Dorf) und macht das Einkaufen. **Eine neue Ware ist ein Eintrag in `AUSLAGE`**; was besondere Waren bewirken, steht in `wirkung` in `js/dorfleben.js`. Bezahlt wird mit Münzen 1, 2, 5 auf dem Teller, zu viel gibt es zurück, „Passend geben“ macht es von selbst. Vom Pferd steigt man dafür ab. Mit Möhren oder Äpfeln im Korb kann man draußen sein Pferd füttern.
 - **Dorfplätze sind jetzt eben** (`EBEN` in `js/land.js`): In Eichfelde lag der Platz an einem Hang von fast fünf Metern, der Stand der Sattlerin steckte im Berg.
-- **Neues vorstellen**: ein Eintrag in `NEUES` in `js/hof.js` (statt `neuigkeiten10`), gemerkt in `STAND.daten.neues`. Tests brauchen `neues: { garten: true }`.
+- **Neues vorstellen**: ein Eintrag in `NEUES` in `js/hof.js` (statt `neuigkeiten10`), gemerkt in `STAND.daten.neues`. Tests brauchen `neues: { garten: true, heuhotel: true, geburtstag: true }`.
 - Kalender: `garten` und `aepfel` zum Vornehmen, „Vorräte“ und „Im Gemüsegarten“ unter „Was läuft“.
 - Ausprobieren: `GARTEN.test`, `KELLER.test`, `MARKTSTAND.test`, `VORRAT.rein('moehre', 5)`.
 - Geprüft im Test-Browser: jeder Ablauf von Anfang bis Ende, mit nachgemachtem Finger (antippen, ziehen, gießen, Korb schieben, einkaufen) im iPad-Format, iPhone quer und hochkant, Standbilder aller Stände. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, Klang. Alle neuen Sätze nur als Text, alle Zahlen geschätzt.
+
+## Heuhotel über dem großen Stall (seit 29.12.2026, `js/heuhotel.js`, `HEUHOTEL`)
+
+Kristian: „Im Spiel ist bei den Ferienkindern die Rede vom Übernachten im Heuhotel, das gibt es auf dem Hof aber gar nicht - bitte einbauen, evtl. über dem großen Stall.“
+
+- Am Ostende der Stallgasse steht eine Leiter (`LEITER`), oben ist der Heuboden (`Y` = 3,06 m über dem Hof, das einzige begehbare Obergeschoss, das wirklich höher liegt). `istOben()` = Spielerin ist oben; dann sagen `hoehe`, `grenze`, `sicht` und `aktionen` in `js/hof.js`, was dort gilt, und nichts von unten ist zu bedienen. **Alle Dinge oben haben feste Kästen in `FEST`; ein neues Möbel gehört auch dort hinein.** Wer den Hof verlässt oder ihn von draußen sieht, steht wieder unten (`steige(false)`).
+- Oben: ins Heu springen, aus der Luke über den Hof schauen, fünf Schlafsäcke auf Heubetten (`BETTEN`: drei für die Ferienkinder, Lotte, ihr).
+- **Nacht mit Lotte** (19.4 bis 23.4 Uhr, Modus `'tisch'`, `A.teil`): `nest` (Heu aufschütteln) → `sack` (Farbe aussuchen) → `horch` (drei Tierstimmen raten, `TOENE`: ein neuer Ton ist eine Zeile dort) → `sterne` (Sternbild Pferd verbinden, `STERNE`) → schlafen. Am Morgen wacht man oben auf, `LOHN` 4 Münzen. Steht im Planer (`TERMINE.neu`, id `heuhotel`) und schließt Nachtwanderung, Party und Zelt am selben Abend aus.
+- **Ferienkinder** schlafen in ihrer zweiten Nacht wirklich dort (`kinderNacht`, `heuNacht` in `js/ferienkinder.js`): Sie klettern hinauf, liegen in den Schlafsäcken, die Gute-Nacht-Geschichte liest man oben vor, morgens kommen sie an der Leiter herunter. Bei Nachtwanderung an diesem Abend legen sie sich danach ins Heu.
+- Ausprobieren: `HEUHOTEL.steige(true)`, `HEUHOTEL.test`. Geprüft im Test-Browser über die Knöpfe und als Standbilder: hinauf und hinunter, springen, Luke, ganze Nacht (iPad quer und hoch), Nacht und Morgen der Ferienkinder, `tools/zeit.mjs`, `tools/rauch.mjs`. **Nicht geprüft:** echtes iPad, von Hand gespielt, flüssige Bewegung, Klang der Tierstimmen. Alle Sätze nur als Text. Zahlen geschätzt.
 
 ## Testen
 
