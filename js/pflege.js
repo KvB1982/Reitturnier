@@ -37,7 +37,7 @@ var PFLEGE = (function () {
     var r = wurf.ray;
     if (r.direction.y > -0.01) return null;
     var t = -r.origin.y / r.direction.y;
-    return v2.copy(r.direction).multiplyScalar(t).add(r.origin);
+    return v2.copy(r.direction).multiplyScalar(t).add(r.origin);      // js/hengsthof.js putzt nur draußen: dort braucht man den Boden nicht
   }
 
   function sichtSeite() { return box.v * Math.sin(P.kurs) >= 0 ? 1 : -1; }      // welche Seite des Pferdes schaut zur Kamera?
@@ -78,13 +78,14 @@ var PFLEGE = (function () {
     waehle('schlauch');
     if (P.st.schmutz < 0.1) waehle(P.st.hufe > 0.2 ? 'hufe' : aussen ? 'striegel' : P.st.mist > 0.1 ? 'mist' : P.st.stroh < 0.7 ? 'stroh' : 'striegel');
   }
+  function boden() { return hof.bodenY || 0; }      // auf dem Hof ist der Boden bei 0, im Gestüt (js/hengsthof.js) liegt er höher
   function stelleKamera() {
     var hochkant = window.innerWidth < window.innerHeight;
     var ab = hochkant ? 2.9 : 1.9;
     // etwas weiter zurück und höher als früher: So passt das ganze Pferd mit Kopf ins Bild
     hof.setzeKamera({
-      pos: new THREE.Vector3(box.xc, hochkant ? 3.0 : 2.55, box.zVorn - box.v * ab),
-      blick: new THREE.Vector3(box.xc, 1.05, P.z - box.v * 0.4)
+      pos: new THREE.Vector3(box.xc, (hochkant ? 3.0 : 2.55) + boden(), box.zVorn - box.v * ab),
+      blick: new THREE.Vector3(box.xc, 1.05 + boden(), P.z - box.v * 0.4)
     });
   }
 
@@ -95,6 +96,7 @@ var PFLEGE = (function () {
       { id: 'mist', bild: '🧹', text: 'Ausmisten' }, { id: 'stroh', bild: '🌾', text: 'Einstreuen' },
       { id: 'schmuck', bild: '🎀', text: 'Schmücken' }, { id: 'halfter', bild: '🐴', text: 'Mitnehmen', klasse: 'los' }, { id: 'ende', bild: '✔️', text: 'Fertig' }
     ];
+    if (hof.ohneSchmuck) liste = liste.filter(function (w) { return w.id !== 'schmuck'; }).map(function (w) { return w.id === 'halfter' ? { id: 'halfter', bild: '✔️', text: 'Fertig', klasse: 'los' } : w; });      // die Hengste im Gestüt
     if (aussen) liste = liste.filter(function (w) { return w.id !== 'mist' && w.id !== 'stroh' && w.id !== 'ende'; });
     liste.forEach(function (w) {
       w.tun = function () {
@@ -290,7 +292,7 @@ var PFLEGE = (function () {
     var bx = aktiv ? zielP.x : P.x + fx * laengs, bz = aktiv ? zielP.z : P.z + fz * laengs;
     var soll = Math.atan2(bx - S.x, bz - S.z), diff = Math.atan2(Math.sin(soll - S.kurs), Math.cos(soll - S.kurs));
     S.kurs += diff * Math.min(1, dt * 8);
-    f.wurzel.position.set(S.x, 0, S.z); f.wurzel.rotation.y = S.kurs;
+    f.wurzel.position.set(S.x, boden(), S.z); f.wurzel.rotation.y = S.kurs;
     if (werkzeug === 'mist' || werkzeug === 'stroh') f.setzePose('schaufeln');
     else if (aktiv && werkzeug === 'hufe') armAuf(f, zielP, 0.08, { rumpf: [0.75, 0, 0], beinL: [-0.6, 0, 0], knieL: [0.9, 0, 0], beinR: [-0.3, 0, 0], knieR: [0.6, 0, 0], hoch: 0.66 });
     else if (aktiv) armAuf(f, zielP, werkzeug === 'schlauch' ? 0.12 : 0.07);
@@ -301,7 +303,7 @@ var PFLEGE = (function () {
       var hx = aussen ? P.x - fx * 2.5 + nx * 2.5 : box.xc - 1.7, hz = aussen ? P.z - fz * 2.5 + nz * 2.5 : box.zVorn, pos = schlauchLinie.geometry.attributes.position;
       for (var i = 0; i < 10; i++) {
         var t = i / 9;
-        pos.setXYZ(i, v.x + (hx - v.x) * t, Math.max(0.03, v.y * (1 - t) * (1 - t)), v.z + (hz - v.z) * t);
+        pos.setXYZ(i, v.x + (hx - v.x) * t, Math.max(0.03 + boden(), boden() + (v.y - boden()) * (1 - t) * (1 - t)), v.z + (hz - v.z) * t);
       }
       pos.needsUpdate = true;
     }
@@ -338,7 +340,7 @@ var PFLEGE = (function () {
       r.netz.visible = werkzeug === 'hufe';
       if (!r.netz.visible || !r.knochen) return;
       r.knochen.getWorldPosition(r.netz.position);
-      r.netz.position.y = 0.12;
+      r.netz.position.y = 0.12 + boden();
       r.netz.quaternion.copy(hof.kamera.quaternion);
       r.netz.material.color.setHex(r.rest > 0 ? 0xe5412d : 0x1faa3c);
       r.netz.scale.setScalar(r.rest > 0 ? 1 + Math.sin(zeit * 6) * 0.1 : 0.8);

@@ -1376,6 +1376,7 @@ WELTEN.ausritt = (function () {
       for (i = 0; i < zelle.length; i++) { t = zelle[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
     }
     kastenGrenze(r, rad);
+    HENGSTHOF.grenze(r, rad);                             // Zäune, Wände und Tore im Gestüt (js/hengsthof.js)
     huetteGrenze(r, r.radius ? r.radius : 1.0);           // Pferde (ohne radius) sind zu breit für die Hüttentür
     for (i = 0; i < kreise.length; i++) { t = kreise[i]; dx = r.x - t[0]; dz = r.z - t[1]; e = Math.hypot(dx, dz); min = t[2] + rad; if (e < min && e > 0.001) { r.x = t[0] + dx / e * min; r.z = t[1] + dz / e * min; } }
     var kf = FELDER[4];                                  // Zaun der Kuhweide
@@ -1429,7 +1430,7 @@ WELTEN.ausritt = (function () {
     var dx = x - STEG.x, dz = z - STEG.z, c = Math.cos(STEG.w), s2 = Math.sin(STEG.w), lx = dx * c - dz * s2, lz = dx * s2 + dz * c;
     return Math.abs(lx) < 0.85 && lz > -0.8 && lz < 9.2 ? lz : null;
   }
-  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z); }
+  function fussHoehe(x, z) { return aufSteg(x, z) !== null ? Math.max(0.12, boden(x, z)) : hoehe(x, z) + HENGSTHOF.bodenY(x, z); }
 
   // ---------- Aufsteigen, Absteigen, Führen, Pferd wechseln ----------
   function setzAuf(fig, tier) {
@@ -1883,6 +1884,7 @@ WELTEN.ausritt = (function () {
     if (modus === 'ritt') lenk = reite(dt);
     else if (modus === 'fuss') zuFuss(dt);
     else { M.wunsch = 0; M.eigen = 0; }
+    if (WETTER.stunde && HENGSTHOF.uhr()) gsZeit += dt * HENGSTHOF.uhr();      // diese Zeit ist auf der Uhr schon vergangen
     // durchs Hoftor oder die Zufahrt hinein: dann ist man ohne Pause wieder auf dem Hof
     if ((modus === 'ritt' || modus === 'fuss') && opt.hof && !nacht && dauer > 2) {
       // seit 02.12.2026 von allen Seiten: Wer 1,5 m über die Hofgrenze geht oder reitet, ist auf dem Hof (an derselben Stelle)
@@ -1943,7 +1945,10 @@ WELTEN.ausritt = (function () {
       // K = um wen die Kamera kreist: zu Fuß die Spielerin, beim freien Reiten das Pferd (dieselbe Kamera, kein Wechsel beim Auf- und Absteigen)
       var K = zuF ? { x: I.x, z: I.z, y: ich.wurzel.position.y, kurs: I.kurs, tempo: I.tempo, d: I.sitzt ? 5.5 : I.rad || I.kanu ? 9 : 7.5, hoch: 1.1 } : { x: M.x, z: M.z, y: M.y, kurs: M.kurs, tempo: M.tempo, d: 10.5, hoch: 1.7 };
       var c = Math.cos(0.5), kd = K.d, iy = K.y, BL = zuF && I.sitzt && I.sitzt.blick, blickHoch = K.hoch;
-      if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
+      if (HENGSTHOF.reitet()) K.y = iy = HENGSTHOF.hoch();
+      var KF = HENGSTHOF.kamera();              // beim Putzen steht die Kamera fest
+      if (KF) { kamera.position.lerp(KF.pos, 1 - Math.exp(-6 * dt)); kamBlick.lerp(KF.blick, 1 - Math.exp(-8 * dt)); kamera.lookAt(kamBlick); }
+      else if (BL) {                     // oben auf dem Turm oder Hochsitz: man schaut selbst hinaus
         if (BL.dreh) BL.w += dt * 0.09;
         var bw = BL.w + (BL.dreh ? 0 : Math.sin(zeit * 0.22) * 0.55);
         kamera.position.set(BL.x, BL.y, BL.z); kamBlick.set(BL.x + Math.sin(bw) * 60, BL.y - BL.tief, BL.z + Math.cos(bw) * 60); kamera.lookAt(kamBlick);
@@ -1969,7 +1974,7 @@ WELTEN.ausritt = (function () {
         kamZiel.set(K.x + Math.sin(kamW) * kc * kd2, iy + 0.5 + Math.sin(ke) * kd2, K.z + Math.cos(kamW) * kc * kd2);
         blickHoch = K.hoch * (1 - nh) + (0.5 + Math.max(0, 0.6 - ke) * 2.2) * nh + Math.max(0, 0.6 - ke) * 1.2 * (1 - nh);
       }
-      if (!BL) {
+      if (!BL && !KF) {
         kamZiel.y = Math.max(kamZiel.y, hoehe(kamZiel.x, kamZiel.z) + 1.2);
         kamera.position.lerp(kamZiel, 1 - Math.exp(-(4 + 2 * kamNah) * dt));
         kamBlick.lerp(hv.set(K.x, iy + blickHoch, K.z), 1 - Math.exp(-6 * dt));
@@ -1999,7 +2004,8 @@ WELTEN.ausritt = (function () {
     var px = anzFuss ? I.x : M.x, pz = anzFuss ? I.z : M.z, hofWeit = Math.hypot(px, pz + 124);
     var blick = modus === 'fuss' || wieHof ? kamW + Math.PI : M.kurs, rel = Math.round(winkel(Math.atan2(-px, -124 - pz) - blick) / (Math.PI / 4));
     var pfeil = { '0': '⬆️', '1': '↖️', '2': '⬅️', '3': '↙️', '4': '⬇️', '-4': '⬇️', '-1': '↗️', '-2': '➡️', '-3': '↘️' }[rel];
-    KERN.setzeHud((AR && AR.kachel ? AR.kachel : REITEN.kachel('Entdeckt', '⭐ ' + Object.keys(gefunden).length + ' / ' + ORTE.length)) + REITEN.kachel('Tiere', '🔭 ' + Object.keys(gesehen).length + ' / ' + Object.keys(TIERNAMEN).length) +
+    var GH = HENGSTHOF.hud();                             // im Gestüt zählen die Aufgaben dort
+    if (!HENGSTHOF.pflegt()) KERN.setzeHud(GH ? GH + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()) : (AR && AR.kachel ? AR.kachel : REITEN.kachel('Entdeckt', '⭐ ' + Object.keys(gefunden).length + ' / ' + ORTE.length)) + REITEN.kachel('Tiere', '🔭 ' + Object.keys(gesehen).length + ' / ' + Object.keys(TIERNAMEN).length) +
       REITEN.kachel(anzFuss ? 'Unterwegs' : mein ? KERN.esc(mein.name) : 'Gang', anzFuss ? (fuehrt ? '🐴 führen' : '🥾 zu Fuß') : REITEN.GANG_NAME[M.gang]) +
       (slalom ? REITEN.kachel('Slalom', slalom.t.toFixed(1) + ' s') : REITEN.kachel('Zum Hof', pfeil + ' ' + Math.round(hofWeit / 10) * 10 + ' m')) + REITEN.kachel(WETTER.uhr() + ' Uhr', WETTER.text()));
     bewegeSturm(dt);
@@ -2189,7 +2195,15 @@ WELTEN.ausritt = (function () {
     if (I.rad) { radeln(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); return; }
     kanuSchritt(dt);
     if (I.kanu) { paddeln(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st); return; }
-    I.tempo += (st * (fuehrt ? 3.4 : 4.6) - I.tempo) * Math.min(1, dt * 10);
+    // Im Gestüt gerade beim Reiten, Longieren oder Putzen eines Hengstes? Dann macht das js/hengsthof.js
+    if (HENGSTHOF.besetzt()) {
+      var GP = HENGSTHOF.spiel(dt, st > 0.05 ? ex / st : 0, st > 0.05 ? ez / st : 0, st, zeit);
+      aktuell = GP.aktion; zweitListe = GP.zweit;
+      if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(HENGSTHOF.hinweis());
+      return;
+    }
+    var hengst = HENGSTHOF.anHand();
+    I.tempo += (st * (fuehrt || hengst ? 3.4 : 4.6) - I.tempo) * Math.min(1, dt * 10);
     var steg = aufSteg(I.x, I.z), bruecke = aufBruecke(I.x, I.z), wasserTief = WASSER - boden(I.x, I.z), imWasser = wasserTief > 0.05 && steg === null && !bruecke;
     if (st > 0.05) {
       var ziel = Math.atan2(ex, ez);
@@ -2203,7 +2217,7 @@ WELTEN.ausritt = (function () {
     }
     var iy = fussHoehe(I.x, I.z);
     ich.gehe(I.phase, Math.min(1, I.tempo / 3.5));
-    if (!I.pose && !I.sitzt) ich.setzePose(fuehrt ? 'fuehren' : 'steh');
+    if (!I.pose && !I.sitzt) ich.setzePose(fuehrt || hengst ? 'fuehren' : HENGSTHOF.traegt() ? 'tragen' : 'steh');
     ich.bewege(dt);
     ich.wurzel.position.set(I.x, iy, I.z); ich.wurzel.rotation.y = I.kurs;
     var drin = inHuette(I.x, I.z);
@@ -2234,15 +2248,17 @@ WELTEN.ausritt = (function () {
     var amPferd = mitPferd && Math.hypot(I.x - M.x, I.z - M.z) < 2.7, amAnderen = mitFreundin && Math.hypot(I.x - F.x, I.z - F.z) < 2.6;
     var zumSee = [SEE[0] - I.x, SEE[1] - I.z], ul = Math.hypot(zumSee[0], zumSee[1]) || 1, ufer = boden(I.x + zumSee[0] / ul * 4, I.z + zumSee[1] / ul * 4) < WASSER - 0.05 && ul < 60;
     var amBach = !ufer && fluss.abstand(I.x, I.z, 9) < 8 && !bruecke;
+    var GS = nacht ? null : HENGSTHOF.fuss(dt, I), imGestuet = GS && HENGSTHOF.hier();
     if (I.sitzt && I.sitzt.blick) aktuell = { text: '⬇️ Wieder hinuntersteigen', tun: aufstehen };
     else if (I.sitzt && I.sitzt.feuer && feuerAn && I.poseZeit <= 0) { aktuell = { text: '🌭 Stockbrot backen', tun: stockbrot }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
     else if (I.sitzt && I.sitzt.tee && I.poseZeit <= 0) { aktuell = { text: '☕ Tee trinken', tun: teeTrinken }; zweitListe.push({ text: '🧍 Aufstehen', tun: aufstehen }); }
     else if (I.sitzt) aktuell = I.sitzt.decke && I.poseZeit <= 0 && !getan.satt ? { text: '🍰 Picknick essen', tun: function () { picknick(); getan.essen = (getan.essen || 0) + 1; if (getan.essen >= 3) getan.satt = true; } } : I.poseZeit <= 0 ? { text: '🧍 Aufstehen', tun: aufstehen } : null;
     else if (I.poseZeit > 0 && I.pose !== 'angeln') aktuell = null;
     else if (angel) aktuell = { text: angel.phase === 'biss' ? '🎣 Ziehen!' : '🎣 Angel einholen', tun: angle };
+    else if (GS && GS.aktion) aktuell = GS.aktion;
     else if (!nacht && !wieHof && I.z < -116 && Math.abs(I.x) < 9 && dauer > 8) aktuell = { text: '🏡 Nach Hause gehen', tun: nachHause };
-    else if (amPferd && !imWasser) aktuell = { text: '🐴 Auf ' + mein.name + ' steigen', tun: steigeAuf };
-    else if (amAnderen && mitPferd) aktuell = { text: '🔄 Auf ' + ihr.name + ' umsteigen', tun: function () { tausche(); steigeAuf(); } };
+    else if (amPferd && !imWasser && !hengst) aktuell = { text: '🐴 Auf ' + mein.name + ' steigen', tun: steigeAuf };
+    else if (amAnderen && mitPferd && !hengst) aktuell = { text: '🔄 Auf ' + ihr.name + ' umsteigen', tun: function () { tausche(); steigeAuf(); } };
     else {
       if (Math.hypot(I.x - TIEFWALD.FEUER.x, I.z - TIEFWALD.FEUER.z) < 1.7) aktuell = tiefwaldAktion();          // direkt an der Feuerstelle
       if (!aktuell) for (i = 0; i < SITZE.length; i++) if (Math.hypot(I.x - SITZE[i].x, I.z - SITZE[i].z) < (SITZE[i].feuer ? 1.4 : 2.4)) aktuell = { text: SITZE[i].text, tun: (function (s) { return function () { setzen(s); }; })(SITZE[i]) };
@@ -2255,20 +2271,21 @@ WELTEN.ausritt = (function () {
       if (!aktuell && !nacht) aktuell = muehlenAktion();
       if (!aktuell && !nacht && !fuehrt && kanuNah()) aktuell = { text: '🛶 Ins Kanu steigen', tun: kanuEin };
       if (!aktuell) aktuell = tiefwaldAktion();
-      if (!aktuell) aktuell = hengstAktion(I.x, I.z, 9);
+      if (!aktuell && !imGestuet) aktuell = hengstAktion(I.x, I.z, 9);
       if (!aktuell && !nacht) aktuell = DORF.aktion(I.x, I.z, true);
       if (!aktuell && !nacht) aktuell = STALLBAU.landAktion(I.x, I.z, true);
     }
-    if (!I.sitzt && !angel && !huetteDrin && !fuehrt && !nacht && I.poseZeit <= 0 && radNah()) zweitListe.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
-    if (mitPferd && !I.sitzt && !angel && !huetteDrin) {
+    if (GS && I.poseZeit <= 0) zweitListe = GS.zweit;
+    if (!I.sitzt && !angel && !huetteDrin && !fuehrt && !hengst && !nacht && I.poseZeit <= 0 && radNah()) zweitListe.unshift({ text: '🚲 Aufs Fahrrad', tun: function () { aufsRad(); } });
+    if (mitPferd && !I.sitzt && !angel && !huetteDrin && !hengst) {
       if (amPferd && !(aktuell && aktuell.tun === steigeAuf)) zweitListe.push({ text: '🐴 Aufsteigen', tun: steigeAuf });      // neben dem Pferd kann man immer aufsteigen
       var AB = !fest && !imWasser && (fuehrt || Math.hypot(I.x - M.x, I.z - M.z) < 7) ? ANBINDEN.naechster(I.x, I.z) : null;      // steht man an einem Baum? Dann kann man hier anbinden
       if (AB) zweitListe.push({ text: '🪢 Anbinden', tun: function () { bindeAn(AB); } });
       if (fest) { if (amPferd) zweitListe.push({ text: '🪢 Losbinden', tun: function () { fuehre(true); } }); }
-      else zweitListe.push(fuehrt ? { text: '🌿 Grasen lassen', tun: function () { fuehre(false); } } : { text: '🐴 Pferd führen', tun: function () { if (Math.hypot(I.x - M.x, I.z - M.z) > 14) { KERN.meldung('Geh erst zu ' + mein.name + ' zurück.', 'knapp'); return; } fuehre(true); } });
-      zweitListe.push({ text: '🔄 Pferd wechseln', tun: waehlePferd });
+      else zweitListe.push(fuehrt ? { text: '🌿 Grasen lassen', tun: function () { fuehre(false); } } : imGestuet && !amPferd ? null : { text: '🐴 Pferd führen', tun: function () { if (Math.hypot(I.x - M.x, I.z - M.z) > 14) { KERN.meldung('Geh erst zu ' + mein.name + ' zurück.', 'knapp'); return; } fuehre(true); } });
+      if (!imGestuet) zweitListe.push({ text: '🔄 Pferd wechseln', tun: waehlePferd });
     }
-    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(mitPferd && !fuehrt && !fest && Math.hypot(I.x - M.x, I.z - M.z) > 30 ? mein.name + ' wartet auf dich. Geh zurück, um aufzusteigen oder ' + mein.name + ' zu führen.' : null);
+    if (redeZeit <= 0 && tippZeit <= 0) setzeHinweis(imGestuet ? HENGSTHOF.hinweis() : mitPferd && !fuehrt && !fest && Math.hypot(I.x - M.x, I.z - M.z) > 30 ? mein.name + ' wartet auf dich. Geh zurück, um aufzusteigen oder ' + mein.name + ' zu führen.' : null);
   }
 
   function nachHause() {
@@ -2290,7 +2307,10 @@ WELTEN.ausritt = (function () {
        { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o = opt; raeumeAuf(); REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id } : null); } }]);
   }
   // ohne Halt zurück auf den Hof (durch das Tor oder über die Zufahrt)
+  var gsZeit = 0;
   function heimDurch(durch) {
+    if (HENGSTHOF.wagenDa()) tippHof = '🚚 Frau Hollmann bringt den Pferdewagen später vorbei.';
+    dauer = Math.max(0, dauer - gsZeit);
     var modus0 = modus;
     if (rennen) beendeRennen(null);
     modus = 'fertig';
@@ -2301,10 +2321,12 @@ WELTEN.ausritt = (function () {
     if (n || apfelZahl || muenzen) KERN.meldung('🏡 Zurück auf dem Hof' + (n ? ' · ⭐ ' + n + ' Orte' : '') + (apfelZahl ? ' · 🍎 ' + apfelZahl : '') + (muenzen ? ' · +' + muenzen + ' 🪙' : ''), 'gut');
     // Ist das Pferd draußen angebunden, bleibt es dort: Der Hof merkt sich Baum und Platz (js/hof.js)
     var angeb = modus0 === 'fuss' && fest ? { baum: fest.baum, x: M.x, z: M.z, kurs: M.kurs, y: M.y } : null;
-    var o = opt; raeumeAuf();
+    var o = opt; raeumeAuf(); if (tippHof) { KERN.meldung(tippHof, 'gut'); tippHof = null; }
     REITEN.heim(o, mitPferd ? { art: 'ausritt', orte: n, pferdId: id, durch: durch, dauer: dauer, fest: angeb } : { durch: durch, dauer: dauer });
   }
+  var tippHof = null;
   function raeumeAuf() {
+    HENGSTHOF.ende(); API.ohneKnueppel = false;
     bindeLos();
     if (I.kanu) { I.kanu = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); }
     if (I.rad) { I.rad = false; ich.setzePose('steh', true); ich.setzeHoehe(0.8, true); ich.wurzel.rotation.z = 0; }        // ob man weiterradelt, weiß der Hof aus „durch.rad“
@@ -2520,6 +2542,14 @@ WELTEN.ausritt = (function () {
       NACHT.ausrittStart({ nacht: nacht, szene: szene, kamera: kamera, hoehe: fussHoehe, boden: boden, wasser: WASSER, grenze: grenze, tipp: function (t, sek) { tipp(t, sek, true); }, sage: function (t, sek) { sage(t, sek, true); }, lohn: lohn, ich: ich,
         sitz: function (s) { I.sitzt = s; I.x = s.x; I.z = s.z; I.kurs = s.kurs; I.tempo = 0; ich.setzePose(s.pose); },
         heim: nachHause, ende: function () { var o3 = opt; raeumeAuf(); REITEN.heim(o3, null); } });
+      gsZeit = 0;
+      HENGSTHOF.start({ landG: landG, szene: szene, kamera: kamera, ich: ich, I: I, tipp: function (t, sek) { tipp(t, sek, true); }, lohn: lohn, setzAuf: setzAuf, setzAb: setzAb, fuehre: fuehre, hinweis: setzeHinweis,
+        pose: pose, zu: function () { KERN.schliesseKarte(); modus = 'fuss'; },
+        karte: function (text, knoepfe) { modus = 'karte'; I.tempo = 0; KERN.setzeAktion(null); REITEN.zweit(null); KERN.zeigeKarte('mitte', text, knoepfe); },
+        putzt: function (an) { API.ohneKnueppel = an; if (an) KERN.stoppeFinger(); }, frei: function () { API.ohneKnueppel = false; I.tempo = 0; ich.setzePose('steh'); },
+        ort: function () { return modus === 'ritt' || (modus !== 'fuss' && !warFuss) ? [M.x, M.z] : [I.x, I.z]; },
+        pferd: function () { return { da: mitPferd, id: mein && mein.id, name: mein && mein.name, x: M.x, z: M.z, fuehrt: fuehrt && modus !== 'ritt', reitet: modus === 'ritt' }; },
+        stellePferd: function (x, z, kurs) { fuehrt = false; M.setze(x, z, kurs); M.eigen = 0; M.wunsch = 0; meins.setzeKopfTief(1); meins.setzeSattel(false); meins.setzeZaum(true, false); } });
       if (WETTER.gewitter() && !AUSREISSER.jagd()) WETTER.setze(null, 'wolken');       // bei der Jagd nach dem Gewitter-Ausreißer bleibt das Unwetter
       // ein Gewitter unterwegs kommt nur ab und zu (seit 01.12.2026 seltener: 15 % statt 40 % der Ausritte, nicht kurz nach dem letzten)
       sturmLauf = null; sturmIn = nacht || AUSREISSER.jagd() || !WETTER.gewitterErlaubt() ? 1e9 : Math.random() < 0.15 ? 110 + Math.random() * 200 : 1e9;
@@ -2554,6 +2584,7 @@ WELTEN.ausritt = (function () {
           else if (dw.rad && !mitPferd) { aufsRad(true); I.tempo = dw.tempo || 0; }
           else I.tempo = dw.tempo || 0;
         }
+        if (opt.gestuet) { I.x = dw.x; I.z = dw.z; I.kurs = dw.kurs; HENGSTHOF.mitWagen(opt.gestuet); }      // mit dem Pferdewagen gekommen (js/fahrt.js)
         return;
       }
       modus = 'karte';
@@ -2571,11 +2602,11 @@ WELTEN.ausritt = (function () {
     vorbauen: function () { if (!gebaut && !baut) baue(); }, gebauteSzene: function () { return gebaut ? szene : null; },
     alsGast: alsGast, gastSchritt: gastSchritt,
     // zu Fuß ist es dieselbe Kamera wie auf dem Hof: zwei Finger, rechte Maustaste, Mausrad
-    zeiger: function (typ, e) { if (modus === 'fuss' || wieHof || typ === 'ende') WELTEN.hof.kamZeiger(typ, e, API); },
+    zeiger: function (typ, e) { if (HENGSTHOF.pflegt()) PFLEGE.zeiger(typ, e); else if (modus === 'fuss' || wieHof || typ === 'ende') WELTEN.hof.kamZeiger(typ, e, API); },
     rad: function (delta) { if (modus === 'fuss' || wieHof) { var HK = WELTEN.hof.kam(); HK.zd *= delta > 0 ? 1.12 : 0.89; WELTEN.hof.kamGrenzen(); } },
-    schritt: schritt, mitNacht: false,
+    schritt: schritt, mitNacht: false, uhr: function () { return HENGSTHOF.uhr(); },
     aktion: function () { if ((modus === 'ritt' || modus === 'fuss') && aktuell) aktuell.tun(); }, tipp: function () {},
-    zurueck: function () { if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
+    zurueck: function () { if (modus === 'fuss' && HENGSTHOF.beende()) return; if ((modus === 'ritt' || modus === 'fuss') && dauer > 5) nachHause(); else { var o = opt; raeumeAuf(); REITEN.heim(o, null); } },
     verlaesst: function () { raeumeAuf(); },
     landkarte: zeigeLandkarte, tasteGedrueckt: function (code) {
       if (code === 'KeyK') zeigeLandkarte();

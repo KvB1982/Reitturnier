@@ -1396,7 +1396,13 @@ WELTEN.hof = (function () {
     MALBILD.aktionen(vor, S, P);                       // Neles Pferdebild (js/malbild.js)
     FERIEN.aktionen(vor, S, P);                        // Zimmer zeigen, Gute-Nacht-Geschichte
     REITSCHULE.aktionen(vor, S, P);                    // Reitstunde rufen, beim Halftern helfen, beginnen
-    FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); });     // mit dem Anhänger zum Gestüt
+    FAHRT.aktionen(vor, S, P, function () { losreiten('fahrt', 'fahrt', {}); }, function () {
+      HOFTAG.loslassen(); trage(null); KERN.schliesseKarte(); modus = 'frei';
+      WELTEN.fahrt.start({ hof: true, pferde: pferde.map(pferdDaten), zurueck: function (erg) {
+        var d = erg && erg.durch; HOFTAG.vergeht(d && typeof d === 'object' ? Math.min(0.5, (erg.dauer || 0) / UHR.sekProStunde) : erg ? 0.5 : 0);
+        API.start({ zurueckVon: d ? 'ausritt' : 'fahrt', durch: d });
+      } });
+    });     // mit dem Anhänger zum Gestüt
     ZUCHT.aktionen(vor, S, P);                         // Stallkalender, Abfohlbox, Geburt, Hoffest
     AUFZUCHT.aktionen(vor, S, P);                      // Übungen mit dem jungen Pferd
     STALLBAU.aktionen(vor, S, P);                      // Baustelle, Einzug, Abholung, Briefkasten (js/stallbau.js)
@@ -1516,7 +1522,7 @@ WELTEN.hof = (function () {
       HOFTAG.vergeht(f); if (richtig) HOFTAG.zaehle('ritt', 1);
       STAND.speichere();
       if (angeb) bindeAn(P, angeb.baum, angeb);
-      API.start({ zurueckVon: ort, durch: erg && erg.durch });
+      API.start({ zurueckVon: ort === 'fahrt' && erg && erg.durch ? 'ausritt' : ort, durch: erg && erg.durch });      // vom Gestüt aus kann man auch zu Fuß oder im Sattel heimkommen
       if (richtig && !angeb) HOFLEBEN.nachRitt(P);          // nur nach einem richtigen Ritt, nicht bei jedem Schritt über den Hofrand
       zeigeZustand(P, true);
       // im Sattel über den Hofrand hereingeritten: dann sitzt man auch auf dem Hof gleich wieder oben
@@ -1934,7 +1940,7 @@ WELTEN.hof = (function () {
       if (S.rad) { S.rad = false; S.figur.setzePose('steh', true); S.figur.setzeHoehe(0.8, true); S.figur.setzeHelm(false); S.figur.wurzel.rotation.z = 0; }
       RAD.setzeFaehrt(false);
       zeigeWerkzeug(null);
-      if (opt.zurueckVon && ORT[opt.zurueckVon] && (S.fuehrt || opt.zurueckVon === 'ausritt')) {
+      if (opt.zurueckVon && ORT[opt.zurueckVon] && (S.fuehrt || opt.zurueckVon === 'ausritt' || opt.zurueckVon === 'fahrt')) {
         var t = ORT[opt.zurueckVon].tor;
         S.x = t[0]; S.z = t[1] - (opt.zurueckVon === 'rennbahn' || opt.zurueckVon === 'gelaende' || opt.zurueckVon === 'ausritt' ? 1.5 : 0);
         if (opt.zurueckVon === 'ausritt') S.kurs = Math.PI;

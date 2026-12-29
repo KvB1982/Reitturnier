@@ -98,9 +98,11 @@ var WETTER = (function () {
   function schritt(dt, welt) {
     var szene = welt.szene, L = szene && szene.userData.licht;
     var aufHof = typeof WELTEN !== 'undefined' && welt === WELTEN.hof;
-    if (aufHof) {
+    // Im Gestüt läuft die Uhr auch weiter (js/hengsthof.js); sonst steht sie draußen still
+    var gast = !aufHof && welt.uhr ? welt.uhr() : 0;
+    if (aufHof || gast > 0) {
       // um Mitternacht bleibt die Uhr stehen: dann wird geschlafen (siehe hoftag.js)
-      var neu = Math.min(23.99, d.stunde + ZEIT.stunden(dt)), weiter = neu - d.stunde;
+      var neu = Math.min(23.99, d.stunde + (aufHof ? ZEIT.stunden(dt) : dt / UHR.sekProStunde * gast)), weiter = neu - d.stunde;
       d.wach = (d.wach || 0) + weiter;      // die Uhr für Hunger, Schmutz und Wachsen (siehe KALENDER in stand.js)
       d.stunde = neu;
       var nass = d.wetter === 'regen' || d.wetter === 'gewitter';

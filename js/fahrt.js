@@ -7,8 +7,9 @@
 //     man auf der Karte (Navi in js/autofahren.js). In Kurven langsam und nicht scharf bremsen,
 //     sonst wird das Pferd im Anhänger unruhig („Ruhe im Anhänger“).
 //     Wie im Rennspiel: Kamera hinter dem Auto oder im Auto, Lenken durch Neigen, Pedale.
-//  3. Gestüt: Frau Hollmann begrüßt dich, drei Hengste stehen auf ihren Koppeln.
+//  3. Gestüt: aussteigen und frei herumlaufen. Das spielt in js/hengsthof.js (in der Landschaft vom Ausritt).
 //  4. Pferd wieder einladen und heimfahren.
+//  Man kann auch ohne Pferd fahren: Dann fallen Verladen und „Ruhe im Anhänger“ weg.
 //  Auf dem Hof stehen Wagen und Anhänger östlich der Zufahrt (FAHRT.baueHof, FAHRT.aktionen).
 // ============================================================
 var FAHRT = (function () {
@@ -46,7 +47,6 @@ var FAHRT = (function () {
   var MUT_SCHWELLE = 0.45;           // unter so viel Angst geht das Pferd einen Schritt
   var SCHRITTE = [6.4, 5.0, 3.6, 2.2, 0.8, -2.1];    // Abstand des Pferdes hinter dem Anhänger (negativ = drinnen)
   var RAMPE_LANG = 1.6, RAMPE_HOCH = 0.45;
-  var VON_ZAUN = 3;                  // so nah muss man an ein Koppeltor heran
 
   // Die Hengste des Gestüts (Teil 2 sucht hier den Vater für das Fohlen aus)
   var HENGSTE = [
@@ -77,7 +77,7 @@ var FAHRT = (function () {
   var hofGespann = [];                              // Wagen und Anhänger, die auf dem Hof parken (unsichtbar, solange man damit fährt)
   var landG = null, strassen = [], navi = null, route = null, routeZeit = 0, ans = null;
   var kamArt = 'hinten', cockpit, huelle, lenkrad, tacho;
-  var wagen, anhaenger, rampe, pferd, ich, leiterin, hengste = [], schildHollmann;
+  var wagen, anhaenger, rampe, pferd, ich;
   var C = { x: 0, z: 0, y: 0, kurs: 0, v: 0, lenk: 0, neben: 0, art: 'strasse', name: '', steig: 0, wiege: 0, nick: 0, a: 0 };   // lenk: -1 … 1, plus = links
   var kamKurs = 0, spurPfeile = null, abbiegePfeil = null, naviZeit = 0, FOV = 55;
   var T = { kurs: 0, wackel: 0 };
@@ -85,8 +85,8 @@ var FAHRT = (function () {
   var V = null;                                     // Verladen: { schritt, angst, laeuft, von, nach, t, gelobt, seit, streichelZeit }
   var I = { x: 0, z: 0, kurs: 0, tempo: 0, phase: 0 };   // die Spielerin zu Fuß
   var kamW = 0, kamZiel = new THREE.Vector3(), kamBlick = new THREE.Vector3(), hv = new THREE.Vector3();
-  var hinweisAlt = null, aktuell = null, steuerGezeigt = false, gesehenHeute = {};
-  var PF = { x: 263, z: 711, kurs: 0, phase: 0 };   // das eigene Pferd im Gästepaddock
+  var hinweisAlt = null, steuerGezeigt = false;
+  var PF = { phase: 0 };                            // Schrittphase vom Pferd beim Verladen
 
   function esc(t) { return KERN.esc(t); }
   function winkel(w) { while (w > Math.PI) w -= 2 * Math.PI; while (w < -Math.PI) w += 2 * Math.PI; return w; }
@@ -143,8 +143,8 @@ var FAHRT = (function () {
     szene = new THREE.Scene();
     sonne = BAU.licht(szene, { schatten: 40, nebelNah: 140, nebelFern: 620, himmel: 0xa9d8f2 });
     kamera = REITEN.neueKamera(); kamera.far = 3400; kamera.updateProjectionMatrix();
-    // das ganze Land, verschoben (das Gestüt baut diese Welt selbst mit allen Einzelheiten)
-    landG = LAND.baue(szene, { dx: O.x, dy: -0.5, dz: O.z, ohne: [LAND.Q, LAND.HOFR], hof: true, gestuet: false,
+    // das ganze Land, verschoben (mit dem Gestüt aus js/hengsthof.js)
+    landG = LAND.baue(szene, { dx: O.x, dy: -0.5, dz: O.z, ohne: [LAND.Q, LAND.HOFR], hof: true, gestuetKreise: true,
       sperre: function (x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); },
       baum: function (x, z, r) { var q = hier(x, z); hindernis(q.x, q.z, r); } });
     WELTEN.ausritt.fernbild(szene, { dx: O.x, dy: -0.5, dz: O.z });
@@ -156,7 +156,6 @@ var FAHRT = (function () {
     strassen.push(aus);
     navi = AUTO.netz(strassen.map(function (S) { return { name: S.name, p: S.p }; }));
     baueHofEnde();
-    baueGestuet();
     baueGespann();
     baueWeg();
     // die Spielerin zu Fuß
@@ -175,76 +174,6 @@ var FAHRT = (function () {
     [[-2, -177, 9], [13, -194.5, 4.6], [40.5, -199, 5], [47.5, -199, 5], [44, -176, 5]].forEach(function (h) { sperre(h[0], h[1], h[2]); });      // Stall, Wohnhaus, Bauernhaus (zwei Kreise), Gästehaus
     var s2 = BAU.wegweiser('🐴 ' + GESTUET + ' →', { hoehe: 0.7, fuss: 1.5 }), q2 = hier(48, -216);
     s2.position.set(q2.x, hoeheBei(q2.x, q2.z), q2.z); s2.rotation.y = -Math.PI / 2; szene.add(s2);
-  }
-
-  function koppel(r, torSeite, torBei) {
-    var x0 = r[0], z0 = r[1], x1 = r[2], z1 = r[3], teile = [];
-    var ecken = { n: [[x0, z0], [x1, z0]], s: [[x0, z1], [x1, z1]], w: [[x0, z0], [x0, z1]], o: [[x1, z0], [x1, z1]] };
-    ['n', 's', 'w', 'o'].forEach(function (k) {
-      var a = ecken[k][0], b = ecken[k][1];
-      if (k === torSeite) {
-        if (k === 'w' || k === 'o') { teile.push([a, [a[0], torBei - 1.6]], [[a[0], torBei + 1.6], b]); }
-        else { teile.push([a, [torBei - 1.6, a[1]]], [[torBei + 1.6, a[1]], b]); }
-      } else teile.push([a, b]);
-    });
-    teile.forEach(function (t) { szene.add(BAU.zaun(t, { hoehe: 1.35, farbe: 0xf4f1e8 })); });
-    NATUR.saum(szene, x0, z0, x1, z1, 0x8fbe55, 0.03, { weit: 0.8 });
-  }
-
-  function baueGestuet() {
-    NATUR.saum(szene, GH.x - 24, 699, GH.x + 24, 749, 0xd9c9a3, 0.02, { weit: 1.8 });
-    // Gras, Blumen und Büsche an Zäunen, Stall und Wohnhaus
-    var B = NATUR.bewuchs(47), bf = [0xffffff, 0xffd93b, 0xf28ab8, 0x7fb2ef], n = 0;
-    function reihe(x0, z0, x1, z1, abstand, busch) {
-      var l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / abstand);
-      for (var i = 0; i <= k; i++) {
-        var u = i / k, x = x0 + (x1 - x0) * u + Math.sin(i * 7.3) * 0.25, z = z0 + (z1 - z0) * u + Math.cos(i * 5.1) * 0.25; n++;
-        if (busch && i % 4 === 1) B.busch(x, z, 0.9 + (i % 3) * 0.2); else { B.halme(x, z, 1.1 + (i % 3) * 0.25); B.halme(x + 0.3, z + 0.2, 0.9); }
-        if (i % 3 === 0) B.blume(x + 0.2, z - 0.2, bf[n % 4], 1.4);
-      }
-    }
-    reihe(206, 697.8, GH.x - 5, 697.8, 0.9, true); reihe(GH.x + 5, 697.8, 254, 697.8, 0.9, true);
-    HENGSTE.forEach(function (h, i) { var z0 = 702 + i * 15; reihe(189.5, z0, 189.5, z0 + 12, 1.0, true); reihe(190, z0 + 12.6, 204, z0 + 12.6, 1.1); });
-    reihe(270.6, 704, 270.6, 718, 1.0, true); reihe(256, 718.6, 270, 718.6, 1.1); reihe(262.6, 735.5, 262.6, 738, 0.7, true); reihe(219, 767, 241, 767, 1.0, true);
-    B.fertig(szene);
-    // Torbogen mit Schild
-    var bogenAlt = [BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, szene, GH.x - 3.4, 2.2, 698), BAU.kasten(0.4, 4.4, 0.4, 0x7a4a2a, szene, GH.x + 3.4, 2.2, 698), BAU.kasten(7.2, 0.5, 0.4, 0x7a4a2a, szene, GH.x, 4.3, 698)];
-    MODELLE3D.setze('torbogen', szene, { x: GH.x, z: 698, vordreh: Math.PI / 2, masse: [7.6, 4.8, 0.7], statt: bogenAlt });
-    var schild = BAU.tafel('🐴 ' + GESTUET, 0.62, { grund: '#fff5dc', farbe: '#7a3b12', schrift: 60 });
-    schild.position.set(GH.x, 5.35, 697.5); schild.rotation.y = Math.PI; szene.add(schild);
-    var schild2 = schild.clone(); schild2.position.z = 698.5; schild2.rotation.y = 0; szene.add(schild2);
-    // Zaun um den Hof, vorn mit Lücke am Torbogen
-    szene.add(BAU.zaun([[GH.x - 3.6, 698.6], [206, 698.6], [206, 700]], { hoehe: 1.2 }));
-    szene.add(BAU.zaun([[GH.x + 3.6, 698.6], [254, 698.6], [254, 700]], { hoehe: 1.2 }));
-    // Stall und Wohnhaus
-    var stallAlt = [BAU.kasten(20, 5, 12, 0xb5533c, szene, GH.x, 2.5, 758)];
-    MODELLE3D.setze('stall', szene, { x: GH.x, z: 758, dreh: Math.PI, masse: [21.8, 6.8, 16.4], statt: stallAlt });
-    var hausAlt = [BAU.kasten(9, 6, 10, 0xe9dcc3, szene, 268, 3, 740)];
-    MODELLE3D.setze('wohnhaus', szene, { x: 268, z: 740, dreh: -Math.PI / 2, masse: [9.9, 6.6, 10.2], statt: hausAlt });
-    MODELLE3D.setze('heurund', szene, { x: 212, z: 746, hoehe: 1.45 });
-    MODELLE3D.setze('heurund', szene, { x: 214.2, z: 744.4, hoehe: 1.45 });
-    MODELLE3D.setze('wassertrog', szene, { x: 250, z: 744, dreh: Math.PI / 2, masse: [1.0, 0.75, 2.3] });
-    szene.add(BAEUME.wald([[252, 0, 701.5, 1.2, 4], [208, 0, 701.5, 1.2, 4]], { fern: true }));
-    // drei Hengst-Koppeln im Westen, die Gästekoppel im Osten
-    HENGSTE.forEach(function (h, i) {
-      var z0 = 702 + i * 15, r = [190, z0, 204, z0 + 12];
-      koppel(r, 'o', z0 + 6);
-      var s = BAU.wegweiser(h.name, { hoehe: 0.5, fuss: 1.1 }); s.position.set(205.3, 0, z0 + 2.2); s.rotation.y = Math.PI / 2; szene.add(s);
-      var tier = HERDE.bauePferd({ fell: h.fell, saat: 40 + i });
-      tier.setzeZaum(false); tier.setzeSattel(false);
-      tier.wurzel.scale.setScalar(1.06);           // Hengste sind etwas größer
-      szene.add(tier.wurzel);
-      hengste.push({ def: h, tier: tier, r: r, x: (r[0] + r[2]) / 2, z: z0 + 6, kurs: i, ziel: null, warte: 1 + i * 2, phase: 0, tor: [204, z0 + 6] });
-    });
-    koppel([256, 704, 270, 718], 'w', 711);
-    var sg = BAU.wegweiser('Gästekoppel', { hoehe: 0.5, fuss: 1.1 }); sg.position.set(254.7, 0, 706); sg.rotation.y = -Math.PI / 2; szene.add(sg);
-    // Frau Hollmann
-    leiterin = baueFigur({ jacke: '#2e6b4f', hose: '#d9c9a3', stiefel: '#2a1c12', haare: '#a8a8a8', frisur: 'dutt', art: 'frau' }, { helm: false });
-    leiterin.wurzel.position.set(GH.x + 6, 0, 717); leiterin.wurzel.rotation.y = -1.2; szene.add(leiterin.wurzel);
-    schildHollmann = BAU.schwebeText(LEITERIN, 0.3, { schrift: 40 }); schildHollmann.position.y = 1.95; leiterin.wurzel.add(schildHollmann);
-    // Bäume um das Gestüt
-    var rund = [[196, 690], [186, 712], [184, 738], [200, 762], [262, 690], [276, 704], [282, 722], [258, 762], [214, 770], [246, 772]];
-    szene.add(BAU.wald(rund.map(function (p, i) { return [p[0], 0, p[1], 1.1 + (i % 3) * 0.2, i % 4 === 1 ? 1 : 0]; })));
   }
 
   // ---------- Geländewagen und Anhänger ----------
@@ -550,7 +479,7 @@ var FAHRT = (function () {
       KERN.zeigeKarte('mitte', '<h2>🚙 Losfahren</h2><div class="details"><b>↑</b> Gas, <b>↓</b> bremsen (im Stand: rückwärts), <b>← →</b> lenken, <b>C</b> Kamera, <b>K</b> Karte.<br>' +
         '<b>iPad / iPhone:</b> rechts unten sind <b>Gas</b> und <b>Bremse</b>. Gelenkt wird mit einem Finger der anderen Hand: aufsetzen und nach links oder rechts schieben. Oder tipp auf <b>📱</b> und dreh das Gerät wie ein Lenkrad (quer halten), dann ist die Bremse links.<br>' +
         '<b>Blaue Pfeile</b> auf der Straße zeigen den Weg, ein großer Pfeil schwebt über der nächsten Abzweigung. Oben links ist das Navi, <b>🗺️</b> zeigt die ganze Karte. <b>🎥</b> wechselt in den Blick aus dem Auto.<br><br>' +
-        'Vor engen Kurven bremsen und nicht über die Wiese holpern. Dann bleibt ' + esc(name()) + ' im Anhänger ruhig.</div>',
+        (opt.pferd ? 'Vor engen Kurven bremsen und nicht über die Wiese holpern. Dann bleibt ' + esc(name()) + ' im Anhänger ruhig.' : 'Vor engen Kurven bremsen und nicht über die Wiese holpern.') + '</div>',
         [{ text: 'Los geht\'s', aktion: function () { KERN.schliesseKarte(); modus = 'fahrt'; AUTO.bedienung(true); } }]);
     }
   }
@@ -642,7 +571,7 @@ var FAHRT = (function () {
     if (aq > RUHE_KURVE) ruhe -= (aq - RUHE_KURVE) * 0.05 * dt;
     if (aufWiese && Math.abs(C.v) > 2.5) ruhe -= 0.02 * dt * Math.abs(C.v) / 6;
     if (ruhe === vorher) ruhe += RUHE_ERHOLT * dt;
-    ruhe = Math.max(0, Math.min(1, ruhe));
+    ruhe = opt.pferd ? Math.max(0, Math.min(1, ruhe)) : 1;                     // leerer Anhänger: da wird niemand unruhig
     ruheTief = Math.min(ruheTief, ruhe);
     if (ruhe < vorher - 0.004 * dt * 60 && stampfZeit <= 0) stampfen();
     stampfZeit = Math.max(0, stampfZeit - dt);
@@ -665,7 +594,7 @@ var FAHRT = (function () {
     var kmh = Math.round(Math.abs(C.v) * 3.6);
     maleTacho(kmh);
     var erlaubt = Math.round((aufWiese ? TEMPO_WIESE : TEMPO[S.art] || TEMPO_STRASSE) * 3.6 / 5) * 5;
-    KERN.setzeHud(REITEN.kachel('Tempo', kmh + ' km/h') + REITEN.kachel(aufWiese ? 'Wiese' : S.art === 'dorf' ? 'Im Dorf' : S.art === 'weg' ? 'Feldweg' : 'Straße', 'bis ' + erlaubt) + REITEN.kachel('Ruhe im Anhänger', REITEN.messer(ruhe), ruhe < 0.35 ? 'warn' : '') +
+    KERN.setzeHud(REITEN.kachel('Tempo', kmh + ' km/h') + REITEN.kachel(aufWiese ? 'Wiese' : S.art === 'dorf' ? 'Im Dorf' : S.art === 'weg' ? 'Feldweg' : 'Straße', 'bis ' + erlaubt) + (opt.pferd ? REITEN.kachel('Ruhe im Anhänger', REITEN.messer(ruhe), ruhe < 0.35 ? 'warn' : '') : '') +
       REITEN.kachel(richtung === 'hin' ? 'Zum Gestüt' : 'Nach Hause', ans ? Math.max(0, Math.round(ans.rest / 10) * 10) + ' m' : '–'));
     var navText = null;
     if (ans && ans.weg > 25) navText = '🗺️ Du bist vom Weg ab. Tipp auf 🗺️ (Taste K): die blaue Linie zeigt, wie es weitergeht.';
@@ -673,9 +602,10 @@ var FAHRT = (function () {
       var A = ans.abbiegen, m = Math.round(A.meter / 10) * 10;
       navText = (A.links ? '⬅️ ' : '➡️ ') + (m < 25 ? 'Jetzt ' : 'In ' + m + ' m ') + (A.links ? 'links' : 'rechts') + ' abbiegen: ' + A.strasse;
     } else if (ans && ans.rest < 160 && !imZiel) navText = richtung === 'hin' ? '🐴 Gleich ist das Gestüt da!' : '🏡 Gleich bist du zu Hause!';
-    setzeHinweis(imZiel ? null : aufWiese ? 'Zurück auf die Straße! Auf der Wiese holpert es.' : aq > RUHE_KURVE ? '🐴 Langsamer in der Kurve!' : navText);
+    setzeHinweis(imZiel ? null : aufWiese ? 'Zurück auf die Straße! Auf der Wiese holpert es.' : aq > RUHE_KURVE && opt.pferd ? '🐴 Langsamer in der Kurve!' : navText);
   }
   function stampfen() {
+    if (!opt.pferd) { T.wackel = 1; return; }
     stampfZeit = 2.5; stampf++;
     T.wackel = 1;
     KERN.huf(0.5, 140); setTimeout(function () { KERN.huf(0.45, 120); }, 160); setTimeout(function () { KERN.huf(0.4, 150); }, 380);
@@ -688,99 +618,46 @@ var FAHRT = (function () {
     var g = daten(), st = sterneVon(ruhe), heute = KALENDER.tag();
     var lohn = '';
     var feld = richtung === 'hin' ? 'lohnHin' : 'lohnHeim';
-    if (g[feld] !== heute) { g[feld] = heute; lohn = STAND.belohne(2 + st * 2, richtung === 'hin' ? 'Fahrt zum Gestüt' : 'Fahrt nach Hause'); }
+    if (g[feld] !== heute) { g[feld] = heute; lohn = STAND.belohne(opt.pferd ? 2 + st * 2 : 2, richtung === 'hin' ? 'Fahrt zum Gestüt' : 'Fahrt nach Hause'); }
     else lohn = '<div class="details"><small>Münzen für diese Fahrt gibt es nur einmal am Tag.</small></div>';
     if (richtung === 'hin') g.besuche++;
     STAND.speichere();
     KERN.klang(st >= 2 ? 'gut' : 'knapp');
     var lob = st === 3 ? name() + ' ist ganz entspannt angekommen. Toll gefahren!' : st === 2 ? name() + ' ist ein bisschen durchgeschüttelt, aber zufrieden.' :
       st === 1 ? name() + ' ist ganz verschwitzt vor Aufregung. Nächstes Mal langsamer durch die Kurven!' : name() + ' zittert vor Aufregung. Im Anhänger kann sich ein Pferd nirgends festhalten. Fahr ganz langsam und vorsichtig!';
+    var ruheText = opt.pferd ? 'Ruhe im Anhänger: ' + sterne3(st) + '<br>' + esc(lob) : 'Gut gefahren!';
     KERN.setzeHud(''); setzeHinweis(null);
     fahrtAus(); zeigeCockpit(false);
     if (richtung === 'hin') {
-      KERN.zeigeKarte('mitte', '<div class="klein">Angekommen</div><h2>🐴 ' + GESTUET + '</h2><div class="details">Ruhe im Anhänger: ' + sterne3(st) + '<br>' + esc(lob) + '</div>' + lohn,
+      KERN.zeigeKarte('mitte', '<div class="klein">Angekommen</div><h2>🐴 ' + GESTUET + '</h2><div class="details">' + ruheText + '</div>' + lohn,
         [{ text: 'Aussteigen', aktion: function () { KERN.schliesseKarte(); ausladen(); } }]);
     } else {
       HOFTAG.vergeht(1);
-      KERN.zeigeKarte('mitte', '<div class="klein">Wieder zu Hause</div><h2>🏡 Gut angekommen!</h2><div class="details">Ruhe im Anhänger: ' + sterne3(st) + '<br>' + esc(lob) + '</div>' + lohn,
+      KERN.zeigeKarte('mitte', '<div class="klein">Wieder zu Hause</div><h2>🏡 Gut angekommen!</h2><div class="details">' + ruheText + '</div>' + lohn,
         [{ text: REITEN.heimText(opt), aktion: function () { var o = opt; modus = 'aus'; REITEN.heim(o, { art: 'fahrt', pferdId: o.pferd && o.pferd.id }); } }]);
     }
   }
 
-  // ---------- Im Gestüt zu Fuß ----------
+  // ---------- Angekommen: aussteigen ----------
+  // Ab hier spielt es in der Landschaft vom Ausritt weiter (js/ausritt.js), am selben Ort: Dort steht dasselbe Gestüt (js/hengsthof.js),
+  // und man kann frei herumlaufen, zu den Hengsten hinein und auch zu Fuß wieder weg.
   function ausladen() {
-    modus = 'gestuet';
-    stelleRampe(0);
-    pferd.wurzel.visible = true; ich.wurzel.visible = true;
-    PF.x = 263; PF.z = 711; PF.kurs = -0.6;
-    pferd.wurzel.position.set(PF.x, 0, PF.z); pferd.wurzel.rotation.y = PF.kurs; pferd.koerper.rotation.set(0, 0, 0);
-    pferd.setzeZaum(false);
-    var l = vorne(C.kurs + Math.PI / 2);
-    I.x = C.x + l.x * 1.8; I.z = C.z + l.z * 1.8; I.kurs = C.kurs + Math.PI / 2; I.tempo = 0;
-    kamW = C.kurs + Math.PI * 1.1; kamera.userData.sprung = true;
-    document.body.className = 'im-welt welt-fahrt mit-lenken mit-tempo';
-    KERN.meldung(name() + ' darf sich auf der Gästekoppel ausruhen.', 'gut');
+    var o = opt; modus = 'aus';
+    var mit = {}; for (var k in o) mit[k] = o[k];
+    mit.vomHof = true; mit.hof = true; mit.zuFuss = true; mit.ohnePferd = !o.pferd;
+    mit.durch = { x: LAND.GESTUET.tor[0] + 2.6, z: LAND.GESTUET.tor[1] + 26, kurs: Math.PI / 2 };
+    mit.gestuet = { opt: o, ruhe: ruheTief, heim: heim };
+    WELTEN.ausritt.start(mit);
   }
-  function stossRechteck(o, r, rad) {
-    var nx = Math.max(r[0], Math.min(r[2], o.x)), nz = Math.max(r[1], Math.min(r[3], o.z)), dx = o.x - nx, dz = o.z - nz, d = Math.hypot(dx, dz);
-    if (d < rad) { if (d > 1e-4) { o.x = nx + dx / d * rad; o.z = nz + dz / d * rad; } else o.x = r[0] - rad; }
+  // und wieder heim: Frau Hollmann hat das Gespann schon umgedreht
+  function heim(o) {
+    opt = o || {};
+    betreten();
+    richtung = 'heim'; ruhe = 1; ruheTief = 1;
+    stelleGespann(GH.x, 716, Math.PI); zeigeCockpit(false);
+    if (opt.pferd) beginneVerladen('gestuet'); else losfahren();
   }
-  function gestuetSchritt(dt) {
-    var t = KERN.taste, w = KERN.wisch;
-    var sx = (t.rechts ? 1 : 0) - (t.links ? 1 : 0) - w.lenk, sz = (t.langsamer ? 1 : 0) - (t.schneller ? 1 : 0) - w.hoch;
-    var kc = Math.cos(kamW), ks = Math.sin(kamW), ex = sx * kc + sz * ks, ez = -sx * ks + sz * kc, st = Math.min(1, Math.hypot(ex, ez));
-    I.tempo += (st * 4.2 - I.tempo) * Math.min(1, dt * 10);
-    if (st > 0.05) {
-      I.kurs += winkel(Math.atan2(ex, ez) - I.kurs) * Math.min(1, dt * 12);
-      I.x += ex / st * I.tempo * dt * Math.min(1, st * 1.2); I.z += ez / st * I.tempo * dt * Math.min(1, st * 1.2);
-      I.phase += I.tempo * dt * 4.2;
-    }
-    I.x = Math.max(206.4, Math.min(253.6, I.x)); I.z = Math.max(699.6, Math.min(748.5, I.z));
-    var f = vorne(C.kurs), m = anhaengerMitte();
-    stossRechteck(I, [C.x - 1.05, C.z - 2.25, C.x + 1.05, C.z + 2.25], 0.35);
-    stossRechteck(I, [m.x - 1.0, m.z - 2.3, m.x + 1.0, m.z + 2.3], 0.35);
-    stossRechteck(I, [210.8, 743, 215.6, 747.6], 0.35);
-    ich.gehe(I.phase, Math.min(1, I.tempo / 3.5)); ich.setzePose('steh'); ich.bewege(dt);
-    ich.wurzel.position.set(I.x, 0, I.z); ich.wurzel.rotation.y = I.kurs;
-    // das eigene Pferd grast
-    pferd.bewege('steh', 0, 0, -1, dt); pferd.setzeKopfTief(0.9);
-    // Frau Hollmann schaut her
-    var lx = leiterin.wurzel.position.x, lz = leiterin.wurzel.position.z;
-    leiterin.wurzel.rotation.y += winkel(Math.atan2(I.x - lx, I.z - lz) - leiterin.wurzel.rotation.y) * Math.min(1, dt * 3);
-    leiterin.bewege(dt);
-    // Was kann man hier tun?
-    aktuell = null;
-    var amLeiterin = Math.hypot(I.x - lx, I.z - lz) < 2.6, amPferd = Math.hypot(I.x - 255, I.z - 711) < VON_ZAUN;
-    if (amLeiterin) aktuell = { text: '💬 Mit ' + LEITERIN + ' reden', tun: redeLeiterin };
-    else if (amPferd) aktuell = { text: '🚚 ' + name() + ' holen und heimfahren', tun: heimfahren };
-    else hengste.forEach(function (H) { if (!aktuell && Math.hypot(I.x - H.tor[0], I.z - H.tor[1]) < VON_ZAUN + 1) aktuell = { text: '🔎 ' + H.def.name + ' ansehen', tun: function () { zeigeHengst(H); } }; });
-    KERN.setzeAktion(aktuell ? aktuell.text : null);
-    var g = daten(), offen = HENGSTE.filter(function (h) { return !gesehenHeute[h.id]; }).length;
-    setzeHinweis(aktuell ? null : opt.pferd && ZUCHT.imGestuet(opt.pferd.id) ? 'Geh zu ' + LEITERIN + ' neben dem Wagen. Mit ihr suchst du einen Hengst für ' + name() + ' aus.' : !g.hollmann ? LEITERIN + ' wartet neben dem Wagen. Geh zu ihr und sag Hallo!' : offen ? 'Schau dir die Hengste auf den Koppeln im Westen an. Geh dazu an ein Koppeltor.' : name() + ' steht auf der Gästekoppel im Osten. Hol ' + name() + ', wenn du heimfahren willst.');
-    KERN.setzeHud(REITEN.kachel('Hengste', (HENGSTE.length - offen) + ' / ' + HENGSTE.length + ' angesehen'));
-    // Kamera wie beim Ausritt zu Fuß
-    var c = Math.cos(0.5), kd = 8;
-    kamW += winkel(I.kurs + Math.PI - kamW) * Math.min(1, dt * (I.tempo > 1 ? 0.9 : 0));
-    kamZiel.set(I.x + Math.sin(kamW) * c * kd, 1 + Math.sin(0.5) * kd, I.z + Math.cos(kamW) * c * kd);
-    hv.set(I.x, 1.1, I.z);
-    kamStellen(dt);
-    sonne.folge(I.x, 0, I.z);
-  }
-  function hengsteSchritt(dt) {
-    hengste.forEach(function (H) {
-      var r = H.r, v = 0;
-      if (H.warte > 0) { H.warte -= dt; if (H.warte <= 0) H.ziel = [r[0] + 1.8 + Math.random() * (r[2] - r[0] - 3.6), r[1] + 1.8 + Math.random() * (r[3] - r[1] - 3.6)]; }
-      else if (H.ziel) {
-        var dx = H.ziel[0] - H.x, dz = H.ziel[1] - H.z, d = Math.hypot(dx, dz);
-        if (d < 0.3) { H.ziel = null; H.warte = 4 + Math.random() * 7; }
-        else { var soll = Math.atan2(dx, dz); H.kurs += winkel(soll - H.kurs) * Math.min(1, dt * 2.5); v = 1.1; H.x += Math.sin(H.kurs) * v * dt; H.z += Math.cos(H.kurs) * v * dt; }
-      }
-      H.phase += v * dt * Math.PI * 2 / 1.9;
-      H.tier.bewege(v > 0 ? 'schritt' : 'steh', H.phase, v > 0 ? 1 : 0, -1, dt);
-      H.tier.setzeKopfTief(v > 0 ? 0 : 0.9);
-      H.tier.wurzel.position.set(H.x, 0, H.z); H.tier.wurzel.rotation.y = H.kurs;
-    });
-  }
+
   // Die Karte zu einem Hengst (auch für das Land, js/ausritt.js: dort sieht man die Hengste beim Ausreiten über den Zaun).
   // Merkt sich, dass man ihn kennt, und gibt beim dritten Hengst den Lohn.
   function hengstKarte(h) {
@@ -791,71 +668,15 @@ var FAHRT = (function () {
     if (!SOUND.spiel('wiehern', 0.35, 0.95)) KERN.ton(600, 0.3, 'sawtooth', 0.04);
     return '<div class="klein">Hengst im ' + GESTUET + '</div><h2>🐴 ' + h.name + '</h2><div class="details">' + h.farbe + ', ' + h.alter + ' Jahre, ' + h.wesen +
       '<br>Tempo ' + sterne(h.tempo) + ' · Springen ' + sterne(h.sprung) + ' · Ausdauer ' + sterne(h.ausdauer) + '<br><br>' + esc(h.erbe) +
-      '<br><small>Hengste kann man nur über den Zaun ansehen. Sie sind stark und manchmal ungestüm.</small></div>' + lohn;
+      '<br><small>Hengste sind stark und manchmal ungestüm. Geh langsam zu ihnen hin, dann lernen sie, dir zu vertrauen.</small></div>' + lohn;
   }
-  function zeigeHengst(H) {
-    var h = H.def;
-    gesehenHeute[h.id] = true;
-    I.kurs = Math.atan2(H.x - I.x, H.z - I.z); kamW = I.kurs + Math.PI;          // zum Hengst schauen
-    modus = 'karte';
-    KERN.zeigeKarte('mitte', hengstKarte(h), [{ text: 'Schön!', aktion: function () { KERN.schliesseKarte(); modus = 'gestuet'; } }]);
-  }
-  // Was Frau Hollmann sagt, steht in REDEN.SAETZE.hollmann (js/reden.js) – dort holt das Vorlese-Werkzeug die Sätze ab.
-  var GESPRAECH = [
-    { frage: 'Was ist ein Gestüt?', name: 'gestuet' },
-    { frage: 'Wer sind die drei Pferde dort drüben?', name: 'hengste' },
-    { frage: 'Kann es bei uns auch ein Fohlen geben?', name: 'fohlen' }
-  ];
-  function redeLeiterin() {
-    var g = daten();
-    modus = 'karte';
-    // name = welcher Satz; mit Vorlesen an spricht Frau Hollmann ihn (Lottes Stimme, Aufnahme in sprache/hollmann/)
-    function zeige(name) {
-      var text = REDEN.SAETZE.hollmann[name];
-      REDEN.liesVor(text, name, 'hollmann');
-      var knoepfe = GESPRAECH.map(function (G) { return { text: G.frage, klasse: 'zweit', aktion: function () { zeige(G.name); } }; });
-      if (opt.pferd && ZUCHT.imGestuet(opt.pferd.id)) knoepfe.unshift({ text: '🍼 Einen Hengst für ' + opt.pferd.name + ' aussuchen', aktion: waehleHengst });
-      knoepfe.push({ text: 'Tschüss!', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } });
-      KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><div class="details" style="font-size:1.05em">„' + esc(text) + '“</div>', knoepfe);
-    }
-    var erst = !g.hollmann;
-    g.hollmann = true; STAND.speichere();
-    zeige(!erst ? 'wieder' : sterneVon(ruheTief) >= 2 ? 'hallo_ruhig' : 'hallo_aufgeregt');
-  }
-  // Teil 2 (js/zucht.js): Mit einer Stute, die ein Fohlen bekommen soll, sucht man hier den Vater aus.
-  function waehleHengst() {
-    var text = REDEN.SAETZE.hollmann.hengst_wahl;
-    REDEN.liesVor(text, 'hengst_wahl', 'hollmann');
-    KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><div class="details">„' + esc(text) + '“<br><br>' +
-      HENGSTE.map(function (h) { return '<b>' + h.name + '</b> (' + h.farbe + '): Tempo ' + sterne(h.tempo) + ' · Springen ' + sterne(h.sprung) + ' · Ausdauer ' + sterne(h.ausdauer) + '<br><small>' + esc(h.erbe) + '</small>'; }).join('<br>') + '</div>',
-      HENGSTE.map(function (h) {
-        return { text: '🐴 ' + h.name, aktion: function () {
-          ZUCHT.decke(h.id);
-          var t2 = REDEN.SAETZE.hollmann.hengst_gewaehlt;
-          REDEN.liesVor(t2, 'hengst_gewaehlt', 'hollmann');
-          KERN.klang('perfekt');
-          KERN.zeigeKarte('mitte', '<div class="klein">' + LEITERIN + '</div><h2>🍼 ' + h.name + ' und ' + esc(name()) + '</h2><div class="details">„' + esc(t2) + '“<br><br><small>Auf dem Hof hängt ab jetzt ein Kalender in der Stallgasse. Dort steht, was du bis zur Geburt tun kannst.</small></div>',
-            [{ text: 'Toll!', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } }]);
-        } };
-      }).concat([{ text: 'Ich überlege noch', klasse: 'zweit', aktion: function () { REDEN.liesVor('', '', 'hollmann'); KERN.schliesseKarte(); modus = 'gestuet'; } }]));
-  }
-  function heimfahren() {
-    richtung = 'heim';
-    stelleGespann(GH.x, 716, Math.PI);           // Frau Hollmann hat das Gespann schon umgedreht
-    KERN.meldung(LEITERIN + ' hat den Wagen schon für dich gewendet.', 'gut');
-    pferd.setzeZaum(true, false); pferd.setzeKopfTief(0);
-    beginneVerladen('gestuet');
-  }
-
   // ---------- Schleife ----------
   function schritt(dt, z) {
     zeit = z;
     if (modus === 'aus') return;
-    hengsteSchritt(dt);
-    leiterin.bewege(dt);
+    LAND.schritt(landG, dt, kamera.position.x, kamera.position.z);        // die Hengste und Frau Hollmann im Gestüt
     if (modus === 'verladen') verladenSchritt(dt);
     else if (modus === 'fahrt') fahrtSchritt(dt);
-    else if (modus === 'gestuet') gestuetSchritt(dt);
     else if (modus === 'karte' && !V) { zeigeGespann(); if (ich.wurzel.visible) { ich.bewege(dt); } }
     else if (modus === 'karte' && V) { zeigeGespann(); }
     if (modus === 'karte' || modus === 'ankunft') { kamStellen(dt); }
@@ -888,42 +709,46 @@ var FAHRT = (function () {
     ctx.ORT.fahrt = { tor: [HOF_ORT.x - 0.6, HOF_ORT.z + 0.6] };       // hier steht man nach der Heimfahrt
   }
   // Was kann man am Anhänger tun? starte() fährt los (vom Hof aus über losreiten)
-  function aktionen(vor, S, P, starte) {
+  function aktionen(vor, S, P, starte, starteAllein) {
     if (!HOF_ORT || S.reitet) return;
     var x = HOF_ORT.x, z = HOF_ORT.z, r = 3;
     if (Math.hypot(S.x - x, S.z - z) > r) return;
-    if (!P) { vor(x, z, r, null, null, 'Mit dem Pferdeanhänger kannst du ein Pferd zum ' + GESTUET + ' fahren. Führe ein Pferd hierher.'); return; }
     var std = KALENDER.stunde();
-    if (typeof HOFLEBEN !== 'undefined' && HOFLEBEN.krank(P)) vor(x, z, r, null, null, P.def.name + ' ist krank und bleibt heute zu Hause. Die Tierärztin steht östlich vom Stall.');
+    if (WETTER.gewitter()) vor(x, z, r, null, null, 'Bei Gewitter fährt niemand mit dem Anhänger los.');
+    else if (std < 8 || std >= 19) vor(x, z, r, null, null, 'Das Gestüt hat von 8 bis 19 Uhr geöffnet. Morgen wieder!');
+    else if (!P) vor(x, z, r, '🚙 Allein zum Gestüt fahren', starteAllein, 'Führe ein Pferd hierher, wenn es mitkommen soll.');
+    else if (typeof HOFLEBEN !== 'undefined' && HOFLEBEN.krank(P)) vor(x, z, r, null, null, P.def.name + ' ist krank und bleibt heute zu Hause. Die Tierärztin steht östlich vom Stall.');
     else if (ZUCHT.schont(P)) vor(x, z, r, null, null, P.def.name + ' wird geschont und fährt jetzt nicht mit dem Anhänger.');
-    else if (WETTER.gewitter()) vor(x, z, r, null, null, 'Bei Gewitter fährt niemand mit dem Anhänger los.');
-    else if (std < 8 || std >= 17) vor(x, z, r, null, null, 'Das Gestüt hat von 8 bis 17 Uhr geöffnet. Morgen wieder!');
     else vor(x, z, r, '🚚 Mit ' + P.def.name + ' zum Gestüt fahren', starte);
   }
 
   // ---------- Welt ----------
+  function zeigeHofGespann(an) { hofGespann.forEach(function (g) { g.visible = an; }); }
+  function betreten() {
+    if (!gebaut) baue();
+    API.szene = szene; API.kamera = kamera;
+    KERN.betrete(API);
+    VERBUND.leihe(szene, O.x, VERBUND.SPALT, O.z - LAND.DZ);      // der echte Hof mit Häusern, Pferden und Kindern
+    zeigeHofGespann(false);
+    ich.setzeOutfit && ich.setzeOutfit(KERN.spieler().outfit);
+    if (opt.pferd && opt.pferd.fell) pferd.setzeFell(opt.pferd.fell);
+    pferd.setzeZaum(true, false); pferd.setzeKopfTief(0);
+    pferd.wurzel.visible = ich.wurzel.visible = false;
+  }
   var API = {
     titel: '🚚 Pferdewagen', musik: 'ausritt',          // unterwegs läuft die Gitarre vom Ausritt
     start: function (o) {
       opt = o || {};
-      if (!gebaut) baue();
-      API.szene = szene; API.kamera = kamera;
-      KERN.betrete(API);
-      VERBUND.leihe(szene, O.x, VERBUND.SPALT, O.z - LAND.DZ);      // der echte Hof mit Häusern, Pferden und Kindern
-      hofGespann.forEach(function (g) { g.visible = false; });
-      ich.setzeOutfit && ich.setzeOutfit(KERN.spieler().outfit);
-      if (opt.pferd && opt.pferd.fell) pferd.setzeFell(opt.pferd.fell);
-      pferd.setzeZaum(true, false);
-      gesehenHeute = {};
+      betreten();
       richtung = 'hin'; ruhe = 1; ruheTief = 1;
       stelleGespann(HOF_START.x, HOF_START.z, Math.PI);
       modus = 'karte';
       var neu = daten().besuche === 0;
       KERN.zeigeKarte('mitte', '<div class="klein">Ausflug</div><h2>🚚 Ab zum ' + GESTUET + '</h2><div class="details">' +
         (neu ? 'Im ' + GESTUET + ' wohnen drei Hengste, und ' + LEITERIN + ' erklärt dir, wie Pferdezucht geht.<br><br>' : '') +
-        'Zuerst muss ' + esc(name()) + ' in den Anhänger. Viele Pferde haben Angst vor der dunklen Rampe.<br>' +
-        '🥕 <b>Locken</b> (Leertaste oder tippen), wenn ' + esc(name()) + ' sich traut. 👍 <b>Loben</b> nach jedem Schritt. 🤚 <b>Streicheln</b> und Zeit lassen beruhigt.<br><b>Drängeln macht es schlimmer!</b></div>',
-        [{ text: 'Los geht\'s', aktion: function () { KERN.schliesseKarte(); beginneVerladen('hof'); } },
+        (!opt.pferd ? 'Heute fährst du allein. Der Anhänger bleibt leer.</div>' : 'Zuerst muss ' + esc(name()) + ' in den Anhänger. Viele Pferde haben Angst vor der dunklen Rampe.<br>' +
+        '🥕 <b>Locken</b> (Leertaste oder tippen), wenn ' + esc(name()) + ' sich traut. 👍 <b>Loben</b> nach jedem Schritt. 🤚 <b>Streicheln</b> und Zeit lassen beruhigt.<br><b>Drängeln macht es schlimmer!</b></div>'),
+        [{ text: 'Los geht\'s', aktion: function () { KERN.schliesseKarte(); if (opt.pferd) beginneVerladen('hof'); else losfahren(); } },
          { text: REITEN.heimText(opt), klasse: 'zweit', aktion: function () { var o2 = opt; modus = 'aus'; REITEN.heim(o2, null); } }]);
       kamZiel.set(HOF_START.x + 4.5, 4.2, HOF_START.z + 16.9); hv.set(HOF_START.x, 1.1, HOF_START.z + 9); kamera.userData.sprung = true;
       try { kamArt = localStorage.getItem('reitturnier_autokam') === 'cockpit' ? 'cockpit' : 'hinten'; } catch (e) {}
@@ -931,11 +756,10 @@ var FAHRT = (function () {
     schritt: schritt,
     aktion: function () {
       if (modus === 'verladen') locken();
-      else if (modus === 'gestuet' && aktuell) aktuell.tun();
     },
     tipp: function () { API.aktion(); },
     zurueck: function () { var o = opt; modus = 'aus'; fahrtAus(); REITEN.heim(o, null); },
-    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); FERIEN.wagenBei(); VERBUND.gibZurueck(); hofGespann.forEach(function (g) { g.visible = true; }); },
+    verlaesst: function () { modus = 'aus'; V = null; setzeHinweis(null); fahrtAus(); FERIEN.wagenBei(); VERBUND.gibZurueck(); zeigeHofGespann(true); },
     zustand: function () { return { modus: modus, richtung: richtung, ruhe: ruhe, C: C, T: T, V: V, I: I, route: route, ansage: ans, kamArt: kamArt, land: land(C.x, C.z) }; },
     tasteGedrueckt: function (code) { if (modus !== 'fahrt') return; if (code === 'KeyC') kameraWechseln(); else if (code === 'KeyK') zeigeKarte(); }
   };
@@ -949,9 +773,9 @@ var FAHRT = (function () {
     setzeAngst: function (a) { if (V) V.angst = a; }, locken: locken, loben: loben, losfahren: losfahren,
     nachGestuet: function () { var q = hier(760, 200); stelleGespann(q.x, q.z, 0); losfahren(); KERN.schliesseKarte(); modus = 'fahrt'; AUTO.bedienung(true); },
     ausladen: function () { KERN.schliesseKarte(); stelleGespann(GH.x, GH.z, 0); ausladen(); },
-    geheZu: function (x, z) { I.x = x; I.z = z; }, heimfahren: heimfahren
+    heim: heim
   };
 
   WELTEN.fahrt = API;
-  return { HENGSTE: HENGSTE, GESTUET: GESTUET, hengstKarte: hengstKarte, baueHof: baueHof, aktionen: aktionen, welt: API };
+  return { HENGSTE: HENGSTE, GESTUET: GESTUET, hengstKarte: hengstKarte, baueHof: baueHof, aktionen: aktionen, zeigeHofGespann: zeigeHofGespann, welt: API };
 })();
