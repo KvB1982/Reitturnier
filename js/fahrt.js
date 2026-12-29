@@ -741,7 +741,7 @@ var FAHRT = (function () {
     pferd.wurzel.visible = ich.wurzel.visible = false;
   }
   var API = {
-    titel: '🚚 Pferdewagen', musik: 'ausritt',          // unterwegs läuft die Gitarre vom Ausritt
+    titel: '🚚 Pferdewagen', klasse: 'welt-fahrt', musik: 'ausritt',          // unterwegs läuft die Gitarre vom Ausritt
     start: function (o) {
       opt = o || {};
       betreten();
