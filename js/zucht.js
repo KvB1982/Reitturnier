@@ -195,6 +195,7 @@ var ZUCHT = (function () {
   function bewegeFohlen(dt, zeit) {
     var F = fohlen, P = stute();
     if (!F || !P) return;
+    F.tier.wurzel.visible = !INSELGAESTE.fort(F.id); if (!F.tier.wurzel.visible) { F.leine = false; F.koppel = false; return; }      // macht Ferien auf der Insel (js/inselgaeste.js)
     var mit = P.ort === 'hand' || P.ort === 'weide' || P.ort === 'putzplatz' || P.ort === 'steh';
     var zx, zz, soll = 0, kursZiel = null, S = H.S, PT = PAPA.platzFuer(F);
     if (PT) { PAPA.schrittZu(F, PT, dt); F.blick += (0 - F.blick) * Math.min(1, dt * 3); zeigeFohlen(dt); return; }      // beim Papa am Zaun (js/papa.js)
@@ -576,7 +577,8 @@ var ZUCHT = (function () {
     schont: schont, schonText: schonText, istStute: istStute, arztKnoepfe: arztKnoepfe, imGestuet: imGestuet, decke: decke, nacht: nacht,
     laeuft: function () { return !!szeneLaeuft; },
     // Für die Aufzucht (js/aufzucht.js): das Fohlen auf dem Hof, Strick und Koppel
-    zoegling: function () { var z = d(); return fohlen && z.fohlen && z.benannt && !szeneLaeuft ? fohlen : null; },
+    zoegling: function () { var z = d(); return fohlen && z.fohlen && z.benannt && !szeneLaeuft && !INSELGAESTE.fort(z.fohlen) ? fohlen : null; },
+    groesse: groesse,
     leine: function (an) { if (fohlen) { fohlen.leine = !!an; if (an) fohlen.koppel = false; } },
     koppel: function (an) { if (fohlen) { fohlen.koppel = !!an; fohlen.leine = false; fohlen.koppelZiel = null; fohlen.warte = 0; if (an) { fohlen.x = H.ORT.weide.tor[0] - 4; fohlen.z = H.ORT.weide.tor[1]; } } },
     mama: stute,

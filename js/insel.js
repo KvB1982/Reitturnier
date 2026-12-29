@@ -360,7 +360,7 @@ WELTEN.insel = (function () {
   }
   function bewegeHerde(dt, p, tempo) {
     var V = vertrauen(), mal = Math.max(0, 1 - V * 0.0118), stufe = tempo < LEISE ? 0 : tempo < 4.7 ? 1 : tempo < 6.6 ? 2 : 3, g = herde[0], nn = naechstes(p[0], p[1]), f = (tempo < 0.4 ? 4.2 : FLUCHT[stufe]) * mal, P0 = PLAETZE[HD.platz], i;
-    if (V >= 100) f = 0;
+    if (V >= 100 || GAESTE.ruhig && GAESTE.ruhig()) f = 0;
     HD.t += dt; HD.still = tempo < 0.4 ? HD.still + dt : 0;
     var ruhig = modus === 'fuss' || (modus === 'ritt' && !wild);
     // ----- Schreck -----

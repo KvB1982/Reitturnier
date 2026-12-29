@@ -125,7 +125,7 @@ var HAFEN = (function () {
     var KG = FORMEN.Kleber(), dy = S.y + DECK - y; KG.farbe(0x8f6a40).an({ x: x1 + 0.1, y: y + dy / 2 + 0.05, z: k.z, dz: Math.atan2(dy, 1.3) }, function () { KG.kasten(1.5, 0.07, 1.9, 0, 0, 0); for (var q = -0.5; q <= 0.5; q += 0.33) KG.farbe(0x6e5034).kasten(0.06, 0.04, 1.8, q, 0.05, 0); });
     G.add(KG.netz());
     var sch = BAU.wegweiser('⛴️ Fähre zur Insel der Wildpferde', { hoehe: 0.62, fuss: 1.7 }); sch.position.set(-411.5, o.hoehe(-411.5, 251.6), 251.6); sch.rotation.y = -Math.PI / 2; G.add(sch);
-    o.szene.add(G);
+    o.szene.add(G); INSELGAESTE.hafen.baue(o);
   }
   function waende() {                  // die Geländer: [x, z, x, z]
     var k = kai(), x0 = k.x - k.lang / 2 + 3.6, x1 = k.x + k.lang / 2 - 0.08, z0 = k.z - k.breit / 2 + 0.08, z1 = k.z + k.breit / 2 - 0.08;
@@ -162,6 +162,7 @@ var HAFEN = (function () {
   // ---------- Leben: gerufen vom Ausritt in jedem Bild ----------
   function schritt(dt, zeit, x, z) {
     if (!G) return;
+    INSELGAESTE.hafen.schritt(dt, x, z);
     var k = kai(), d = Math.hypot(x - k.x, z - k.z); G.visible = d < SICHT;
     if (!G.visible) return;
     var S = schiffOrt(); boot.position.y = S.y + Math.sin(zeit * 0.9) * 0.025; boot.rotation.z = Math.sin(zeit * 0.7) * 0.008;
@@ -193,6 +194,7 @@ var HAFEN = (function () {
   // ---------- Was man hier tun kann ----------
   function aktion(x, z, zuFuss) {
     if (!G || !G.visible || !C) return null;
+    var IA = INSELGAESTE.hafen.aktion(x, z, zuFuss); if (IA) return IA;          // das verirrte Fohlen (js/inselgaeste.js)
     if (Math.hypot(x - HIN.x, z - HIN.z) < (zuFuss ? 3.4 : 5) || Math.hypot(x + 391.8, z - 246) < 3.4) return { text: '⛴️ Zur Insel fahren', tun: karte };
     if (zuFuss && Math.hypot(x - BUDE.x, z - BUDE.z - 1.9) < 2.2) return { text: '🐟 Fischbrötchen kaufen (2 🪙)', tun: fisch };
     return null;
@@ -212,6 +214,7 @@ var HAFEN = (function () {
       : D.vertrauen >= 100 ? 'Moin! Die Wildpferde stehen bestimmt schon am Strand und warten auf dich.' : 'Moin! Zurück zu den Wildpferden? Denk dran: leise und langsam, dann haben sie keine Angst.');
     html += '<div class="details" style="margin-top:8px">🎫 Hin und zurück: <b>' + PREIS + ' 🪙</b>' + (P ? ' · ' + esc(P.name) + ' fährt mit' : ' · du fährst ohne Pferd') + (C.mitLotte() ? '<br><small>Lotte wird auf Schiffen immer schlecht. Sie winkt euch und reitet schon mal nach Hause.</small>' : '') + '</div>';
     k.push({ text: '⛴️ Los geht’s (' + PREIS + ' 🪙)', aktion: function () { if (!STAND.zahle(PREIS)) { C.zu(); KERN.meldung('Für die Fahrkarte brauchst du ' + PREIS + ' 🪙.', 'knapp'); return; } ab(P); } });
+    html += INSELGAESTE.hafen.text(); k = k.concat(INSELGAESTE.hafen.knoepfe(C));
     k.push({ text: 'Noch nicht', klasse: 'zweit', aktion: C.zu });
     C.karte(html, k);
   }
@@ -229,5 +232,5 @@ var HAFEN = (function () {
   // für die Landkarte
   function pins() { return [{ x: kai().x, z: kai().z, bild: '⛴️', text: 'Fähre zur Insel' }]; }
 
-  return { PREIS: PREIS, DECK: DECK, FAEHRMANN: FAEHRMANN, faehre: faehre, baue: baue, start: function (c) { C = c; }, ende: function () {}, schritt: schritt, grenze: grenze, aktion: aktion, heim: heim, pins: pins, rede: rede, moewe: moewe, bank: bank, kiste: kiste, fass: fass, karte: karte };
+  return { PREIS: PREIS, DECK: DECK, FAEHRMANN: FAEHRMANN, faehre: faehre, baue: baue, start: function (c) { C = c; INSELGAESTE.hafen.start(c); }, ende: function () {}, schritt: schritt, grenze: grenze, aktion: aktion, heim: heim, pins: pins, rede: rede, moewe: moewe, bank: bank, kiste: kiste, fass: fass, karte: karte };
 })();

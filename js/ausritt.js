@@ -2554,7 +2554,7 @@ WELTEN.ausritt = (function () {
       wieHof = !!opt.vomHof && !nacht;
       mitPferd = !opt.ohnePferd && !nacht; mitFreundin = (mitPferd && !wieHof) || nacht;
       // alle Hofpferde stehen zur Wahl; geritten wird das mitgebrachte (oder das zuletzt gewählte)
-      alle = PFERDE.mitFluegel().map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
+      alle = PFERDE.mitFluegel().filter(function (def) { return !INSELGAESTE.fort(def.id); }).map(function (def) { var st = STAND.pferd(def.id); return { id: def.id, name: def.name, fell: def.fell, def: def, ausruestung: st.ausruestung, schmutz: st.schmutz }; });
       var wunsch = opt.pferd ? opt.pferd.id : STAND.daten.gewaehlt;
       mein = alle.filter(function (p) { return p.id === wunsch; })[0] || alle[0];
       startId = mein.id;
